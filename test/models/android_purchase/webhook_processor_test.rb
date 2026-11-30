@@ -609,4 +609,51 @@ class AndroidPurchase::WebhookProcessorTest < ActiveSupport::TestCase
     assert_not entry.transaction.extra.key?("longitude")
     assert_equal "SM-S928B", entry.transaction.extra["device"]
   end
+
+  test "auto-matches both legs of an interbank transfer captured from bank notifications" do
+    destination = Account.create!(
+      family: @family,
+      name: "Coomecipar LTDA",
+      balance: 0,
+      currency: @account.currency,
+      accountable: Depository.new
+    )
+
+    outflow_result = AndroidPurchase::WebhookProcessor.new(
+      {
+        account_id: @account.id,
+        amount: "438000",
+        merchant: "Transferencia a COOPERATIVA COOMECIPAR LTDA",
+        item: "Banco Continental",
+        timestamp: "2026-11-30T11:18:30-03:00",
+        raw_text: "Razon de comunicacion: La transferencia ha sido enviada",
+        nature: "expense"
+      },
+      family: @family
+    ).process
+    assert_equal :created, outflow_result
+
+    assert_difference -> { Transfer.count } => 1 do
+      inflow_result = AndroidPurchase::WebhookProcessor.new(
+        {
+          account_id: destination.id,
+          amount: "438000",
+          merchant: "Transferencia BANCO CONTINENTAL S.A.E.C.A.",
+          item: "Coomecipar LTDA",
+          timestamp: "2026-11-30T11:18:43-03:00",
+          raw_text: "Coomecipar informa: Ha recibido una transferencia...",
+          nature: "income"
+        },
+        family: @family
+      ).process
+      assert_equal :created, inflow_result
+    end
+
+    outflow_entry = @account.entries.order(created_at: :desc).first
+    inflow_entry = destination.entries.order(created_at: :desc).first
+    assert_equal "funds_movement", outflow_entry.transaction.reload.kind
+    assert_equal "funds_movement", inflow_entry.transaction.reload.kind
+    assert_not_nil outflow_entry.transaction.transfer_as_outflow
+    assert_equal outflow_entry.transaction.transfer_as_outflow, inflow_entry.transaction.transfer_as_inflow
+  end
 end

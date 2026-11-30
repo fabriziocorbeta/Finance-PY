@@ -120,6 +120,23 @@ class Family::AutoTransferMatchableTest < ActiveSupport::TestCase
 
     category = @family.investment_contributions_category
     assert_equal category, outflow_entry.entryable.category
+    assert_equal "Contribution", outflow_entry.entryable.investment_activity_label
+  end
+
+  test "auto-matched investment redemption (investment to cash) assigns investment withdrawal category and label" do
+    investment = accounts(:investment)
+    outflow_entry = create_transaction(date: Date.current, account: investment, amount: 500)
+    inflow_entry = create_transaction(date: Date.current, account: @depository, amount: -500)
+
+    @family.auto_match_transfers!
+
+    outflow_entry.reload
+    inflow_entry.reload
+
+    assert_equal "investment_contribution", outflow_entry.entryable.kind
+    assert_equal "Withdrawal", outflow_entry.entryable.investment_activity_label
+    assert_equal @family.investment_withdrawals_category, outflow_entry.entryable.category
+    assert_equal "funds_movement", inflow_entry.entryable.kind
   end
 
   test "does not match multi-currency transfer with missing exchange rate" do

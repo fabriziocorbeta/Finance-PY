@@ -15,6 +15,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeoutOrNull
 import py.com.cdco.financespy.auth.AndroidTokenStorage
+import py.com.cdco.financespy.widgets.WidgetNotificationCacheUpdater
 import java.time.Instant
 import java.util.UUID
 import java.util.concurrent.Executors
@@ -66,7 +67,11 @@ object WalletCaptureHandler {
         // Step 1: Resolve accounts and persist every purchase to disk immediately
         // (milliseconds, before any GPS wait or network I/O).
         val persisted = purchases.map { purchase ->
-            val accountId = AccountMapping.accountIdFor(context, purchase.cardText)
+            val accountId = AccountMapping.accountIdFor(
+                context,
+                purchase.cardText,
+                preferDepository = purchase.preferDepository
+            )
             val capture = PendingCapture(
                 id = UUID.randomUUID().toString(),
                 capturedAt = capturedAt,
@@ -77,9 +82,11 @@ object WalletCaptureHandler {
                 latitude = null,
                 longitude = null,
                 device = device,
-                nature = purchase.nature
+                nature = purchase.nature,
+                preferDepository = purchase.preferDepository
             )
             store.add(capture)
+            WidgetNotificationCacheUpdater.recordOptimisticCapture(context, capture)
             capture
         }
 
@@ -98,6 +105,7 @@ object WalletCaptureHandler {
         }
 
         // Step 3: Post each capture and remove from PendingCaptureStore only on Success.
+        var anySynced = false
         enriched.forEach { capture ->
             if (capture.accountId == null) {
                 Log.w(TAG, "Unrecognized card '${capture.item}' (${capture.merchant}, ${capture.amount}); kept in queue")
@@ -108,6 +116,10 @@ object WalletCaptureHandler {
             when (val result = postWithTokenRefresh(tokenStorage, capture, rawText = text)) {
                 is WebhookResult.Success -> {
                     store.remove(capture.id)
+                    if (result.duplicate) {
+                        WidgetNotificationCacheUpdater.revertOptimisticCapture(context, capture)
+                    }
+                    anySynced = true
                     val status = if (result.duplicate) "duplicate" else "created"
                     Log.i(TAG, "Capture $status for '${capture.item}' (${capture.merchant}, ${capture.amount})")
                     onResult?.invoke(status, capture.item)
@@ -116,6 +128,13 @@ object WalletCaptureHandler {
                     Log.w(TAG, "Capture kept in queue for '${capture.item}' (${capture.merchant}): ${result.error}")
                     onResult?.invoke(if (result.error == "token_missing") "token_missing" else "queued", result.error)
                 }
+            }
+        }
+
+        if (anySynced) {
+            val token = runBlocking { tokenStorage.accessToken() }
+            if (!token.isNullOrBlank()) {
+                WidgetNotificationCacheUpdater.refreshFromServerBestEffort(context, token)
             }
         }
     }
@@ -141,7 +160,11 @@ object WalletCaptureHandler {
                     // belongs to may have been renamed or created since. Still
                     // unresolved means leave it queued -- never drop it.
                     val resolved = capture.accountId
-                        ?: AccountMapping.accountIdFor(context, capture.item)
+                        ?: AccountMapping.accountIdFor(
+                            context,
+                            capture.item,
+                            preferDepository = capture.preferDepository
+                        )
                         ?: run {
                             Log.w(TAG, "Retry skipped (unrecognized card '${capture.item}'): ${capture.merchant}")
                             return@forEach
@@ -157,6 +180,13 @@ object WalletCaptureHandler {
                             Log.w(TAG, "Retry failed for ${capture.merchant}: ${result.error}")
                             // se queda en la cola, se reintenta en la próxima llamada
                         }
+                    }
+                }
+
+                if (applied > 0) {
+                    val token = runBlocking { tokenStorage.accessToken() }
+                    if (!token.isNullOrBlank()) {
+                        WidgetNotificationCacheUpdater.refreshFromServerBestEffort(context, token)
                     }
                 }
 

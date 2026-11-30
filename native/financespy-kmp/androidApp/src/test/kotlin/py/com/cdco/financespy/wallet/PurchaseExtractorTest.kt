@@ -52,7 +52,17 @@ class PurchaseExtractorTest {
         assertEquals("Pagos", purchases[0].merchant)
         assertEquals(TransactionNature.INCOME, purchases[0].nature)
 
-        // Invalid case (not matching Credito)
+        // Real outgoing transfer debit SMS (sender 5024620)
+        val debitText = "Estimado cliente: Banco GNB le informa que se registró un débito de Gs. 885.000 en su cuenta Nro.***23-001 en concepto de Transferencia interbancaria enviada. 14/11 19:12:32"
+        val debitPurchases = extractor.extract("5024620", debitText)
+        assertEquals(1, debitPurchases.size)
+        assertEquals("885000", debitPurchases[0].amount)
+        assertEquals("Banco GNB cuenta Nro.***23-001", debitPurchases[0].cardText)
+        assertEquals("Transferencia interbancaria enviada", debitPurchases[0].merchant)
+        assertEquals(TransactionNature.EXPENSE, debitPurchases[0].nature)
+        assertEquals(true, debitPurchases[0].preferDepository)
+
+        // Synthetic malformed line should still not match
         val nonMatchText = "Banco GNB le informa que se registro un Debito en su Cuenta Nro.***  -001: Gs. 930.000 en concepto de Pagos 14/10/2026 19:05:55"
         val emptyPurchases = extractor.extract("Banco GNB", nonMatchText)
         assertEquals(0, emptyPurchases.size)
@@ -110,9 +120,117 @@ class PurchaseExtractorTest {
     }
 
     @Test
+    fun testContinentalTransferExtractor() {
+        val extractor = ContinentalTransferExtractor
+
+        val realNotification = """
+            Razon de comunicacion: Transferencia acreditada en cuenta
+            Fecha y hora de Operacion: 25/11/2026 14:22:11
+            Entidad Pagadora: BNF
+            Nro. de Cuenta del Pagador: 000-15-0415176
+            Moneda y Monto: PYG. 438.000
+            Comentario del cliente: SIN COMENTARIO
+        """.trimIndent()
+
+        var purchases = extractor.extract("Banco Continental", realNotification)
+        assertEquals(1, purchases.size)
+        assertEquals("438000", purchases[0].amount)
+        assertEquals("Banco Continental", purchases[0].cardText)
+        assertEquals("Transferencia BNF", purchases[0].merchant)
+        assertEquals(TransactionNature.INCOME, purchases[0].nature)
+
+        val withComment = """
+            Razon de comunicacion: Transferencia acreditada en cuenta
+            Fecha y hora de Operacion: 25/11/2026 15:00:00
+            Entidad Pagadora: ITAU
+            Nro. de Cuenta del Pagador: 000-12-3456789
+            Moneda y Monto: PYG. 1.250.000
+            Comentario del cliente: Pago factura noviembre
+        """.trimIndent()
+
+        purchases = extractor.extract("Banco Continental", withComment)
+        assertEquals(1, purchases.size)
+        assertEquals("1250000", purchases[0].amount)
+        assertEquals("Banco Continental", purchases[0].cardText)
+        assertEquals("Transferencia ITAU - Pago factura noviembre", purchases[0].merchant)
+        assertEquals(TransactionNature.INCOME, purchases[0].nature)
+
+        val outgoingMultiline = """
+            Razon de comunicacion: La transferencia ha sido enviada
+            Nro. de Operacion: 944368
+            Fecha y hora de Operacion: 30/11/2026 11:18:30
+            Cliente Pagador: FABRIZIO ALEJANDRO CORBETA DOMINGUEZ
+            Nro. de Cuenta del Pagador: 01-00334616-09
+            Moneda y Monto: PYG. 438.000
+            Entidad Beneficiaria: COOPERATIVA COOMECIPAR LTDA
+            Cliente Beneficiario: FABRIZIO ALEJANDRO CORBETA DOMINGUEZ
+            Nro. de Cuenta del Beneficiario: 1311310017
+        """.trimIndent()
+
+        purchases = extractor.extract("Banco Continental", outgoingMultiline)
+        assertEquals(1, purchases.size)
+        assertEquals("438000", purchases[0].amount)
+        assertEquals("Banco Continental", purchases[0].cardText)
+        assertEquals("Transferencia a COOPERATIVA COOMECIPAR LTDA", purchases[0].merchant)
+        assertEquals(TransactionNature.EXPENSE, purchases[0].nature)
+        assertEquals(true, purchases[0].preferDepository)
+
+        // Contiapp also posts a single-line Notifee variant 15ms apart; field
+        // boundaries must produce the exact same Purchase without bleeding
+        // "Cliente Beneficiario..." into the beneficiary entity name.
+        val outgoingSingleLine = "Razon de comunicacion: La transferencia ha sido enviada Nro. de Operacion: 944368 Fecha y hora de Operacion: 30/11/2026 11:18:30 Cliente Pagador: FABRIZIO ALEJANDRO CORBETA DOMINGUEZ Nro. de Cuenta del Pagador: 01-00334616-09 Moneda y Monto: PYG. 438.000 Entidad Beneficiaria: COOPERATIVA COOMECIPAR LTDA Cliente Beneficiario: FABRIZIO ALEJANDRO CORBETA DOMINGUEZ Nro. de Cuenta del Beneficiario: 1311310017"
+
+        assertEquals(purchases, extractor.extract("Banco Continental", outgoingSingleLine))
+
+        val promo = "Los miércoles, la lista del súper viene con algo más: beneficios para vos."
+        assertEquals(0, extractor.extract("Banco Continental", promo).size)
+    }
+
+    @Test
+    fun testCoomeciparExtractor() {
+        val extractor = CoomeciparExtractor
+
+        // Real incoming transfers from py.coop.coomercipar.institucional
+        val fromConti = "Coomecipar informa: Ha recibido una transferencia de BANCO CONTINENTAL S.A.E.C.A.,a su caja de ahorros nro. 11-131131-001-7 de Gs. 438.000. 30-11-2026 11:18:43"
+        val fromItau = "Coomecipar informa: Ha recibido una transferencia de ITAU S.A.,a su caja de ahorros nro. 11-131131-001-7 de Gs. 223.273. 30-11-2026 11:19:33"
+
+        val bundled = extractor.extract("Serviweb Coomecipar", "$fromItau\n$fromConti")
+        assertEquals(2, bundled.size)
+        assertEquals("223273", bundled[0].amount)
+        assertEquals("Coomecipar LTDA", bundled[0].cardText)
+        assertEquals("Transferencia ITAU S.A.", bundled[0].merchant)
+        assertEquals(TransactionNature.INCOME, bundled[0].nature)
+        assertEquals(true, bundled[0].preferDepository)
+
+        assertEquals("438000", bundled[1].amount)
+        assertEquals("Coomecipar LTDA", bundled[1].cardText)
+        assertEquals("Transferencia BANCO CONTINENTAL S.A.E.C.A.", bundled[1].merchant)
+        assertEquals(TransactionNature.INCOME, bundled[1].nature)
+
+        // Real Serviweb debit SMS (shortcode 88177)
+        val serviwebDebit = "Coomecipar informa: Se ha debitado de su caja de ahorros nro. 11-131131-001-7 el monto de Gs. 660.000, a traves de la Serviweb.30-11-2026 13:42:25"
+        val debits = extractor.extract("88177", serviwebDebit)
+        assertEquals(1, debits.size)
+        assertEquals("660000", debits[0].amount)
+        assertEquals("Coomecipar LTDA", debits[0].cardText)
+        assertEquals("Débito a traves de la Serviweb", debits[0].merchant)
+        assertEquals(TransactionNature.EXPENSE, debits[0].nature)
+        assertEquals(true, debits[0].preferDepository)
+
+        // Real promotional push must not match
+        val promo = "¡Regalamos 2 Hyundai Creta 0km y muchos premios más! Desembolsá créditos desde G 10.000.000 y participá del sorteo. Condiciones en www.coomecipar.coop.py"
+        assertEquals(0, extractor.extract("", promo).size)
+
+        assertEquals(
+            listOf(CoomeciparExtractor),
+            BankNotificationExtractors.forPackage("py.coop.coomercipar.institucional")
+        )
+    }
+
+    @Test
     fun testBankNotificationExtractorsWatchesContiapp() {
         assertEquals(
-            listOf(ContinentalCashbackExtractor),
+            listOf(ContinentalCashbackExtractor, ContinentalTransferExtractor),
             BankNotificationExtractors.forPackage("py.com.bancontinental.contiapp")
         )
     }
@@ -123,6 +241,34 @@ class PurchaseExtractorTest {
         val samsungExtractors = BankNotificationExtractors.forPackage("com.samsung.android.messaging")
 
         assertEquals(googleExtractors, samsungExtractors)
-        assertEquals(3, samsungExtractors.size)
+        assertEquals(4, samsungExtractors.size)
+    }
+
+    @Test
+    fun testBasaCapitalExtractor() {
+        val extractor = BasaCapitalExtractor
+
+        val purchases = extractor.extract(
+            title = "Fabrizio Alejandro tu rescate ha sido aprobado",
+            text = "✅ Tu rescate de 223.573 PYG de Fondo Mutuo Vista Guaraníes, se encuentra aprobado, en minutos se acreditara a tu cuenta seleccionada. Seguimos cuidando tu inversión."
+        )
+
+        assertEquals(1, purchases.size)
+        assertEquals("223573", purchases[0].amount)
+        assertEquals("Basa Capital Fondo Mutuo Vista Guaraníes", purchases[0].cardText)
+        assertEquals("Rescate Fondo Mutuo Vista Guaraníes", purchases[0].merchant)
+        assertEquals(TransactionNature.EXPENSE, purchases[0].nature)
+
+        // Pending or rejected notifications must not be captured
+        val pending = extractor.extract(
+            title = "Solicitud de rescate recibida",
+            text = "Tu rescate de 223.573 PYG de Fondo Mutuo Vista Guaraníes, se encuentra en proceso."
+        )
+        assertEquals(0, pending.size)
+
+        assertEquals(
+            listOf(BasaCapitalExtractor),
+            BankNotificationExtractors.forPackage("com.basa_capital.basa_capital")
+        )
     }
 }

@@ -12,7 +12,7 @@ sealed class WebhookResult {
 
 class WebhookClient(private val token: String) {
     companion object {
-        private const val BASE_URL = "https://finance.cd-co.com.py"
+        internal const val BASE_URL = "https://finance.cd-co.com.py"
         private const val OAUTH_CLIENT_ID = "Ti8y1yGMsJVyNv35wsWE2taV7NR4B3zdKduf7E5IZEM"
 
         /**

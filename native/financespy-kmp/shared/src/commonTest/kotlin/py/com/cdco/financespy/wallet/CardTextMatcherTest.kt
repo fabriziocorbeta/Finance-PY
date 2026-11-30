@@ -141,4 +141,126 @@ class CardTextMatcherTest {
 
         assertEquals(CardTextMatcher.Result.None, CardTextMatcher.match("COMPRA ORO MOLIDO SA", listOf(oro)))
     }
+
+    @Test
+    fun `preferDepository disambiguates checking account from credit cards of the same bank`() {
+        val cajaConti = CardTextMatcher.Candidate(
+            id = "conti-checking", name = "Banco Continental", cardIdentifier = null,
+            institutionName = "Banco Continental", accountType = "depository"
+        )
+        val accounts = listOf(mastercardConti, dinelcoConti, cajaConti)
+
+        // Without preferDepository it stays Ambiguous across all 3 Continental accounts
+        val defaultResult = CardTextMatcher.match("Banco Continental", accounts)
+        assertTrue(defaultResult is CardTextMatcher.Result.Ambiguous)
+
+        // With preferDepository = true (income/transfer), the unique depository account wins
+        val incomeResult = CardTextMatcher.match("Banco Continental", accounts, preferDepository = true)
+        assertEquals(
+            CardTextMatcher.Result.Matched("conti-checking", CardTextMatcher.Strategy.INSTITUTION),
+            incomeResult
+        )
+    }
+
+    @Test
+    fun `preferDepository stays Ambiguous when multiple depository accounts share the institution`() {
+        val caja1 = CardTextMatcher.Candidate(
+            id = "conti-1", name = "Conti GS", cardIdentifier = null,
+            institutionName = "Banco Continental", accountType = "depository"
+        )
+        val caja2 = CardTextMatcher.Candidate(
+            id = "conti-2", name = "Conti USD", cardIdentifier = null,
+            institutionName = "Banco Continental", accountType = "depository"
+        )
+
+        val result = CardTextMatcher.match("Banco Continental", listOf(caja1, caja2, mastercardConti), preferDepository = true)
+        assertTrue(result is CardTextMatcher.Result.Ambiguous)
+    }
+
+    @Test
+    fun `disambiguates multiple funds of the same institution when fund name is present`() {
+        val fondoGs = CardTextMatcher.Candidate(
+            id = "basa-gs", name = "Fondo Mutuo Vista Guaraníes", cardIdentifier = null,
+            institutionName = "Basa Capital", accountType = "investment"
+        )
+        val fondoUsd = CardTextMatcher.Candidate(
+            id = "basa-usd", name = "Fondo Mutuo Vista Dólares", cardIdentifier = null,
+            institutionName = "Basa Capital", accountType = "investment"
+        )
+
+        val result = CardTextMatcher.match("Basa Capital Fondo Mutuo Vista Guaraníes", listOf(fondoGs, fondoUsd))
+        assertEquals(
+            CardTextMatcher.Result.Matched("basa-gs", CardTextMatcher.Strategy.INSTITUTION),
+            result
+        )
+    }
+
+    @Test
+    fun `matches manual bank and investment accounts when institutionName is null`() {
+        val bancoGnb = CardTextMatcher.Candidate(
+            id = "banco-gnb", name = "Banco GNB", cardIdentifier = null,
+            institutionName = null, accountType = "depository"
+        )
+        val mastercardGnb = CardTextMatcher.Candidate(
+            id = "mc-gnb", name = "MasterCard - GNB", cardIdentifier = "6536",
+            institutionName = null, accountType = "credit_card"
+        )
+        val bancoConti = CardTextMatcher.Candidate(
+            id = "banco-conti", name = "Banco Continental", cardIdentifier = null,
+            institutionName = null, accountType = "depository"
+        )
+        val bancoItau = CardTextMatcher.Candidate(
+            id = "banco-itau", name = "Banco ITAU", cardIdentifier = null,
+            institutionName = null, accountType = "depository"
+        )
+        val basaCapital = CardTextMatcher.Candidate(
+            id = "basa-cap", name = "Basa Capital", cardIdentifier = null,
+            institutionName = null, accountType = "investment"
+        )
+        val realManualAccounts = listOf(bancoGnb, mastercardGnb, bancoConti, bancoItau, basaCapital)
+
+        // Real salary SMS extracted by GnbSmsExtractor
+        assertEquals(
+            CardTextMatcher.Result.Matched("banco-gnb", CardTextMatcher.Strategy.INSTITUTION),
+            CardTextMatcher.match("Banco GNB Cuenta Nro.***  -001", realManualAccounts, preferDepository = true)
+        )
+
+        // Real incoming transfer extracted by ContinentalTransferExtractor
+        assertEquals(
+            CardTextMatcher.Result.Matched("banco-conti", CardTextMatcher.Strategy.INSTITUTION),
+            CardTextMatcher.match("Banco Continental", realManualAccounts, preferDepository = true)
+        )
+
+        // Real account debit SMS extracted by ItauSmsExtractor ("Itau" -> "Banco ITAU")
+        assertEquals(
+            CardTextMatcher.Result.Matched("banco-itau", CardTextMatcher.Strategy.INSTITUTION),
+            CardTextMatcher.match("Itau", realManualAccounts, preferDepository = false)
+        )
+
+        // Real mutual fund redemption extracted by BasaCapitalExtractor
+        assertEquals(
+            CardTextMatcher.Result.Matched("basa-cap", CardTextMatcher.Strategy.INSTITUTION),
+            CardTextMatcher.match("Basa Capital Fondo Mutuo Vista Guaraníes", realManualAccounts, preferDepository = false)
+        )
+
+        // Coomecipar depository ("Coomecipar LTDA") wins without colliding against Coomecipar loan ("Coomecipar")
+        val coomeciparLoan = CardTextMatcher.Candidate(
+            id = "coomecipar-loan", name = "Coomecipar ", cardIdentifier = null,
+            institutionName = null, accountType = "loan"
+        )
+        val coomeciparSavings = CardTextMatcher.Candidate(
+            id = "coomecipar-savings", name = "Coomecipar LTDA", cardIdentifier = null,
+            institutionName = null, accountType = "depository"
+        )
+        assertEquals(
+            CardTextMatcher.Result.Matched("coomecipar-savings", CardTextMatcher.Strategy.INSTITUTION),
+            CardTextMatcher.match("Coomecipar LTDA", realManualAccounts + listOf(coomeciparLoan, coomeciparSavings), preferDepository = true)
+        )
+
+        // Card notification without digits must NOT falsely fall back to a depository account
+        assertEquals(
+            CardTextMatcher.Result.None,
+            CardTextMatcher.match("Compra con tarjeta Banco Continental", listOf(bancoConti), preferDepository = false)
+        )
+    }
 }

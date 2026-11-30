@@ -11,7 +11,11 @@ object AccountMapping {
     // ambos casos WalletCaptureHandler encola la captura y la reintenta, que es
     // preferible a cargarla en la cuenta equivocada. Adivinar costó una compra
     // mal asignada el 2026-10-10 (ver CardTextMatcher).
-    fun accountIdFor(context: Context, cardText: String): String? {
+    fun accountIdFor(
+        context: Context,
+        cardText: String,
+        preferDepository: Boolean = false
+    ): String? {
         initDatabaseBuilder(context)
         val db = buildDatabase()
 
@@ -29,7 +33,7 @@ object AccountMapping {
             )
         }
 
-        return when (val result = CardTextMatcher.match(cardText, candidates)) {
+        return when (val result = CardTextMatcher.match(cardText, candidates, preferDepository)) {
             is CardTextMatcher.Result.Matched -> result.accountId
             is CardTextMatcher.Result.Ambiguous -> null
             CardTextMatcher.Result.None -> null

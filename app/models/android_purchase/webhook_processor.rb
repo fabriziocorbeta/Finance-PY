@@ -44,20 +44,6 @@ class AndroidPurchase::WebhookProcessor
     # capture timestamp, producing a different `external_id` hash. If an entry
     # from google_play already exists on the same account with the same date,
     # amount, and description, treat it as idempotent (:duplicate).
-    if duplicate_entry_exists?(account)
-      return :duplicate
-    end
-
-    # Built from Entry's side (not Transaction.new(entry: Entry.new(...)))
-    # so that Entry -- the record whose uniqueness validation matters for
-    # idempotency -- is the object we call save! on directly. Building the
-    # other way round relies on the has_one :entry association's autosave
-    # to persist the nested Entry; Rails silently swallows a has_one
-    # autosave validation failure unless the association explicitly sets
-    # autosave: true (which Entryable's `has_one :entry` does not), so a
-    # duplicate POST would silently return success with no error and no
-    # second row -- confirmed live against a real account before settling
-    # on this direction.
     entry = Entry.new(
       account: account,
       date: parsed_date,
@@ -72,7 +58,16 @@ class AndroidPurchase::WebhookProcessor
       )
     )
 
-    entry.save!
+    account.with_lock do
+      return :duplicate if duplicate_entry_exists?(account)
+
+      Entry.transaction(requires_new: true) do
+        entry.save!
+      end
+    end
+
+    matched_transfer = auto_match_family_transfers(account.family, entry)
+    sync_affected_accounts(entry, matched_transfer)
     apply_family_rules(account.family)
     :created
   rescue ActiveRecord::RecordInvalid
@@ -116,6 +111,32 @@ class AndroidPurchase::WebhookProcessor
         return Account.find_by(id: @account_id) if @user.nil?
 
         Account.writable_by(@user).find_by(id: @account_id)
+      end
+
+      # Pairs matching outflow + inflow legs across family accounts (e.g. an
+      # outgoing Banco Continental transfer push + an incoming Coomecipar push,
+      # or a Basa Capital mutual fund redemption + destination bank credit)
+      # immediately on webhook ingestion so transfers don't sit as separate
+      # income/expense rows until a full sync runs.
+      def auto_match_family_transfers(family, entry)
+        return nil if family.nil?
+
+        family.auto_match_transfers!
+        tx = entry.transaction.reload
+        tx.transfer_as_inflow || tx.transfer_as_outflow
+      rescue => e
+        Rails.logger.error("AndroidPurchase::WebhookProcessor auto transfer match error: #{e.message}")
+        nil
+      end
+
+      def sync_affected_accounts(entry, matched_transfer)
+        if matched_transfer.present?
+          matched_transfer.sync_account_later
+        else
+          entry.sync_account_later
+        end
+      rescue => e
+        Rails.logger.error("AndroidPurchase::WebhookProcessor account sync error: #{e.message}")
       end
 
       # Best-effort: reuses the same Rules engine the rest of the app uses for

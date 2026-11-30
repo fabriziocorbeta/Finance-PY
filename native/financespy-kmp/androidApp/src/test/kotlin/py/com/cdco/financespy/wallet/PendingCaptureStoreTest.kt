@@ -89,4 +89,22 @@ class PendingCaptureStoreTest {
         val roundTripped = parseCaptureJson(json)
         assertEquals(original, roundTripped)
     }
+
+    @Test
+    fun roundTripsBankAccountExpenseWithPreferDepositoryTrue() {
+        val outgoingTransfer = PendingCapture(
+            id = "tr-1",
+            capturedAt = "2026-11-30T14:18:30Z",
+            accountId = null,
+            amount = "438000",
+            merchant = "Transferencia a COOPERATIVA COOMECIPAR LTDA",
+            item = "Banco Continental",
+            nature = TransactionNature.EXPENSE,
+            preferDepository = true
+        )
+
+        val json = captureToJson(outgoingTransfer)
+        assertEquals(true, json.getBoolean("preferDepository"))
+        assertEquals(outgoingTransfer, parseCaptureJson(json))
+    }
 }

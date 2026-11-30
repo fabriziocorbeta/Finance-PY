@@ -92,6 +92,21 @@ class SeenNotificationPartsStoreTest {
     }
 
     @Test
+    fun multilineAndSingleLineVariantsOfSameNotificationDeduplicate() {
+        val multiline = """
+            Razon de comunicacion: La transferencia ha sido enviada
+            Nro. de Operacion: 944368
+            Moneda y Monto: PYG. 438.000
+        """.trimIndent()
+        val singleLine = "Razon de comunicacion: La transferencia ha sido enviada Nro. de Operacion: 944368 Moneda y Monto: PYG. 438.000"
+
+        val (_, afterFirst) = filterNewParts(emptyList(), listOf(multiline), now = 1_000L, ttlMillis = ttl, maxEntries = maxEntries)
+        val (newParts, _) = filterNewParts(afterFirst, listOf(singleLine), now = 1_015L, ttlMillis = ttl, maxEntries = maxEntries)
+
+        assertTrue(newParts.isEmpty())
+    }
+
+    @Test
     fun malformedJsonParsesAsEmptyWithoutCrashing() {
         assertEquals(emptyList<SeenPartEntry>(), parseSeenEntriesJson("not json"))
     }
