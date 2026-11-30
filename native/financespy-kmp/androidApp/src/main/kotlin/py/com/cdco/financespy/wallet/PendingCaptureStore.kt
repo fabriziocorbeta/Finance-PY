@@ -29,28 +29,33 @@ data class PendingCapture(
     val nature: TransactionNature = TransactionNature.EXPENSE,
     val latitude: Double? = null,
     val longitude: Double? = null,
-    val device: String? = null
+    val device: String? = null,
+    val preferDepository: Boolean = nature == TransactionNature.INCOME
 )
 
 // Pure, Context-free (de)serialization for one PendingCapture -- split out
 // from the class above so this can be unit tested directly (JSON format
 // compatibility with items already queued on disk) without needing a real
 // or Robolectric-shadowed EncryptedSharedPreferences/AndroidKeyStore.
-internal fun parseCaptureJson(obj: JSONObject): PendingCapture = PendingCapture(
-    id = obj.getString("id"),
-    capturedAt = obj.getString("capturedAt"),
-    // Absent (or JSON null) for an unmatched capture. Reading with has()/
-    // isNull() rather than getString() keeps items queued by older builds,
-    // which always wrote the key, parsing unchanged.
-    accountId = if (obj.has("accountId") && !obj.isNull("accountId")) obj.getString("accountId") else null,
-    amount = obj.getString("amount"),
-    merchant = obj.getString("merchant"),
-    item = obj.getString("item"),
-    nature = if (obj.has("nature")) TransactionNature.valueOf(obj.getString("nature")) else TransactionNature.EXPENSE,
-    latitude = if (obj.has("latitude")) obj.getDouble("latitude") else null,
-    longitude = if (obj.has("longitude")) obj.getDouble("longitude") else null,
-    device = if (obj.has("device")) obj.getString("device") else null
-)
+internal fun parseCaptureJson(obj: JSONObject): PendingCapture {
+    val nature = if (obj.has("nature")) TransactionNature.valueOf(obj.getString("nature")) else TransactionNature.EXPENSE
+    return PendingCapture(
+        id = obj.getString("id"),
+        capturedAt = obj.getString("capturedAt"),
+        // Absent (or JSON null) for an unmatched capture. Reading with has()/
+        // isNull() rather than getString() keeps items queued by older builds,
+        // which always wrote the key, parsing unchanged.
+        accountId = if (obj.has("accountId") && !obj.isNull("accountId")) obj.getString("accountId") else null,
+        amount = obj.getString("amount"),
+        merchant = obj.getString("merchant"),
+        item = obj.getString("item"),
+        nature = nature,
+        latitude = if (obj.has("latitude")) obj.getDouble("latitude") else null,
+        longitude = if (obj.has("longitude")) obj.getDouble("longitude") else null,
+        device = if (obj.has("device")) obj.getString("device") else null,
+        preferDepository = if (obj.has("preferDepository")) obj.getBoolean("preferDepository") else (nature == TransactionNature.INCOME)
+    )
+}
 
 internal fun captureToJson(c: PendingCapture): JSONObject = JSONObject().apply {
     put("id", c.id)
@@ -63,6 +68,9 @@ internal fun captureToJson(c: PendingCapture): JSONObject = JSONObject().apply {
     c.latitude?.let { put("latitude", it) }
     c.longitude?.let { put("longitude", it) }
     c.device?.let { put("device", it) }
+    if (c.preferDepository != (c.nature == TransactionNature.INCOME)) {
+        put("preferDepository", c.preferDepository)
+    }
 }
 
 class PendingCaptureStore(

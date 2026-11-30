@@ -49,7 +49,14 @@ class AndroidOfflineStore(
         ensureOwnerScope()
         synchronized(lock) { writeFile(key, value) }
         if (legacyPrefs.contains(key)) legacyPrefs.edit().remove(key).apply()
-        if (key == "cache_market_tracker" || key == "cache_holdings_list" || key == "cache_accounts_list") {
+        if (
+            key == "cache_market_tracker" ||
+            key == "cache_holdings_list" ||
+            key == "cache_accounts_list" ||
+            key == "cache_current_budget" ||
+            key == "cache_recent_transactions" ||
+            key.startsWith("cache_budget_")
+        ) {
             runCatching { WidgetUpdater.updateAll(appContext) }
         }
     }

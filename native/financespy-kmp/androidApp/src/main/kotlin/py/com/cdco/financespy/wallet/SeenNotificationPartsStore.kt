@@ -38,8 +38,15 @@ import java.security.MessageDigest
 
 internal data class SeenPartEntry(val hash: String, val seenAtMillis: Long)
 
+private val WHITESPACE_RUN = Regex("""\s+""")
+
 internal fun hashOfNotificationPart(value: String): String {
-    val digest = MessageDigest.getInstance("SHA-256").digest(value.toByteArray(Charsets.UTF_8))
+    // Collapse whitespace runs before hashing so paired notifications whose
+    // only difference is line-wrapping (e.g. Contiapp posting both an FCM
+    // multiline push and a single-line local push 15ms apart for the same
+    // outgoing transfer) deduplicate to the same digest.
+    val normalized = value.trim().replace(WHITESPACE_RUN, " ")
+    val digest = MessageDigest.getInstance("SHA-256").digest(normalized.toByteArray(Charsets.UTF_8))
     return digest.joinToString("") { "%02x".format(it) }
 }
 

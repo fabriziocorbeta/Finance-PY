@@ -72,16 +72,23 @@ module Family::AutoTransferMatchable
         inflow_transaction = Transaction.find(match.inflow_transaction_id)
         outflow_transaction = Transaction.find(match.outflow_transaction_id)
 
-        # The kind is determined by the DESTINATION account (inflow), matching Transfer::Creator logic
+        source_account = outflow_transaction.entry.account
         destination_account = inflow_transaction.entry.account
-        outflow_kind = Transfer.kind_for_account(destination_account)
+        outflow_kind = matched_outflow_kind_for(source_account: source_account, destination_account: destination_account)
         inflow_transaction.update!(kind: "funds_movement")
 
         outflow_attrs = { kind: outflow_kind }
+        activity_label = matched_investment_activity_label_for(
+          kind: outflow_kind,
+          source_account: source_account,
+          destination_account: destination_account
+        )
+        outflow_attrs[:investment_activity_label] = activity_label if activity_label.present? && outflow_transaction.investment_activity_label.blank?
+
         if outflow_transaction.category_id.blank?
           auto_category = Transfer.auto_category_for(
             kind: outflow_kind,
-            source_account: outflow_transaction.entry.account,
+            source_account: source_account,
             destination_account: destination_account
           )
           outflow_attrs[:category] = auto_category if auto_category.present?
@@ -93,4 +100,35 @@ module Family::AutoTransferMatchable
       end
     end
   end
+
+  private
+    def matched_outflow_kind_for(source_account:, destination_account:)
+      source_is_investment = source_account.investment? || source_account.crypto?
+      destination_is_investment = destination_account.investment? || destination_account.crypto?
+
+      if destination_account.loan?
+        "loan_payment"
+      elsif destination_account.credit_card? || destination_account.liability?
+        "cc_payment"
+      elsif (destination_is_investment && !source_is_investment) || (source_is_investment && !destination_is_investment)
+        "investment_contribution"
+      elsif source_account.receivable?
+        "receivable_collection"
+      else
+        "funds_movement"
+      end
+    end
+
+    def matched_investment_activity_label_for(kind:, source_account:, destination_account:)
+      return nil unless kind == "investment_contribution"
+
+      source_is_investment = source_account.investment? || source_account.crypto?
+      destination_is_investment = destination_account.investment? || destination_account.crypto?
+
+      if destination_is_investment && !source_is_investment
+        "Contribution"
+      elsif source_is_investment && !destination_is_investment
+        "Withdrawal"
+      end
+    end
 end

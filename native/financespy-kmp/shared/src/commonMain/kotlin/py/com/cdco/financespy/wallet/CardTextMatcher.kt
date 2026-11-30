@@ -33,11 +33,15 @@ object CardTextMatcher {
     // como último recurso, y nunca para elegir entre dos cuentas del mismo tipo.
     private val CARD_TYPES = listOf("mastercard", "visa", "amex", "american express", "dinelco", "cabal")
 
-    fun match(cardText: String, accounts: List<Candidate>): Result {
+    fun match(
+        cardText: String,
+        accounts: List<Candidate>,
+        preferDepository: Boolean = false
+    ): Result {
         if (cardText.isBlank() || accounts.isEmpty()) return Result.None
 
         byCardNumber(cardText, accounts)?.let { return it }
-        byInstitution(cardText, accounts)?.let { return it }
+        byInstitution(cardText, accounts, preferDepository)?.let { return it }
         byCardType(cardText, accounts)?.let { return it }
 
         return Result.None
@@ -56,17 +60,92 @@ object CardTextMatcher {
     }
 
     /**
-     * Nivel 2 -- el nombre del banco. Desempata solo si el emisor identifica una
-     * única cuenta; con dos tarjetas del mismo banco esto devuelve Ambiguous a
-     * propósito, que es exactamente el caso Mastercard/Dinelco del Continental.
+     * Nivel 2 -- el nombre del banco o institución. Desempata solo si el emisor
+     * identifica una única cuenta; con dos tarjetas del mismo banco esto devuelve
+     * Ambiguous a propósito, que es exactamente el caso Mastercard/Dinelco del
+     * Continental. Para ingresos (ej. acreditaciones salariales o transferencias),
+     * si hay una única cuenta bancaria (`depository`) de esa institución, la
+     * prefiere sobre tarjetas.
+     *
+     * Las cuentas bancarias/inversiones creadas manualmente en Finance-PY suelen
+     * tener `institutionName` vacío y llevan el nombre del banco en `account.name`
+     * ("Banco GNB", "Banco Continental", "Banco ITAU", "Basa Capital"). Se usan
+     * como fallback (>= 5 caracteres) únicamente cuando la notificación no nombra
+     * una tarjeta, evitando falsos positivos como "Oro" (3 caracteres) o compras
+     * de tarjeta sin dígitos.
      */
-    private fun byInstitution(cardText: String, accounts: List<Candidate>): Result? {
+    private fun byInstitution(
+        cardText: String,
+        accounts: List<Candidate>,
+        preferDepository: Boolean
+    ): Result? {
         val haystack = cardText.lowercase()
+        val mentionsCard = haystack.contains("tarjeta") || CARD_TYPES.any { haystack.contains(it) }
+
         val hits = accounts.filter { account ->
-            val institution = account.institutionName?.lowercase()?.trim()
-            !institution.isNullOrBlank() && haystack.contains(institution)
+            val explicitInstitution = account.institutionName?.lowercase()?.trim()?.takeIf { it.isNotEmpty() }
+            if (explicitInstitution != null) {
+                institutionMatches(haystack, explicitInstitution)
+            } else if (!mentionsCard) {
+                val fallbackBankName = manualBankOrFundName(account)
+                fallbackBankName != null && institutionMatches(haystack, fallbackBankName)
+            } else {
+                false
+            }
+        }
+        if (hits.size > 1 && preferDepository) {
+            val depositoryHits = hits.filter { it.accountType?.lowercase() == "depository" }
+            if (depositoryHits.size == 1) {
+                return depositoryHits.toResult(Strategy.INSTITUTION)
+            }
+        }
+        // If multiple accounts share the same institution (e.g. multiple Basa Capital
+        // mutual funds), disambiguate when a distinct account name (not just the
+        // institution name itself) appears in cardText.
+        if (hits.size > 1) {
+            val namedHits = hits.filter {
+                val accountName = it.name.lowercase().trim()
+                val institution = it.institutionName?.lowercase()?.trim().orEmpty()
+                accountName.length >= 4 && accountName != institution && haystack.contains(accountName)
+            }
+            if (namedHits.size == 1) {
+                return namedHits.toResult(Strategy.INSTITUTION)
+            }
         }
         return hits.toResult(Strategy.INSTITUTION)
+    }
+
+    private fun manualBankOrFundName(account: Candidate): String? {
+        val type = account.accountType?.lowercase()?.trim()
+        if (type != "depository" && type != "investment") return null
+        val normalized = account.name.lowercase().trim()
+        return normalized.takeIf { it.length >= 5 }
+    }
+
+    private fun institutionMatches(haystack: String, institution: String): Boolean {
+        if (haystack.contains(institution)) return true
+        // Permite que extractores como ItauSmsExtractor ("Itau") matcheen cuentas
+        // manuales llamadas "Banco ITAU", exigiendo >= 4 letras para no degradar
+        // nombres cortos como "Banco GNB" -> "gnb" (3 letras).
+        if (institution.startsWith("banco ")) {
+            val shortBank = institution.removePrefix("banco ").trim()
+            if (shortBank.length >= 4 && containsWholeWord(haystack, shortBank)) {
+                return true
+            }
+        }
+        return false
+    }
+
+    private fun containsWholeWord(haystack: String, word: String): Boolean {
+        var idx = haystack.indexOf(word)
+        while (idx >= 0) {
+            val beforeOk = idx == 0 || !haystack[idx - 1].isLetterOrDigit()
+            val end = idx + word.length
+            val afterOk = end >= haystack.length || !haystack[end].isLetterOrDigit()
+            if (beforeOk && afterOk) return true
+            idx = haystack.indexOf(word, idx + 1)
+        }
+        return false
     }
 
     /** Nivel 3 -- el tipo de tarjeta nombrado en el texto, contra el nombre de la cuenta. */
