@@ -151,6 +151,14 @@
                       <% end %>
                     </div>
                   <% end %>
+
+                  <% if (lp = transaction.extra&.dig("loan_payment")).present? %>
+                    <div class="text-secondary text-xs">
+                      Capital: <%= format_money(Money.new(lp["principal"].to_d, entry.currency)) %> •
+                      Interés: <%= format_money(Money.new(lp["interest"].to_d, entry.currency)) %> •
+                      Total: <%= format_money(Money.new(lp["principal"].to_d + lp["interest"].to_d, entry.currency)) %>
+                    </div>
+                  <% end %>
                 </div>
               </div>
             </div>
