@@ -18,23 +18,5 @@ class AddPushRemindersToLoansAndCreatePushSubscriptions < ActiveRecord::Migratio
     end
 
     add_index :push_subscriptions, [ :user_id, :endpoint ], unique: true
-
-    reversible do |dir|
-      dir.up do
-        execute <<~SQL
-          ALTER TABLE public.push_subscriptions ENABLE ROW LEVEL SECURITY;
-          ALTER TABLE public.push_subscriptions FORCE ROW LEVEL SECURITY;
-          CREATE POLICY push_subscriptions_family_isolation_policy ON public.push_subscriptions
-            USING (((family_id = public.current_family_id()) OR (current_setting('app.rls_auth_bypass'::text, true) = 'true'::text)))
-            WITH CHECK (((family_id = public.current_family_id()) OR (current_setting('app.rls_auth_bypass'::text, true) = 'true'::text)));
-        SQL
-      end
-
-      dir.down do
-        execute <<~SQL
-          DROP POLICY IF EXISTS push_subscriptions_family_isolation_policy ON public.push_subscriptions;
-        SQL
-      end
-    end
   end
 end
