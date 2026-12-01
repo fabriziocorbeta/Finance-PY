@@ -448,7 +448,10 @@ fun App(
                         }
                         composable(Routes.ACCOUNT_DETAIL) { entry ->
                             val accountId = entry.arguments?.getString("accountId") ?: return@composable
-                            AccountDetailScreen(viewModel = remember(accountId) { accountDetailViewModelFactory(accountId) })
+                            AccountDetailScreen(
+                                viewModel = remember(accountId) { accountDetailViewModelFactory(accountId) },
+                                onImportStatement = { navController.navigate(Routes.PDF_STATEMENT_IMPORT) }
+                            )
                         }
                         composable(Routes.ACCOUNT_FORM) {
                             AccountFormScreen(

@@ -42,6 +42,22 @@
               icon: "arrow-right-left",
               href: new_transfer_path(from_account_id: account.id),
               data: { turbo_frame: :modal }) %>
+
+          <% if account.loan? %>
+            <% menu.with_item(
+                variant: "link",
+                text: t("loans.tabs.overview.import_statement_action"),
+                icon: "file-text",
+                href: new_statement_import_path(account_id: account.id),
+                data: { turbo_frame: :_top }) %>
+            <% menu.with_item(
+                variant: "button",
+                text: t("loans.tabs.overview.recalculate_action"),
+                icon: "refresh-cw",
+                href: recalculate_loan_path(account),
+                method: :post,
+                data: { turbo_frame: :_top }) %>
+          <% end %>
         <% end %>
       <% end %>
     </div>

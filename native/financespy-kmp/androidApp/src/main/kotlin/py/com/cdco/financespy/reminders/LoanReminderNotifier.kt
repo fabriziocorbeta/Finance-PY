@@ -92,8 +92,8 @@ object LoanReminderNotifier {
 
         for (i in 0 until reminders.length()) {
             val item = reminders.optJSONObject(i) ?: continue
-            val tag = item.optString("tag").ifBlank { continue }
-            if (shownTags.contains(tag)) continue
+            val tag = item.optString("tag")
+            if (tag.isBlank() || shownTags.contains(tag)) continue
 
             val title = item.optString("title", "Recordatorio de pago")
             val message = item.optString("body", "")

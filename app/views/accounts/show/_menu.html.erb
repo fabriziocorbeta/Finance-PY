@@ -25,6 +25,24 @@
         data: { turbo_frame: :_top }
       ) %>
     <% end %>
+
+    <% if account.loan? %>
+      <% menu.with_item(
+        variant: "link",
+        text: t("loans.tabs.overview.import_statement_action"),
+        href: new_statement_import_path(account_id: account.id),
+        icon: "file-text",
+        data: { turbo_frame: :_top }
+      ) %>
+      <% menu.with_item(
+        variant: "button",
+        text: t("loans.tabs.overview.recalculate_action"),
+        href: recalculate_loan_path(account),
+        method: :post,
+        icon: "refresh-cw",
+        data: { turbo_frame: :_top }
+      ) %>
+    <% end %>
   <% end %>
 
   <% if account.owned_by?(Current.user) && !account.linked? %>
