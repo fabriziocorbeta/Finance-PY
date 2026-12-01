@@ -118,5 +118,28 @@ module StatementParser
         builder.build_and_save!(@parsed, row_index: 0)
       end
     end
+
+    test "building for a Loan account records negative principal amount and loan_payment metadata" do
+      loan_account = accounts(:loan)
+      parsed_loan = ParsedTransaction.new(
+        date: "2026-10-25",
+        description: "PAGO REALIZADO",
+        amount_cents: 55_555_600,
+        currency: "PYG",
+        transaction_type: :debit,
+        principal_cents: 55_555_600,
+        interest_cents: 4_882_200,
+        due_date: "2026-10-20",
+        statement_type: "loan_payment"
+      )
+
+      entry = TransactionBuilder.new(loan_account).build(parsed_loan)
+
+      assert_equal(-555_556, entry.amount)
+      assert_equal "loan_payment", entry.entryable.kind
+      assert_equal 555_556.0, entry.entryable.extra.dig("loan_payment", "principal")
+      assert_equal 48_822.0, entry.entryable.extra.dig("loan_payment", "interest")
+      assert_equal "2026-10-20", entry.entryable.extra.dig("loan_payment", "due_date")
+    end
   end
 end

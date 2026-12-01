@@ -55,6 +55,23 @@ class Setting < RailsSettings::Base
   field :tiingo_api_key, type: :string, default: ENV["TIINGO_API_KEY"]
   field :eodhd_api_key, type: :string, default: ENV["EODHD_API_KEY"]
   field :alpha_vantage_api_key, type: :string, default: ENV["ALPHA_VANTAGE_API_KEY"]
+  field :vapid_public_key, type: :string, default: ENV["VAPID_PUBLIC_KEY"]
+  field :vapid_private_key, type: :string, default: ENV["VAPID_PRIVATE_KEY"]
+
+  def self.vapid_keys
+    pub = ENV["VAPID_PUBLIC_KEY"].presence || vapid_public_key.presence
+    priv = ENV["VAPID_PRIVATE_KEY"].presence || vapid_private_key.presence
+
+    if pub.blank? || priv.blank?
+      ec = OpenSSL::PKey::EC.generate("prime256v1")
+      pub = Base64.urlsafe_encode64(ec.public_key.to_octet_string(:uncompressed), padding: false)
+      priv = Base64.urlsafe_encode64(ec.private_key.to_s(2).rjust(32, "\x00"), padding: false)
+      self.vapid_public_key = pub
+      self.vapid_private_key = priv
+    end
+
+    { public_key: pub, private_key: priv }
+  end
 
   # Transparent encryption for API key fields.  The `field` macro defines the
   # raw getter/setter on the class.  By prepending this module we intercept
@@ -71,6 +88,7 @@ class Setting < RailsSettings::Base
       alpha_vantage_api_key
       openai_access_token
       external_assistant_token
+      vapid_private_key
     ].freeze
 
     ENCRYPTED_FIELDS.each do |field_name|

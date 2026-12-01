@@ -37,6 +37,23 @@
                   Loan::SUBTYPES.map { |k, v| [v[:long], k] },
                   { label: true, prompt: t("loans.form.subtype_prompt"), include_blank: t("loans.form.none") } %>
       </div>
+
+      <div class="flex items-center gap-2">
+        <%= loan_form.number_field :payment_due_day,
+                                 label: t("loans.form.payment_due_day", default: "Día de vencimiento mensual (1-31)"),
+                                 placeholder: "20",
+                                 min: 1,
+                                 max: 31 %>
+        <%= loan_form.number_field :reminder_days_before,
+                                 label: t("loans.form.reminder_days_before", default: "Días antes para recordar"),
+                                 min: 0,
+                                 max: 30 %>
+      </div>
+
+      <div class="flex items-center gap-2 pt-1">
+        <%= loan_form.check_box :reminder_enabled,
+                                label: t("loans.form.reminder_enabled", default: "Enviar recordatorio push de pago") %>
+      </div>
     <% end %>
   </div>
 <% end %>

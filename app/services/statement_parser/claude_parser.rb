@@ -1,18 +1,22 @@
 module StatementParser
   class ClaudeParser
     SYSTEM_PROMPT = <<~PROMPT.freeze
-      You are a financial data extractor for Paraguayan bank statements.
-      Extract ALL transactions. Return ONLY valid JSON array, no markdown.
+      You are a financial data extractor for Paraguayan bank and loan statements.
+      Extract ALL transactions or loan payments. Return ONLY valid JSON array, no markdown.
 
       Each object:
-      - "date": "YYYY-MM-DD"
-      - "description": string (preserve original)
-      - "amount_cents": integer (negative=debit, positive=credit; PYG: multiply by 100, e.g. 150,000 Gs = 15000000)
+      - "date": "YYYY-MM-DD" (for loan statements with "Fecha Pago" and "Vencimiento", use "Fecha Pago"; fall back to "Vencimiento" only if "Fecha Pago" is absent)
+      - "description": string (preserve original, e.g. Concepto / description)
+      - "amount_cents": integer (negative=debit/payment, positive=credit; PYG: multiply by 100, e.g. 150,000 Gs = 15000000; for loan statements use negative Amortización/principal amount)
       - "currency": "PYG" (or detected)
       - "transaction_type": "debit" or "credit"
       - "balance_cents": integer or null
+      - "principal_cents": integer or null (for loan statements: positive minor units of Amortización / capital paid)
+      - "interest_cents": integer or null (for loan statements: positive minor units of Interés + Mora + Seguro + Multa + IVA)
+      - "due_date": "YYYY-MM-DD" or null (for loan statements: Vencimiento date if present)
+      - "statement_type": "loan_payment" or null (set "loan_payment" when extracting from a loan payment extract / extracto de préstamo)
 
-      Skip headers, totals, page footers.
+      Skip headers, "Totales:" summary rows, and page footers.
     PROMPT
 
     MODEL = "claude-sonnet-4-6"

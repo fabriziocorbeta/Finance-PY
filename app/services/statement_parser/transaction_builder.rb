@@ -24,13 +24,14 @@ module StatementParser
     # (Import::Row#apply_transaction_signage_convention: "positive quantities
     # == inflows") and ClaudeParser's prompt, so no sign flip is needed here.
     def build(parsed, row_index: nil)
-      transaction = Transaction.new
+      transaction = build_transaction(parsed)
+      amount = entry_amount_for(parsed)
 
       Entry.new(
         account: @account,
         date: parsed.date,
         name: parsed.description,
-        amount: parsed.amount_cents.to_d / 100,
+        amount: amount,
         currency: parsed.currency,
         entryable: transaction,
         source: entry_source,
@@ -46,6 +47,33 @@ module StatementParser
     end
 
     private
+
+      def entry_amount_for(parsed)
+        if @account.loan?
+          cents = parsed.principal_cents || parsed.amount_cents.abs
+          -(cents.to_d / 100)
+        else
+          parsed.amount_cents.to_d / 100
+        end
+      end
+
+      def build_transaction(parsed)
+        return Transaction.new unless @account.loan? || parsed.loan_payment?
+
+        attrs = {}
+        if @account.loan?
+          attrs[:kind] = "loan_payment"
+          attrs[:category] = @account.family&.loan_payments_category
+        end
+
+        lp_extra = {}
+        lp_extra["principal"] = (parsed.principal_cents.to_d / 100).to_f if parsed.principal_cents
+        lp_extra["interest"]  = (parsed.interest_cents.to_d / 100).to_f  if parsed.interest_cents
+        lp_extra["due_date"]  = parsed.due_date.iso8601                  if parsed.due_date
+        attrs[:extra] = { "loan_payment" => lp_extra } if lp_extra.any?
+
+        Transaction.new(attrs)
+      end
 
       def entry_source
         @statement_import.present? ? "statement_import" : nil

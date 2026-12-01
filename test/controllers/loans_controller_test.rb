@@ -92,4 +92,11 @@ class LoansControllerTest < ActionDispatch::IntegrationTest
     assert_equal "Loan account updated", flash[:notice]
     assert_enqueued_with(job: SyncJob)
   end
+
+  test "recalculates loan from payment entries" do
+    post recalculate_loan_path(@account)
+
+    assert_redirected_to account_path(@account)
+    assert flash[:notice].present?
+  end
 end

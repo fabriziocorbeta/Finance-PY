@@ -21,6 +21,8 @@ class Loan < ApplicationRecord
 
   validates :subtype, inclusion: { in: SUBTYPES.keys }, allow_blank: true
   validates :amortization_method, inclusion: { in: AMORTIZATION_METHODS }, allow_blank: true
+  validates :payment_due_day, numericality: { only_integer: true, in: 1..31 }, allow_nil: true
+  validates :reminder_days_before, numericality: { only_integer: true, in: 0..30 }, allow_nil: true
 
   def german_amortization?
     amortization_method == "german"
@@ -39,6 +41,69 @@ class Loan < ApplicationRecord
 
   def original_balance
     Money.new(account.first_valuation_amount, account.currency)
+  end
+
+  def recalculation
+    @recalculation ||= Loan::Recalculator.new(self).calculate
+  end
+
+  def recalculate!
+    @recalculation = Loan::Recalculator.new(self).recalculate!
+  end
+
+  def next_due_date(reference_date = Date.current)
+    return nil unless payment_due_day.present?
+
+    day_in_month = [ payment_due_day, reference_date.end_of_month.day ].min
+    candidate = Date.new(reference_date.year, reference_date.month, day_in_month)
+    return candidate if candidate >= reference_date
+
+    next_month = reference_date.next_month
+    Date.new(next_month.year, next_month.month, [ payment_due_day, next_month.end_of_month.day ].min)
+  end
+
+  def days_until_due(reference_date = Date.current)
+    due = next_due_date(reference_date)
+    return nil unless due
+
+    (due - reference_date).to_i
+  end
+
+  def reminder_due_soon?(reference_date = Date.current)
+    return false unless reminder_enabled? && payment_due_day.present?
+    return false if recalculation.remaining_principal.amount <= 0
+
+    days = days_until_due(reference_date)
+    days.present? && days <= reminder_days_before.to_i
+  end
+
+  def reminder_due_today?(reference_date = Date.current)
+    return false unless reminder_due_soon?(reference_date)
+    return false if last_reminder_sent_on == reference_date
+
+    days_until_due(reference_date) == reminder_days_before.to_i || days_until_due(reference_date).zero?
+  end
+
+  def reminder_payload(reference_date = Date.current)
+    due = next_due_date(reference_date)
+    days = days_until_due(reference_date)
+    summary = recalculation
+    installment = summary.recalculated_monthly_payment || monthly_payment || summary.remaining_principal
+
+    when_text = case days
+    when 0 then "vence hoy"
+    when 1 then "vence mañana"
+    else "vence en #{days} días (#{due&.strftime('%d/%m')})"
+    end
+
+    {
+      title: "Recordatorio de pago: #{account.name}",
+      body: "Tu cuota de #{installment.format} #{when_text}. Saldo restante: #{summary.remaining_principal.format}.",
+      url: "/accounts/#{account.id}",
+      tag: "loan-reminder-#{id}-#{due&.iso8601}",
+      due_date: due&.iso8601,
+      days_until_due: days
+    }
   end
 
   class << self
