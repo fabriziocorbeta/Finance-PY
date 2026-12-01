@@ -24,6 +24,9 @@ module Assistant
       [
         Function::GetTransactions,
         Function::GetAccounts,
+        Function::GetLoanDetails,
+        Function::RecalculateLoan,
+        Function::ConfigureLoanReminder,
         Function::GetHoldings,
         Function::GetBalanceSheet,
         Function::GetIncomeStatement,

@@ -206,7 +206,7 @@ class Assistant::Function::ImportBankStatement < Assistant::Function
     # `Account#depository` (from delegated_type) is an instance-level accessor, not a
     # class-level scope, so it can't be chained on a relation. Filter explicitly instead.
     def depository_accounts
-      writable_accounts.visible.where(accountable_type: "Depository")
+      writable_accounts.visible.where(accountable_type: %w[Depository Loan])
     end
 
     def generate_csv(transactions)
