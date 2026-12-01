@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
@@ -39,7 +41,10 @@ import py.com.cdco.financespy.utils.formatMoney
 import py.com.cdco.financespy.theme.components.AppBottomNavOverlayClearance
 
 @Composable
-fun AccountDetailScreen(viewModel: AccountDetailViewModel) {
+fun AccountDetailScreen(
+    viewModel: AccountDetailViewModel,
+    onImportStatement: ((String) -> Unit)? = null
+) {
     val state by viewModel.state.collectAsState()
 
     LazyColumn(
@@ -77,6 +82,33 @@ fun AccountDetailScreen(viewModel: AccountDetailViewModel) {
                                 style = MaterialTheme.typography.labelMedium,
                                 color = FinancePyColors.textSubdued()
                             )
+                        }
+                    }
+                }
+            }
+
+            if (account.accountType == "Loan" && onImportStatement != null) {
+                item {
+                    AppCard(modifier = Modifier.fillMaxWidth()) {
+                        Column(
+                            modifier = Modifier.padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                text = "Gestión del préstamo",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = FinancePyColors.textPrimary()
+                            )
+                            Button(
+                                onClick = { onImportStatement(account.id) },
+                                modifier = Modifier.fillMaxWidth(),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = FinancePyColors.buttonBgPrimary(),
+                                    contentColor = FinancePyColors.surface()
+                                )
+                            ) {
+                                Text("Importar extracto de pagos (PDF)")
+                            }
                         }
                     }
                 }
