@@ -17,7 +17,10 @@
           <tr class="border-b bg-gray-50">
             <th class="text-left py-2 px-3">Fecha</th>
             <th class="text-left py-2 px-3">Descripción</th>
-            <th class="text-right py-2 px-3">Monto (Gs.)</th>
+            <th class="text-right py-2 px-3">Monto / Capital</th>
+            <% if @transactions.any?(&:loan_payment?) %>
+              <th class="text-right py-2 px-3">Interés</th>
+            <% end %>
             <th class="text-right py-2 px-3">Tipo</th>
           </tr>
         </thead>
@@ -27,18 +30,33 @@
               <td class="py-2 px-3"><%= t.date&.strftime("%d/%m/%Y") %></td>
               <td class="py-2 px-3"><%= t.description %></td>
               <td class="py-2 px-3 text-right font-mono <%= t.debit? ? 'text-red-600' : 'text-green-600' %>">
-                <%= number_with_delimiter(t.amount_cents.abs / 100) %>
+                <%= number_with_delimiter((t.principal_cents || t.amount_cents).abs / 100) %>
               </td>
-              <td class="py-2 px-3 text-right"><%= t.debit? ? "Débito" : "Crédito" %></td>
+              <% if @transactions.any?(&:loan_payment?) %>
+                <td class="py-2 px-3 text-right font-mono text-gray-600">
+                  <%= t.interest_cents ? number_with_delimiter(t.interest_cents / 100) : "-" %>
+                </td>
+              <% end %>
+              <td class="py-2 px-3 text-right">
+                <%= t.loan_payment? ? "Pago préstamo" : (t.debit? ? "Débito" : "Crédito") %>
+              </td>
             </tr>
           <% end %>
         </tbody>
       </table>
     </div>
 
-    <div class="flex gap-4">
-      <%= form_with url: confirm_statement_import_path(@import), method: :post do |f| %>
-        <%= f.hidden_field :account_id, value: Current.family.accounts.writable_by(Current.user).active.alphabetically.first&.id %>
+    <div class="flex flex-wrap items-end gap-4">
+      <%= form_with url: confirm_statement_import_path(@import), method: :post, class: "flex flex-wrap items-end gap-3" do |f| %>
+        <div>
+          <%= label_tag :account_id, "Cuenta destino", class: "block text-sm font-medium mb-1" %>
+          <%= select_tag :account_id,
+                options_for_select(
+                  @accounts.map { |a| ["#{a.name} (#{a.accountable_type == 'Loan' ? 'Préstamo' : a.accountable_type})", a.id] },
+                  @selected_account_id
+                ),
+                class: "border rounded px-3 py-2 text-sm" %>
+        </div>
         <%= f.submit "Importar #{@import.parsed_count} transacciones", class: "btn btn-primary" %>
       <% end %>
 

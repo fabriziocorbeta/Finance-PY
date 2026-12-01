@@ -2,11 +2,12 @@ class StatementImportsController < ApplicationController
   before_action :set_import, only: %i[show confirm reject]
 
   MAX_FILE_SIZE = 25.megabytes
-  BANKS = [ "Itaú Paraguay", "Banco Continental", "Visión Banco", "GNB Paraguay", "Otro" ].freeze
+  BANKS = [ "Itaú Paraguay", "Banco Continental", "Visión Banco", "GNB Paraguay", "Coomecipar", "Otro" ].freeze
 
   def new
     @import = StatementImport.new
     @banks = BANKS
+    @preselected_account_id = params[:account_id]
   end
 
   def create
@@ -40,7 +41,7 @@ class StatementImportsController < ApplicationController
 
     if @import.save
       StatementParseJob.perform_later(@import.id)
-      redirect_to @import, notice: t(".success")
+      redirect_to statement_import_path(@import, account_id: params[:account_id].presence), notice: t(".success")
     else
       render_new_with_error(@import.errors.full_messages.to_sentence)
     end
@@ -48,6 +49,8 @@ class StatementImportsController < ApplicationController
 
   def show
     @transactions = @import.review? ? @import.transactions_for_review : []
+    @accounts = Current.family.accounts.writable_by(Current.user).active.alphabetically
+    @selected_account_id = params[:account_id].presence || @accounts.first&.id
   end
 
   def confirm
@@ -97,10 +100,22 @@ class StatementImportsController < ApplicationController
     end
 
     if @import.completed?
-      if skipped_count.positive?
-        redirect_to accounts_path, notice: t(".success_with_skipped", count: imported_count, skipped: skipped_count)
+      if account.loan?
+        summary = account.loan.recalculate!
+        redirect_to account_path(account),
+          notice: t(
+            ".success_loan_recalculated",
+            count: imported_count,
+            balance: helpers.format_money(summary.remaining_principal),
+            default: "#{imported_count} pagos importados. Préstamo recalculado (saldo restante: #{helpers.format_money(summary.remaining_principal)})."
+          )
       else
-        redirect_to accounts_path, notice: t(".success", count: imported_count)
+        account.sync_later
+        if skipped_count.positive?
+          redirect_to accounts_path, notice: t(".success_with_skipped", count: imported_count, skipped: skipped_count)
+        else
+          redirect_to accounts_path, notice: t(".success", count: imported_count)
+        end
       end
     else
       redirect_to @import
@@ -123,6 +138,7 @@ class StatementImportsController < ApplicationController
     def render_new_with_error(message)
       @import = StatementImport.new
       @banks = BANKS
+      @preselected_account_id = params[:account_id]
       flash.now[:alert] = message
       render :new, status: :unprocessable_entity
     end

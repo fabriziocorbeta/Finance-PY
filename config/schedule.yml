@@ -42,3 +42,9 @@ refresh_demo_family:
   class: "DemoFamilyRefreshJob"
   queue: "scheduled"
   description: "Refreshes demo family data and emails super admins with daily usage summary"
+
+loan_payment_reminders:
+  cron: "0 12 * * *" # daily at 12:00 UTC (09:00 Paraguay time)
+  class: "LoanPaymentReminderJob"
+  queue: "scheduled"
+  description: "Sends Web Push reminders for upcoming loan payments"

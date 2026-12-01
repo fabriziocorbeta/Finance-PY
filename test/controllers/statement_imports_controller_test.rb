@@ -216,13 +216,35 @@ class StatementImportsControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
     # Scope to the form control: the layout sidebar also links every account
     # the member can see (read-only ones included), so a whole-body match is wrong.
-    assert_select "input[type='hidden'][name*='account_id'][value=?]", accounts(:depository).id.to_s, count: 1
+    assert_select "select[name='account_id'] option[value=?]", accounts(:depository).id.to_s, count: 1
 
     account_shares(:depository_shared_with_member).update!(permission: "read_only")
 
     get statement_import_url(@import)
     assert_response :success
-    assert_select "input[type='hidden'][name*='account_id'][value=?]", accounts(:depository).id.to_s, count: 0
-    assert_select "input[type='hidden'][name*='account_id'][value=?]", accounts(:credit_card).id.to_s, count: 0
+    assert_select "select[name='account_id'] option[value=?]", accounts(:depository).id.to_s, count: 0
+    assert_select "select[name='account_id'] option[value=?]", accounts(:credit_card).id.to_s, count: 0
+  end
+
+  test "confirm into loan account recalculates loan and redirects to loan account" do
+    loan_account = accounts(:loan)
+    @import.update!(
+      raw_transactions: [
+        {
+          date: "2026-10-25", description: "PAGO REALIZADO",
+          amount_cents: -55_555_600, currency: "PYG", transaction_type: "debit",
+          principal_cents: 55_555_600, interest_cents: 4_882_200, statement_type: "loan_payment"
+        }
+      ],
+      parsed_count: 1
+    )
+
+    assert_difference -> { loan_account.entries.count }, 1 do
+      post confirm_statement_import_url(@import), params: { account_id: loan_account.id }
+    end
+
+    assert_redirected_to account_url(loan_account)
+    assert @import.reload.completed?
+    assert_equal(-555_556.0, loan_account.entries.order(:created_at).last.amount.to_f)
   end
 end

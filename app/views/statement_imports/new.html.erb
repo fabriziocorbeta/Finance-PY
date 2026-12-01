@@ -2,6 +2,7 @@
   <h1 class="text-2xl font-bold mb-6">Importar extracto bancario</h1>
 
   <%= form_with model: @import, multipart: true do |f| %>
+    <%= hidden_field_tag :account_id, @preselected_account_id if @preselected_account_id.present? %>
     <div class="mb-4">
       <%= f.label :bank_name, "Banco", class: "block text-sm font-medium mb-1" %>
       <%= f.select :bank_name, @banks,

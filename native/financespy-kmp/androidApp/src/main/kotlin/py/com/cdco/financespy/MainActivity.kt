@@ -439,6 +439,14 @@ class MainActivity : FragmentActivity() {
         screenCaptureBlockEnabled.value = securityPreferences.isScreenCaptureBlockEnabled()
         applyScreenCaptureBlock(screenCaptureBlockEnabled.value)
         ProcessLifecycleOwner.get().lifecycle.addObserver(processLifecycleObserver)
+        py.com.cdco.financespy.reminders.LoanReminderNotifier.scheduleDaily(this)
+        py.com.cdco.financespy.reminders.LoanReminderNotifier.checkAndNotifyAsync(this)
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) !=
+                PackageManager.PERMISSION_GRANTED
+        ) {
+            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 9041)
+        }
         biometricLockEnabled.value = securityPreferences.isBiometricLockEnabled()
         walletLocationCaptureEnabled.value = walletLocationPreferences.isLocationCaptureEnabled()
         // Covers users who opted in before ACCESS_BACKGROUND_LOCATION existed

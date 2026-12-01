@@ -32,11 +32,31 @@ es:
       term: Plazo
       type: Tipo
       unknown: Desconocido
+    recalculate:
+      success: "Préstamo recalculado (%{count} pagos aplicados, saldo restante: %{balance})."
     tabs:
       overview:
         interest_rate: Tasa de interés
         monthly_payment: Pago mensual
         first_payment: Primera cuota
+        recalculated_payment: Cuota recalculada
+        remaining_months_hint: "sobre %{count} meses restantes"
+        projected_remaining_hint: "%{count} meses est. restantes"
+        months_saved_hint: "%{count} meses ahorrados"
+        total_principal_paid: Capital amortizado
+        total_interest_paid: Interés pagado
+        payments_count_hint: "%{count} pagos realizados"
+        progress: Progreso
+        estimated_payoff: Cancelación estimada
+        recalculate_action: Recalcular préstamo
+        import_statement_action: Importar extracto de pagos
+        edit_details: Editar detalles
+        payment_history_title: Historial de pagos aplicados
+        col_date: Fecha
+        col_description: Descripción
+        col_principal: Amortización
+        col_interest: Interés
+        col_balance: Saldo restante
         amortization_method: Sistema de amortización
         amortization_method_french: Francés
         amortization_method_german: Alemán

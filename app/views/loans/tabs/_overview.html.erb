@@ -1,12 +1,13 @@
 <%# locals: (account:) %>
+<% summary = account.loan.recalculation %>
 
 <div class="grid grid-cols-3 gap-2">
   <%= summary_card title: t(".original_principal") do %>
-    <%= format_money account.loan.original_balance %>
+    <%= format_money summary.original_principal %>
   <% end %>
 
   <%= summary_card title: t(".remaining_principal") do %>
-    <%= format_money account.balance_money %>
+    <%= format_money summary.remaining_principal %>
   <% end %>
 
   <%= summary_card title: t(".interest_rate") do %>
@@ -30,6 +31,19 @@
     <% end %>
   <% end %>
 
+  <%= summary_card title: t(".recalculated_payment") do %>
+    <% if account.loan.rate_type.present? && account.loan.rate_type != 'fixed' %>
+      <%= t(".not_applicable") %>
+    <% elsif summary.recalculated_monthly_payment.present? %>
+      <%= format_money(summary.recalculated_monthly_payment) %>
+      <% if summary.remaining_months.present? %>
+        <div class="text-xs text-secondary"><%= t(".remaining_months_hint", count: summary.remaining_months) %></div>
+      <% end %>
+    <% else %>
+      <%= t(".unknown") %>
+    <% end %>
+  <% end %>
+
   <%= summary_card title: t(".term") do %>
     <% if account.loan.term_months.present? %>
       <% if account.loan.term_months < 12 %>
@@ -37,9 +51,33 @@
       <% else %>
         <%= pluralize(account.loan.term_months / 12, "year") %>
       <% end %>
+      <% if summary.projected_remaining_months.present? %>
+        <div class="text-xs text-secondary">
+          <%= t(".projected_remaining_hint", count: summary.projected_remaining_months) %>
+          <% if summary.months_saved&.positive? %>
+            (<%= t(".months_saved_hint", count: summary.months_saved) %>)
+          <% end %>
+        </div>
+      <% end %>
     <% else %>
       <%= t(".unknown") %>
     <% end %>
+  <% end %>
+
+  <%= summary_card title: t(".total_principal_paid") do %>
+    <%= format_money summary.total_principal_paid %>
+    <div class="text-xs text-secondary"><%= t(".payments_count_hint", count: summary.payments_count) %></div>
+  <% end %>
+
+  <%= summary_card title: t(".total_interest_paid") do %>
+    <%= format_money summary.total_interest_paid %>
+  <% end %>
+
+  <%= summary_card title: t(".progress") do %>
+    <%= number_to_percentage(summary.progress_percentage, precision: 1) %>
+    <div class="mt-1.5 h-1.5 w-full rounded-full bg-surface-inset overflow-hidden">
+      <div class="h-full rounded-full bg-primary transition-all" style="width: <%= summary.progress_percentage %>%"></div>
+    </div>
   <% end %>
 
   <%= summary_card title: t(".type") do %>
@@ -49,13 +87,96 @@
   <%= summary_card title: t(".amortization_method") do %>
     <%= account.loan.german_amortization? ? t(".amortization_method_german") : t(".amortization_method_french") %>
   <% end %>
+
+  <%= summary_card title: t(".estimated_payoff") do %>
+    <% if summary.estimated_payoff_date.present? %>
+      <%= l(summary.estimated_payoff_date, format: :short) %>
+    <% else %>
+      <%= t(".unknown") %>
+    <% end %>
+  <% end %>
+
+  <%= summary_card title: t(".next_due_date", default: "Próximo vencimiento") do %>
+    <% if account.loan.next_due_date.present? %>
+      <%= l(account.loan.next_due_date, format: :short) %>
+      <div class="text-xs text-secondary">
+        <% if account.loan.reminder_enabled? %>
+          <%= t(".reminder_active_hint", days: account.loan.reminder_days_before, default: "Recordatorio push %{days}d antes") %>
+        <% else %>
+          <%= t(".reminder_inactive_hint", default: "Recordatorio desactivado") %>
+        <% end %>
+      </div>
+    <% else %>
+      <%= t(".unknown") %>
+    <% end %>
+  <% end %>
 </div>
 
-<div class="flex justify-center py-8">
+<div class="flex flex-wrap items-center justify-center gap-3 py-6"
+     data-controller="push-notifications"
+     data-push-notifications-enable-label-value="<%= t('.enable_push', default: 'Activar notificaciones push') %>"
+     data-push-notifications-enabled-label-value="<%= t('.push_enabled', default: 'Notificaciones push activas') %>">
+  <%= button_to t(".recalculate_action"),
+    recalculate_loan_path(account),
+    method: :post,
+    class: "px-4 py-2 text-sm font-medium rounded-lg bg-primary text-white hover:opacity-90 transition cursor-pointer" %>
+
   <%= render DS::Link.new(
-    text: "Edit loan details",
+    text: t(".import_statement_action"),
+    variant: "outline",
+    href: new_statement_import_path(account_id: account.id)
+  ) %>
+
+  <button type="button"
+          data-push-notifications-target="button"
+          data-action="push-notifications#toggle"
+          class="px-3 py-2 text-sm font-medium rounded-lg border border-secondary text-primary hover:bg-surface-inset transition cursor-pointer">
+    <%= t(".enable_push", default: "Activar notificaciones push") %>
+  </button>
+
+  <% if account.loan.payment_due_day.present? %>
+    <%= button_to t(".test_reminder_action", default: "Probar recordatorio"),
+      test_reminder_loan_path(account),
+      method: :post,
+      class: "px-3 py-2 text-sm font-medium rounded-lg border border-secondary text-secondary hover:text-primary transition cursor-pointer" %>
+  <% end %>
+
+  <%= render DS::Link.new(
+    text: t(".edit_details"),
     variant: "ghost",
     href: edit_loan_path(account),
     frame: :modal
   ) %>
 </div>
+
+<% if summary.payment_history.any? %>
+  <div class="mt-2 border-t border-secondary pt-4">
+    <h3 class="text-sm font-medium text-primary mb-3"><%= t(".payment_history_title") %></h3>
+    <div class="overflow-x-auto rounded-lg border border-secondary">
+      <table class="w-full text-xs">
+        <thead>
+          <tr class="border-b border-secondary bg-surface-inset text-secondary">
+            <th class="text-left py-2 px-3"><%= t(".col_date") %></th>
+            <th class="text-left py-2 px-3"><%= t(".col_description") %></th>
+            <th class="text-right py-2 px-3"><%= t(".col_principal") %></th>
+            <th class="text-right py-2 px-3"><%= t(".col_interest") %></th>
+            <th class="text-right py-2 px-3"><%= t(".col_balance") %></th>
+          </tr>
+        </thead>
+        <tbody>
+          <% summary.payment_history.each do |row| %>
+            <tr class="border-b border-secondary last:border-b-0">
+              <td class="py-2 px-3 whitespace-nowrap"><%= l(row.date, format: :short) %></td>
+              <td class="py-2 px-3"><%= row.name %></td>
+              <td class="py-2 px-3 text-right font-mono"><%= format_money(row.principal_amount) %></td>
+              <td class="py-2 px-3 text-right font-mono text-secondary">
+                <%= row.interest_amount.amount.positive? ? format_money(row.interest_amount) : "-" %>
+              </td>
+              <td class="py-2 px-3 text-right font-mono font-medium"><%= format_money(row.remaining_balance) %></td>
+            </tr>
+          <% end %>
+        </tbody>
+      </table>
+    </div>
+  </div>
+<% end %>

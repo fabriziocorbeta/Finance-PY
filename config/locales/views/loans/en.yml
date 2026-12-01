@@ -17,17 +17,38 @@ en:
       subtype_none: None
     new:
       title: Enter loan details
-    overview:
-      interest_rate: Interest Rate
-      monthly_payment: Monthly Payment
-      first_payment: First Payment
-      amortization_method: Amortization Method
-      amortization_method_french: French
-      amortization_method_german: German
-      german_payment_hint: Decreases every installment (German system)
-      not_applicable: N/A
-      original_principal: Original Principal
-      remaining_principal: Remaining Principal
-      term: Term
-      type: Type
-      unknown: Unknown
+    recalculate:
+      success: "Loan recalculated (%{count} payments applied, remaining balance: %{balance})."
+    tabs:
+      overview:
+        interest_rate: Interest Rate
+        monthly_payment: Monthly Payment
+        first_payment: First Payment
+        recalculated_payment: Recalculated Payment
+        remaining_months_hint: "over %{count} remaining months"
+        projected_remaining_hint: "%{count} est. months left"
+        months_saved_hint: "%{count} months saved"
+        total_principal_paid: Principal Paid
+        total_interest_paid: Interest Paid
+        payments_count_hint: "%{count} payments made"
+        progress: Progress
+        estimated_payoff: Est. Payoff Date
+        recalculate_action: Recalculate loan
+        import_statement_action: Import payment statement
+        edit_details: Edit loan details
+        payment_history_title: Applied Payment History
+        col_date: Date
+        col_description: Description
+        col_principal: Principal
+        col_interest: Interest
+        col_balance: Remaining Balance
+        amortization_method: Amortization Method
+        amortization_method_french: French
+        amortization_method_german: German
+        german_payment_hint: Decreases every installment (German system)
+        not_applicable: N/A
+        original_principal: Original Principal
+        remaining_principal: Remaining Principal
+        term: Term
+        type: Type
+        unknown: Unknown

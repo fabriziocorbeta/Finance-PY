@@ -458,7 +458,19 @@ Rails.application.routes.draw do
   end
   resources :vehicles, only: %i[new create edit update]
   resources :credit_cards, only: %i[new create edit update]
-  resources :loans, only: %i[new create edit update]
+  resources :loans, only: %i[new create edit update] do
+    member do
+      post :recalculate
+      post :test_reminder
+    end
+  end
+
+  resources :push_subscriptions, only: %i[create] do
+    collection do
+      get :vapid_public_key
+      delete :destroy
+    end
+  end
   resources :receivables, only: %i[index new create edit update]
   resources :cryptos, only: %i[new create edit update]
   resources :other_assets, only: %i[new create edit update]
@@ -491,6 +503,7 @@ Rails.application.routes.draw do
           get :balance_series
         end
       end
+      get "loans/reminders", to: "loan_reminders#index"
       resources :categories, only: [ :index, :show ]
       resources :merchants, only: %i[index show]
       resources :rules, only: %i[index show create update destroy] do
