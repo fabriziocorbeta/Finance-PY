@@ -16,23 +16,27 @@ module StatementParser
       Totales: 1,775,762 138,616 0 0 0 0
     TEXT
 
-    test "parses all 5 Coomecipar loan payment rows accurately and skips totals" do
+    test "unifies Coomecipar loan payments by Fecha Pago with summed principal and interest" do
       parser = CoomeciparLoanParser.new(SAMPLE_OCR)
       assert parser.applicable?
 
       rows = parser.parse
-      assert_equal 5, rows.size
+      assert_equal 3, rows.size
 
       assert_equal Date.new(2026, 10, 25), rows[0].date
-      assert_equal Date.new(2026, 10, 20), rows[0].due_date
       assert_equal 55_555_600, rows[0].principal_cents
       assert_equal 4_882_200, rows[0].interest_cents
-      assert_equal "loan_payment", rows[0].statement_type
 
-      total_principal_gs = rows.sum { |r| r.principal_cents / 100 }
-      total_interest_gs = rows.sum { |r| r.interest_cents / 100 }
-      assert_equal 1_775_762, total_principal_gs
-      assert_equal 138_616, total_interest_gs
+      assert_equal Date.new(2026, 11, 15), rows[1].date
+      assert_equal 59_620_500, rows[1].principal_cents
+      assert_equal 5_379_500, rows[1].interest_cents
+
+      assert_equal Date.new(2026, 11, 30), rows[2].date
+      assert_equal 62_400_100, rows[2].principal_cents
+      assert_equal 3_599_900, rows[2].interest_cents
+
+      assert_equal 1_775_762, rows.sum { |r| r.principal_cents / 100 }
+      assert_equal 138_616, rows.sum { |r| r.interest_cents / 100 }
     end
   end
 end

@@ -160,6 +160,7 @@
             <th class="text-left py-2 px-3"><%= t(".col_description") %></th>
             <th class="text-right py-2 px-3"><%= t(".col_principal") %></th>
             <th class="text-right py-2 px-3"><%= t(".col_interest") %></th>
+            <th class="text-right py-2 px-3"><%= t(".col_total", default: "Total pagado") %></th>
             <th class="text-right py-2 px-3"><%= t(".col_balance") %></th>
           </tr>
         </thead>
@@ -172,6 +173,7 @@
               <td class="py-2 px-3 text-right font-mono text-secondary">
                 <%= row.interest_amount.amount.positive? ? format_money(row.interest_amount) : "-" %>
               </td>
+              <td class="py-2 px-3 text-right font-mono"><%= format_money(row.total_amount) %></td>
               <td class="py-2 px-3 text-right font-mono font-medium"><%= format_money(row.remaining_balance) %></td>
             </tr>
           <% end %>

@@ -1,7 +1,7 @@
 module StatementParser
   # Deterministic, sub-second parser for Coomecipar "EXTRACTOS DE PRESTAMOS" PDFs.
-  # Matches rows of the form:
-  #   <cuota> <concepto> <dd/mm/yyyy vencimiento> <dd/mm/yyyy fecha_pago> <amortizacion> <interes> <mora> <seguro> <multa> <iva>
+  # Groups installments paid on the same Fecha Pago into a single unified
+  # payment entry carrying total principal (Amortización) and total interest.
   class CoomeciparLoanParser
     ROW_REGEX = /^\s*(\d+)\s+([A-ZÁÉÍÓÚÑ0-9 \/\.\-]+?)\s+(\d{2}\/\d{2}\/\d{4})\s+(\d{2}\/\d{2}\/\d{4})\s+([\d.,]+)\s+([\d.,]+)\s+([\d.,]+)\s+([\d.,]+)\s+([\d.,]+)\s+([\d.,]+)\s*$/i
 
@@ -16,7 +16,8 @@ module StatementParser
     def parse
       return [] unless applicable?
 
-      rows = []
+      grouped = {}
+
       @text.each_line do |line|
         match = line.match(ROW_REGEX)
         next unless match
@@ -29,21 +30,30 @@ module StatementParser
         paid_date = parse_dmy(fecha_pago_str) || due_date
         next unless paid_date
 
-        rows << ParsedTransaction.new(
-          date: paid_date.iso8601,
+        bucket = (grouped[paid_date] ||= {
           description: concepto.strip,
-          amount_cents: -(principal_gs * 100),
+          principal_gs: 0,
+          interest_gs: 0,
+          due_date: due_date
+        })
+        bucket[:principal_gs] += principal_gs
+        bucket[:interest_gs] += interest_gs
+      end
+
+      grouped.sort_by { |date, _| date }.map do |paid_date, data|
+        ParsedTransaction.new(
+          date: paid_date.iso8601,
+          description: data[:description],
+          amount_cents: -(data[:principal_gs] * 100),
           currency: "PYG",
           transaction_type: :debit,
           balance_cents: nil,
-          principal_cents: principal_gs * 100,
-          interest_cents: interest_gs * 100,
-          due_date: due_date&.iso8601,
+          principal_cents: data[:principal_gs] * 100,
+          interest_cents: data[:interest_gs] * 100,
+          due_date: data[:due_date]&.iso8601,
           statement_type: "loan_payment"
         )
       end
-
-      rows
     end
 
     private
