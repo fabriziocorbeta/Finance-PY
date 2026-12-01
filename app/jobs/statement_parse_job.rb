@@ -28,16 +28,24 @@ class StatementParseJob < ApplicationJob
 
     text = extractor.extract
     UsageQuota.record_pdf_pages!(import.family, page_count)
-    transactions = StatementParser::ClaudeParser.new(text, bank_name: import.bank_name).parse
+
+    # Fast deterministic path for Coomecipar loan extracts (< 50ms, zero LLM latency)
+    coomecipar_parser = StatementParser::CoomeciparLoanParser.new(text)
+    transactions = if coomecipar_parser.applicable?
+      parsed = coomecipar_parser.parse
+      parsed.any? ? parsed : StatementParser::ClaudeParser.new(text, bank_name: import.bank_name).parse
+    else
+      StatementParser::ClaudeParser.new(text, bank_name: import.bank_name).parse
+    end
 
     import.update!(
       status:           :review,
       raw_transactions: transactions.map(&:to_h),
       parsed_count:     transactions.length
     )
-  rescue StatementParser::ExtractionError => e
-    import&.update!(status: :failed, error_message: e.message)
   rescue ActiveRecord::RecordNotFound
     # Import deleted before job ran — nothing to do
+  rescue StandardError => e
+    import&.update!(status: :failed, error_message: e.message)
   end
 end
