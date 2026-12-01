@@ -5,50 +5,22 @@
   <% if @import.processing? || @import.pending? %>
     <% estimated_seconds = @import.bank_name.to_s.downcase.include?("coomecipar") ? 5 : 20 %>
     <% elapsed_seconds = [ (Time.current - @import.created_at).to_i, 0 ].max %>
-    <div class="max-w-md mx-auto py-12 text-center" id="statement-import-progress"
-         data-estimated-seconds="<%= estimated_seconds %>"
-         data-elapsed-seconds="<%= elapsed_seconds %>">
+    <div class="max-w-md mx-auto py-12 text-center"
+         data-controller="statement-progress"
+         data-statement-progress-estimated-seconds-value="<%= estimated_seconds %>"
+         data-statement-progress-elapsed-seconds-value="<%= elapsed_seconds %>">
       <p class="text-lg font-medium mb-2">Procesando extracto...</p>
-      <p id="statement-countdown-text" class="text-sm text-gray-500 mb-4">
+      <p data-statement-progress-target="countdown" class="text-sm text-gray-500 mb-4">
         Tiempo estimado restante: <%= [ estimated_seconds - elapsed_seconds, 1 ].max %>s
       </p>
       <div class="w-full h-3 bg-gray-200 rounded-full overflow-hidden mb-3">
-        <% initial_pct = [ ((elapsed_seconds.to_f / estimated_seconds) * 95).round, 8 ].max.clamp(8, 95) %>
-        <div id="statement-progress-bar"
-             class="h-full bg-primary transition-all duration-500 rounded-full"
-             style="width: <%= initial_pct %>%"></div>
+        <% initial_pct = [ ((elapsed_seconds.to_f / estimated_seconds) * 95).round, 15 ].max.clamp(15, 95) %>
+        <div data-statement-progress-target="bar"
+             class="h-full transition-all duration-500 rounded-full"
+             style="width: <%= initial_pct %>%; background-color: #2563eb;"></div>
       </div>
       <p class="text-xs text-gray-400">Esta página se actualizará automáticamente al finalizar.</p>
     </div>
-
-    <script>
-      (() => {
-        const root = document.getElementById("statement-import-progress");
-        if (!root) return;
-        const estimated = parseInt(root.dataset.estimatedSeconds || "20", 10);
-        let elapsed = parseInt(root.dataset.elapsedSeconds || "0", 10);
-        const bar = document.getElementById("statement-progress-bar");
-        const text = document.getElementById("statement-countdown-text");
-
-        const tick = () => {
-          elapsed += 1;
-          const remaining = Math.max(estimated - elapsed, 0);
-          const pct = Math.min(Math.max(Math.round((elapsed / estimated) * 95), 8), 95);
-          if (bar) bar.style.width = `${pct}%`;
-          if (text) {
-            text.textContent = remaining > 0
-              ? `Tiempo estimado restante: ${remaining}s`
-              : "Finalizando procesamiento del extracto...";
-          }
-        };
-
-        const interval = setInterval(tick, 1000);
-        setTimeout(() => {
-          clearInterval(interval);
-          window.location.reload();
-        }, 2500);
-      })();
-    </script>
 
   <% elsif @import.review? %>
     <p class="mb-4 text-sm text-gray-600"><%= @import.parsed_count %> transacciones encontradas</p>
