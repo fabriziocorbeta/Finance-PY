@@ -14,7 +14,7 @@
       <% disclosure.with_summary_content do %>
         <div class="flex items-center gap-3">
           <%= icon "chevron-right", class: "group-open:transform group-open:rotate-90" %>
-          <%= tag.span class: class_names("text-sm text-primary font-medium", "animate-pulse" => account_group.syncing?) do %>
+          <%= tag.span class: class_names("text-sm text-primary font-medium", "opacity-75" => account_group.syncing?) do %>
             <%= account_group.name %>
           <% end %>
         </div>
@@ -38,7 +38,7 @@
 
             <div class="min-w-0 grow">
               <div class="flex items-center gap-2 mb-0.5">
-                <%= tag.p account.name, class: class_names("text-sm text-primary font-medium truncate", "animate-pulse" => account.syncing?) %>
+                <%= tag.p account.name, class: class_names("text-sm text-primary font-medium truncate", "opacity-75" => account.syncing?) %>
                 <% if account.shared? %>
                   <%= icon("users", class: "w-3 h-3 text-secondary shrink-0") %>
                 <% end %>

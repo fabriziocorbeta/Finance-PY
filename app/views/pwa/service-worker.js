@@ -1,6 +1,8 @@
 const CACHE_VERSION = 'v7';
 const RUNTIME_CACHE = 'runtime-v1';
 const SWR_CACHE = 'swr-v1';
+const SWR_REVALIDATE_COOLDOWN_MS = 10000;
+const swrLastRevalidatedAt = new Map();
 const OFFLINE_ASSETS = [
   '/offline.html',
   '/logo-offline.svg',
@@ -94,7 +96,10 @@ self.addEventListener('fetch', (event) => {
       url.origin === self.location.origin) {
     event.respondWith(
       fetch(event.request).then((response) => {
-        if (response.ok) caches.delete(SWR_CACHE);
+        if (response.ok) {
+          caches.delete(SWR_CACHE);
+          swrLastRevalidatedAt.clear();
+        }
         return response;
       })
     );
@@ -158,11 +163,22 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(
       caches.open(SWR_CACHE).then((cache) =>
         cache.match(event.request).then((cached) => {
+          const now = Date.now();
+          const lastAt = swrLastRevalidatedAt.get(event.request.url) || 0;
+          if (cached && (now - lastAt) < SWR_REVALIDATE_COOLDOWN_MS) {
+            return cached;
+          }
+
+          swrLastRevalidatedAt.set(event.request.url, now);
           const revalidate = fetch(event.request).then((response) => {
             if (response.ok) cache.put(event.request, response.clone());
             return response;
           });
-          return cached || revalidate;
+          if (cached) {
+            event.waitUntil(revalidate.catch(() => {}));
+            return cached;
+          }
+          return revalidate;
         })
       )
     );

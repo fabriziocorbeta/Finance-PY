@@ -8,7 +8,7 @@
       <div class="flex items-center gap-2">
         <div class="truncate">
           <div class="flex items-center gap-3">
-            <h2 class="font-medium text-xl truncate <%= "animate-pulse" if account.syncing? %>"><%= title %></h2>
+            <h2 class="font-medium text-xl truncate <%= "opacity-75" if account.syncing? %>"><%= title %></h2>
             <% if account.shared? %>
               <%= icon("users", class: "w-4 h-4 text-secondary", title: account.owned_by?(Current.user) ? nil : account.owner&.display_name) %>
             <% end %>
