@@ -150,6 +150,34 @@ class IncomeStatementTest < ActiveSupport::TestCase
     assert_equal 600.0, income_statement.avg_expense(interval: "month", category: @groceries_category)
   end
 
+  test "parent category average and median expense include subcategory transactions" do
+    Entry.joins(:account).where(accounts: { family_id: @family.id }).destroy_all
+
+    parent_cat = @family.categories.create!(name: "Transporte Test", classification: "expense")
+    sub_fuel = @family.categories.create!(name: "Combustible Test", classification: "expense", parent: parent_cat)
+    sub_insurance = @family.categories.create!(name: "Seguro Test", classification: "expense", parent: parent_cat)
+
+    month_1 = 1.month.ago.beginning_of_month.to_date + 5.days
+    month_2 = Date.current.beginning_of_month
+
+    # Month 1: 100 on parent + 400 on fuel = 500 total
+    create_transaction(account: @checking_account, amount: 100, category: parent_cat, date: month_1)
+    create_transaction(account: @checking_account, amount: 400, category: sub_fuel, date: month_1)
+
+    # Month 2: 300 on insurance = 300 total
+    create_transaction(account: @checking_account, amount: 300, category: sub_insurance, date: month_2)
+
+    income_statement = IncomeStatement.new(@family)
+
+    # Parent category combines both months: (500 + 300) / 2 = 400.0
+    assert_equal 400.0, income_statement.avg_expense(interval: "month", category: parent_cat)
+    assert_equal 400.0, income_statement.median_expense(interval: "month", category: parent_cat)
+
+    # Subcategories still retain their own individual stats
+    assert_equal 400.0, income_statement.avg_expense(interval: "month", category: sub_fuel)
+    assert_equal 300.0, income_statement.avg_expense(interval: "month", category: sub_insurance)
+  end
+
   # NEW TESTS: Transfer and Kind Filtering
   # NOTE: These tests now pass because kind filtering is working after the refactoring!
   test "excludes regular transfers from income statement calculations" do

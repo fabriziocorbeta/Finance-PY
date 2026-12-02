@@ -59,7 +59,7 @@ class Dashboard::SummaryBuilder
         period.end_date,
         I18n.locale,
         family.accounts_cache_version,
-        family.entries_coarse_cache_version
+        family.entries_cache_version(date_range: period.date_range)
       ]
     end
 
