@@ -196,6 +196,23 @@ class Family::AutoTransferMatchableTest < ActiveSupport::TestCase
     assert_equal "funds_movement", inflow_entry.entryable.kind
   end
 
+  test "manual transaction transfer_match_candidates includes cross-currency matches without exchange rates or outside 10% tolerance" do
+    pyg_account = @family.accounts.create!(name: "PYG Bank", balance: 1_000_000, currency: "PYG", accountable: Depository.new)
+    usd_account = @family.accounts.create!(name: "Takenos USD", balance: 0, currency: "USD", accountable: Depository.new)
+
+    outflow_entry = create_transaction(date: 5.days.ago.to_date, account: pyg_account, amount: 785_000, currency: "PYG")
+    inflow_entry = create_transaction(date: Date.current, account: usd_account, amount: -95, currency: "USD")
+
+    # Auto-matching still skips when no exchange rate exists or outside 4-day window
+    assert_no_difference -> { Transfer.count } do
+      @family.auto_match_transfers!
+    end
+
+    # Manual matching candidates include the cross-currency match
+    candidates = outflow_entry.transaction.transfer_match_candidates
+    assert_includes candidates.map(&:inflow_transaction_id), inflow_entry.transaction.id
+  end
+
   private
     def load_exchange_prices
       rates = {

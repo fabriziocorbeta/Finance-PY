@@ -77,6 +77,49 @@ class Transfer < ApplicationRecord
     update!(status: "confirmed")
   end
 
+  def settle!(inflow_amount: nil, inflow_date: nil)
+    Transfer.transaction do
+      inflow_entry = inflow_transaction.entry
+      entry_updates = {}
+
+      if inflow_amount.present?
+        parsed_amount = inflow_amount.to_d
+        raise ArgumentError, "inflow_amount must be greater than 0" unless parsed_amount > 0
+
+        entry_updates[:amount] = -parsed_amount.abs
+        entry_updates[:user_modified] = true
+      end
+
+      if inflow_date.present?
+        entry_updates[:date] = inflow_date.is_a?(Date) ? inflow_date : Date.parse(inflow_date.to_s)
+        entry_updates[:user_modified] = true
+      end
+
+      inflow_entry.update!(entry_updates) if entry_updates.any?
+      update!(status: "confirmed")
+      sync_account_later if entry_updates.any?
+    end
+  end
+
+  def multi_currency?
+    from_account.present? && to_account.present? && from_account.currency != to_account.currency
+  end
+
+  def effective_exchange_rate
+    outflow_abs = outflow_transaction&.entry&.amount&.abs
+    inflow_abs = inflow_transaction&.entry&.amount&.abs
+    return nil unless outflow_abs&.positive? && inflow_abs&.positive?
+
+    inflow_abs / outflow_abs
+  end
+
+  def inverse_exchange_rate
+    rate = effective_exchange_rate
+    return nil unless rate&.positive?
+
+    1.to_d / rate
+  end
+
   def date
     inflow_transaction.entry.date
   end

@@ -31,6 +31,6 @@ module Transaction::Transferable
 
   private
     def family_matches_scope(date_window:)
-      self.entry.account.family.transfer_match_candidates(date_window: date_window)
+      self.entry.account.family.transfer_match_candidates(date_window: date_window, enforce_exchange_rate: false)
     end
 end

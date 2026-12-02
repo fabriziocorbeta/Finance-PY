@@ -27,7 +27,8 @@ class TransfersController < ApplicationController
       destination_account_id: destination_account.id,
       date: transfer_params[:date].present? ? Date.parse(transfer_params[:date]) : Date.current,
       amount: transfer_params[:amount].to_d,
-      exchange_rate: transfer_params[:exchange_rate].presence&.to_d
+      exchange_rate: transfer_params[:exchange_rate].presence&.to_d,
+      status: transfer_params[:status].presence || "confirmed"
     ).create
 
     if @transfer.persisted?
@@ -65,6 +66,11 @@ class TransfersController < ApplicationController
       format.html { redirect_back_or_to transactions_url, notice: t(".success") }
       format.turbo_stream
     end
+  rescue ArgumentError, ActiveRecord::RecordInvalid => e
+    respond_to do |format|
+      format.html { redirect_back_or_to transactions_url, alert: e.message }
+      format.turbo_stream { head :unprocessable_entity }
+    end
   end
 
   def destroy
@@ -90,7 +96,7 @@ class TransfersController < ApplicationController
     end
 
     def transfer_params
-      params.require(:transfer).permit(:from_account_id, :to_account_id, :amount, :date, :name, :excluded, :exchange_rate)
+      params.require(:transfer).permit(:from_account_id, :to_account_id, :amount, :date, :name, :excluded, :exchange_rate, :status)
     end
 
     def set_accounts
@@ -103,19 +109,29 @@ class TransfersController < ApplicationController
     end
 
     def transfer_update_params
-      params.require(:transfer).permit(:notes, :status, :category_id)
+      params.require(:transfer).permit(:notes, :status, :category_id, :inflow_amount, :inflow_date)
     end
 
     def update_transfer_status
       if transfer_update_params[:status] == "rejected"
         @transfer.reject!
+      elsif transfer_update_params[:inflow_amount].present? || transfer_update_params[:inflow_date].present?
+        @transfer.settle!(
+          inflow_amount: transfer_update_params[:inflow_amount],
+          inflow_date: transfer_update_params[:inflow_date]
+        )
       elsif transfer_update_params[:status] == "confirmed"
         @transfer.confirm!
       end
     end
 
     def update_transfer_details
-      @transfer.outflow_transaction.update!(category_id: transfer_update_params[:category_id])
-      @transfer.update!(notes: transfer_update_params[:notes])
+      if transfer_update_params.key?(:category_id)
+        @transfer.outflow_transaction.update!(category_id: transfer_update_params[:category_id])
+      end
+
+      if transfer_update_params.key?(:notes)
+        @transfer.update!(notes: transfer_update_params[:notes])
+      end
     end
 end

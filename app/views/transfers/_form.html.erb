@@ -71,6 +71,14 @@
       exchange_rate_label: t("shared.exchange_rate_tabs.exchange_rate"),
       convert_input: convert_input,
       destination_input: destination_input %>
+
+    <div class="flex items-start gap-2 pt-1">
+      <%= f.check_box :status, { class: "checkbox mt-0.5" }, "pending", "confirmed" %>
+      <div>
+        <%= f.label :status, t(".pending_settlement"), class: "text-sm font-medium text-primary cursor-pointer" %>
+        <p class="text-xs text-secondary"><%= t(".pending_settlement_help") %></p>
+      </div>
+    </div>
   </section>
 
   <section>

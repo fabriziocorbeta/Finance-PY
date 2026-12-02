@@ -10,6 +10,11 @@
             <%= @transfer.amount_abs.currency.iso_code %>
           </span>
           <%= icon "arrow-left-right", size: "sm", class: "text-secondary" %>
+          <% if @transfer.pending? %>
+            <span class="inline-flex items-center rounded-full bg-surface-inset px-2 py-0.5 text-xs font-medium text-secondary">
+              <%= t(".pending_badge") %>
+            </span>
+          <% end %>
         </h3>
         <span class="text-sm text-secondary">
           <%= @transfer.name %>
@@ -55,8 +60,45 @@
             <dt class="text-secondary">Amount</dt>
             <dd class="font-medium text-green-500 privacy-sensitive">+<%= format_money @transfer.inflow_transaction.entry.amount_money * -1 %></dd>
           </dl>
+          <% if @transfer.multi_currency? && @transfer.effective_exchange_rate.present? %>
+            <dl class="flex items-center gap-2 justify-between">
+              <dt class="text-secondary"><%= t(".exchange_rate_label") %></dt>
+              <dd class="font-medium text-secondary">
+                1 <%= @transfer.to_account.currency %> = <%= number_with_precision(@transfer.inverse_exchange_rate, precision: 2, strip_insignificant_zeros: true) %> <%= @transfer.from_account.currency %>
+              </dd>
+            </dl>
+          <% end %>
         </div>
       </div>
+    <% end %>
+    <% if @transfer.multi_currency? %>
+      <% dialog.with_section(title: t(".fx_settlement"), open: @transfer.pending?) do %>
+        <%= styled_form_with model: @transfer,
+                data: { turbo_frame: "_top" },
+                class: "space-y-3 pb-2" do |f| %>
+          <%= f.hidden_field :status, value: "confirmed" %>
+          <%= f.date_field :inflow_date,
+                value: @transfer.inflow_transaction.entry.date,
+                label: t(".reception_date"),
+                required: true %>
+          <%= f.number_field :inflow_amount,
+                value: @transfer.inflow_transaction.entry.amount.abs,
+                label: t(".received_amount", currency: @transfer.to_account.currency),
+                min: "0.00000001",
+                step: "0.00000001",
+                required: true %>
+          <% if @transfer.effective_exchange_rate.present? %>
+            <p class="text-xs text-secondary">
+              <%= t(".effective_rate",
+                    from: @transfer.from_account.currency,
+                    to: @transfer.to_account.currency,
+                    rate: number_with_precision(@transfer.effective_exchange_rate, precision: 6, strip_insignificant_zeros: true),
+                    inverse: number_with_precision(@transfer.inverse_exchange_rate, precision: 2, strip_insignificant_zeros: true)) %>
+            </p>
+          <% end %>
+          <%= f.submit @transfer.pending? ? t(".confirm_settlement") : t(".update_settlement") %>
+        <% end %>
+      <% end %>
     <% end %>
     <% dialog.with_section(title: t(".details")) do %>
       <%= styled_form_with model: @transfer,
