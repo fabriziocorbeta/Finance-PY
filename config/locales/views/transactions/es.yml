@@ -21,6 +21,8 @@ es:
       cannot_exceed: No se puede exceder %{count} archivos adjuntos por transacción
       delete_failed: No se pudo eliminar el archivo adjunto. Intentá de nuevo o contactá
         con soporte.
+      extract_merchant: Extraer comercio e ítems de la factura
+      extraction_queued: Extrayendo comercio, RUC e ítems de la factura en segundo plano
       failed_delete: 'No se pudo eliminar el archivo adjunto: %{error}'
       failed_upload: 'No se pudo subir el archivo adjunto: %{error}'
       files:
@@ -30,6 +32,7 @@ es:
         un archivo existente para subir otro.
       no_attachments: Todavía no hay archivos adjuntos
       no_files_selected: No se seleccionaron archivos para subir
+      provider_unavailable: No hay un proveedor de IA configurado para leer facturas
       select_up_to: Seleccioná hasta %{count} archivos (imágenes o PDFs, máximo %{size}MB
         cada uno) • %{used} de %{count} usados
       upload: Subir

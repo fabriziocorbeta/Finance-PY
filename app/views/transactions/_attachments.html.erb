@@ -89,6 +89,17 @@
             </div>
 
             <div class="flex items-center gap-2">
+              <% if can_upload %>
+                <%= render DS::Button.new(
+                      href: extract_merchant_transaction_attachment_path(transaction, attachment),
+                      method: :post,
+                      variant: :outline,
+                      size: :sm,
+                      icon: "sparkles",
+                      title: t(".extract_merchant")
+                    ) %>
+              <% end %>
+
               <%= render DS::Link.new(
                     href: transaction_attachment_path(transaction, attachment, disposition: :inline),
                     variant: :outline,

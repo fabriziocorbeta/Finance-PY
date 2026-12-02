@@ -1,7 +1,7 @@
 class TransactionAttachmentsController < ApplicationController
   before_action :set_transaction
-  before_action :set_attachment, only: [ :show, :destroy ]
-  before_action :set_permissions, only: [ :create, :destroy ]
+  before_action :set_attachment, only: [ :show, :destroy, :extract_merchant ]
+  before_action :set_permissions, only: [ :create, :destroy, :extract_merchant ]
 
   def show
     disposition = params[:disposition] == "attachment" ? "attachment" : "inline"
@@ -34,6 +34,7 @@ class TransactionAttachmentsController < ApplicationController
         attachment_proxy = @transaction.attachments.attach(attachments)
 
         if @transaction.valid?
+          enqueue_invoice_learning(existing_ids)
           count = new_count
           message = count == 1 ? t("transactions.attachments.uploaded_one") : t("transactions.attachments.uploaded_many", count: count)
           respond_to do |format|
@@ -85,7 +86,37 @@ class TransactionAttachmentsController < ApplicationController
     end
   end
 
+  def extract_merchant
+    unless @can_upload
+      redirect_back_or_to transaction_path(@transaction), alert: t("accounts.not_authorized")
+      return
+    end
+
+    if Provider::Registry.get_provider(:openai).blank?
+      redirect_back_or_to transaction_path(@transaction), alert: t("transactions.attachments.provider_unavailable")
+      return
+    end
+
+    if UsageQuota.llm_quota_exceeded?(Current.family)
+      redirect_back_or_to transaction_path(@transaction), alert: t("chats.errors.llm_quota_exceeded")
+      return
+    end
+
+    ExtractMerchantFromInvoiceJob.perform_later(@transaction.id, @attachment.id)
+    redirect_back_or_to transaction_path(@transaction), notice: t("transactions.attachments.extraction_queued")
+  end
+
   private
+
+    def enqueue_invoice_learning(previous_attachment_ids)
+      return unless Provider::Registry.get_provider(:openai).present?
+      return if UsageQuota.llm_quota_exceeded?(Current.family)
+
+      new_attachments = @transaction.attachments.where.not(id: previous_attachment_ids)
+      new_attachments.each do |att|
+        ExtractMerchantFromInvoiceJob.perform_later(@transaction.id, att.id)
+      end
+    end
 
     def set_transaction
       @transaction = Current.family.transactions

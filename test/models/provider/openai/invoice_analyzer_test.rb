@@ -25,6 +25,8 @@ class Provider::Openai::InvoiceAnalyzerTest < ActiveSupport::TestCase
   test "analyzes an image invoice with PYG amounts and line items" do
     json = {
       merchant: "Supermercado Stock",
+      legal_name: "Retail S.A.",
+      commercial_name: "Supermercado Stock",
       date: "2026-03-15",
       amount: "295.480",
       currency: "Gs.",
@@ -51,6 +53,8 @@ class Provider::Openai::InvoiceAnalyzerTest < ActiveSupport::TestCase
     result = analyzer.analyze
 
     assert_equal "Supermercado Stock", result[:merchant]
+    assert_equal "Retail S.A.", result[:legal_name]
+    assert_equal "Supermercado Stock", result[:commercial_name]
     assert_equal "2026-03-15", result[:date]
     assert_equal 295480.0, result[:amount]
     assert_equal "PYG", result[:currency]

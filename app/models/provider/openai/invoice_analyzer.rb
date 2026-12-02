@@ -30,11 +30,12 @@ class Provider::Openai::InvoiceAnalyzer
     def request_analysis
       client.chat(parameters: {
         model: model,
+        temperature: 0,
         messages: [
           { role: "system", content: instructions },
           { role: "user", content: build_user_content }
         ],
-        max_tokens: 1500
+        max_tokens: 4096
       })
     end
 
@@ -99,9 +100,14 @@ class Provider::Openai::InvoiceAnalyzer
       currency = normalize_currency(parsed["currency"])
       amount = parse_invoice_amount(parsed["amount"] || parsed["total"] || parsed["total_amount"], currency)
       direction = %w[expense income].include?(parsed["direction"].to_s.downcase) ? parsed["direction"].to_s.downcase : "expense"
+      legal_name = parsed["legal_name"].presence
+      commercial_name = parsed["commercial_name"].presence
+      merchant_name = parsed["merchant"].presence || commercial_name || legal_name
 
       {
-        merchant: parsed["merchant"].presence,
+        merchant: merchant_name,
+        legal_name: legal_name,
+        commercial_name: commercial_name || merchant_name,
         date: parse_date(parsed["date"]),
         amount: amount,
         currency: currency,
@@ -157,6 +163,7 @@ class Provider::Openai::InvoiceAnalyzer
           description: description,
           quantity: normalized["quantity"].present? ? normalized["quantity"].to_f : 1.0,
           unit_price: parse_invoice_amount(normalized["unit_price"], currency),
+          unit_of_measure: normalized["unit_of_measure"].presence,
           total: parse_invoice_amount(normalized["total"], currency)
         }
       end
@@ -189,14 +196,16 @@ class Provider::Openai::InvoiceAnalyzer
 
         Return a single JSON object with these exact keys:
         {
-          "merchant": "Business or issuer name",
+          "merchant": "Primary business or store name",
+          "legal_name": "Legal entity name / Razón Social (e.g. Grupo Crisma S.A.)",
+          "commercial_name": "Commercial brand / Fantasía / station name (e.g. Energy 4to Barrio)",
           "date": "YYYY-MM-DD",
           "amount": 0,
           "currency": "PYG",
           "invoice_number": "001-001-0001234",
           "tax_id": "80012345-6",
           "line_items": [
-            { "description": "Item name", "quantity": 1, "unit_price": 0, "total": 0 }
+            { "description": "Item name", "quantity": 1, "unit_price": 0, "unit_of_measure": "liter | unit | null", "total": 0 }
           ],
           "payment_method": "cash | card | transfer | other",
           "direction": "expense",
@@ -205,11 +214,12 @@ class Provider::Openai::InvoiceAnalyzer
 
         Rules:
         - "merchant" is the business/vendor name printed on the invoice.
+        - "legal_name" is the official Razón Social / registered company name (e.g. "S.A.", "S.R.L."), and "commercial_name" is the storefront/brand name if different.
         - "date" is the invoice/purchase date formatted as YYYY-MM-DD (null if unreadable).
         - "amount" is the FINAL TOTAL paid/billed (not a subtotal).
         - "currency" is the 3-letter ISO code (e.g. "PYG", "USD"). Default to "PYG" for Paraguayan Guarani (Gs./₲).
         - "tax_id" is the vendor's tax ID / RUC if printed (null if absent).
-        - "line_items" lists the individual items/services on the invoice (empty array if not itemized).
+        - "line_items" lists the individual items/services on the invoice (empty array if not itemized). Include plain integers without dots for PYG unit_price and total (e.g. 4.990 -> 4990).
         - "direction" is "expense" for purchases/bills paid by the user, or "income" for invoices issued to receive payment.
         - #{AMOUNT_FORMAT_RULE}
         - Use null for any field that cannot be determined from the document.
