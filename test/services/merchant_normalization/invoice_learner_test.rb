@@ -78,5 +78,22 @@ module MerchantNormalization
       assert_equal "ESTACION BAHIA S.A.", InvoiceLearner.derive_pattern("ESTACION BAHIA S.A. - Amex Gold ••2269")
       assert_equal "LA VIENESA-PLAZA MADER", InvoiceLearner.derive_pattern("LA VIENESA-PLAZA MADER - GNB GOOGLE ••6536")
     end
+
+    test "ExtractMerchantFromInvoiceJob resolves family RLS even without family_id arg" do
+      tx = Transaction.create!(family: @family, category: @category)
+      Entry.create!(
+        account: @account,
+        date: Date.new(2026, 11, 20),
+        name: "GRIMMS - Amex Gold ••2269",
+        amount: -61_000,
+        currency: "PYG",
+        entryable: tx
+      )
+
+      RlsContext.reset
+      assert_nothing_raised do
+        ExtractMerchantFromInvoiceJob.perform_now(tx.id)
+      end
+    end
   end
 end

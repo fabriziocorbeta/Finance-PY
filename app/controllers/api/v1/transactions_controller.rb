@@ -222,6 +222,7 @@ class Api::V1::TransactionsController < Api::V1::BaseController
     if @transaction.valid?
       @transaction.attachments.where(id: existing_ids).each(&:purge) if existing_ids.any?
       @transaction.reload
+      enqueue_invoice_learning(@transaction)
       render :show, status: :ok
     else
       errors = @transaction.errors.full_messages
@@ -507,5 +508,19 @@ class Api::V1::TransactionsController < Api::V1::BaseController
       else
         25  # Default
       end
+    end
+
+    def enqueue_invoice_learning(transaction)
+      return unless Provider::Registry.get_provider(:openai).present?
+      return if UsageQuota.llm_quota_exceeded?(current_family)
+
+      attachment = transaction.attachments.order(created_at: :desc).first
+      return unless attachment
+
+      ExtractMerchantFromInvoiceJob.perform_later(
+        transaction.id,
+        attachment.id,
+        family_id: current_family.id
+      )
     end
 end
