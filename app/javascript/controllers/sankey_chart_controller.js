@@ -1,6 +1,7 @@
 import { Controller } from "@hotwired/stimulus";
 import * as d3 from "d3";
 import { sankey } from "d3-sankey";
+import { observeChartResize } from "utils/chart_resize";
 
 // Connects to data-controller="sankey-chart"
 export default class extends Controller {
@@ -13,7 +14,6 @@ export default class extends Controller {
 
   // Visual constants
   static HOVER_OPACITY = 0.4;
-  static HOVER_FILTER = "saturate(1.3) brightness(1.1)";
   static EXTENT_MARGIN = 16;
   static MIN_NODE_PADDING = 4;
   static MAX_PADDING_RATIO = 0.4;
@@ -28,15 +28,15 @@ export default class extends Controller {
   static MIN_LABEL_SPACING = 28; // Minimum vertical space needed for labels (2 lines)
 
   connect() {
-    this.resizeObserver = new ResizeObserver(() => this.#draw());
-    this.resizeObserver.observe(this.element);
+    this.stopResizeObserver = observeChartResize(this.element, () => this.#draw());
     this.tooltip = null;
     this.#createTooltip();
     this.#draw();
   }
 
   disconnect() {
-    this.resizeObserver?.disconnect();
+    this.stopResizeObserver?.();
+    this.stopResizeObserver = null;
     this.tooltip?.remove();
     this.tooltip = null;
   }
@@ -287,8 +287,7 @@ export default class extends Controller {
       const connectedNodes = new Set(targetLinks.flatMap(l => [l.source, l.target]));
 
       linkPaths
-        .style("opacity", d => targetSet.has(d) ? 1 : this.constructor.HOVER_OPACITY)
-        .style("filter", d => targetSet.has(d) ? this.constructor.HOVER_FILTER : "none");
+        .style("opacity", d => targetSet.has(d) ? 1 : this.constructor.HOVER_OPACITY);
 
       nodeGroups.style("opacity", d => connectedNodes.has(d) ? 1 : this.constructor.HOVER_OPACITY);
 
@@ -298,7 +297,7 @@ export default class extends Controller {
     };
 
     const resetHover = () => {
-      linkPaths.style("opacity", 1).style("filter", "none");
+      linkPaths.style("opacity", 1);
       nodeGroups.style("opacity", 1);
       // Restore hidden labels to hidden state
       nodeGroups.selectAll("text")

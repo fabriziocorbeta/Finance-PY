@@ -1,5 +1,6 @@
 import { Controller } from "@hotwired/stimulus";
 import * as d3 from "d3";
+import { observeChartResize } from "utils/chart_resize";
 
 const parseLocalDate = d3.timeParse("%Y-%m-%d");
 
@@ -24,19 +25,28 @@ export default class extends Controller {
   _d3InitialContainerWidth = 0;
   _d3InitialContainerHeight = 0;
   _normalDataPoints = [];
-  _resizeObserver = null;
+  _stopResizeObserver = null;
+  _justConnected = false;
 
   connect() {
+    this._justConnected = true;
+    queueMicrotask(() => { this._justConnected = false; });
     this._install();
-    document.addEventListener("turbo:load", this._reinstall);
+    document.addEventListener("turbo:load", this._onTurboLoad);
     this._setupResizeObserver();
   }
 
   disconnect() {
     this._teardown();
-    document.removeEventListener("turbo:load", this._reinstall);
-    this._resizeObserver?.disconnect();
+    document.removeEventListener("turbo:load", this._onTurboLoad);
+    this._stopResizeObserver?.();
+    this._stopResizeObserver = null;
   }
+
+  _onTurboLoad = () => {
+    if (this._justConnected) return;
+    this._reinstall();
+  };
 
   _reinstall = () => {
     this._teardown();
@@ -581,9 +591,8 @@ export default class extends Controller {
   }
 
   _setupResizeObserver() {
-    this._resizeObserver = new ResizeObserver(() => {
+    this._stopResizeObserver = observeChartResize(this.element, () => {
       this._reinstall();
     });
-    this._resizeObserver.observe(this.element);
   }
 }
