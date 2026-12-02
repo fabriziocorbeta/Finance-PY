@@ -58,7 +58,7 @@ class Provider::Openai < Provider
   # Verified live against a real financial-document image -- the two other
   # vision models on this endpoint (llama-3.2-90b-vision-instruct,
   # gemma-3-12b-it) return 404 on this account, so do not substitute them.
-  VISION_MODEL = ENV.fetch("OPENAI_VISION_MODEL", "nvidia/nemotron-nano-12b-v2-vl")
+  VISION_MODEL = ENV.fetch("OPENAI_VISION_MODEL", "nvidia/nemotron-3.5-super-vl-120b-a12b")
 
   def initialize(access_token, uri_base: nil, model: nil, request_timeout: nil)
     @access_token = access_token

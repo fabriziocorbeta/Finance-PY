@@ -287,4 +287,7 @@ en:
         one: "File (1)"
         other: "Files (%{count})"
       browse_to_add: "Browse to add files"
+      extract_merchant: "Extract merchant & items from invoice"
+      extraction_queued: "Extracting merchant, tax ID and items from the invoice in background"
+      provider_unavailable: "No AI vision provider configured for invoice extraction"
       max_reached: "Maximum file limit reached (%{count}/%{max}). Delete an existing file to upload another."
