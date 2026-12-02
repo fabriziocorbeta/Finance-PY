@@ -18,6 +18,8 @@ es:
       expense: Gasto
       from: Desde
       income: Ingreso
+      pending_settlement: Pendiente de liquidación FX (en tránsito)
+      pending_settlement_help: Márcala como pendiente si el importe de destino y el tipo de cambio se confirmarán al acreditarse (ej. 24 h).
       select_account: Seleccionar cuenta
       source_amount: Importe de origen
       submit: Crear transferencia
@@ -26,14 +28,22 @@ es:
     new:
       title: Nueva transferencia
     show:
+      confirm_settlement: Confirmar y liquidar transferencia
       delete: Eliminar transferencia
       delete_subtitle: Esto eliminará la transferencia. No se eliminarán las transacciones
         subyacentes.
       delete_title: "¿Eliminar transferencia?"
       details: Detalles
+      effective_rate: "Tasa efectiva: 1 %{to} = %{inverse} %{from} (1 %{from} = %{rate} %{to})"
+      exchange_rate_label: Tasa efectiva
+      fx_settlement: Liquidación FX
       note_label: Notas
       note_placeholder: Añade una nota a esta transferencia
       overview: Resumen
+      pending_badge: Pendiente
+      received_amount: "Importe recibido (%{currency})"
+      reception_date: Fecha de recepción
       settings: Configuración
+      update_settlement: Actualizar liquidación FX
     update:
       success: Transferencia actualizada

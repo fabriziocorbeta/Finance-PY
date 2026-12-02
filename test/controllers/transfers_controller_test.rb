@@ -198,4 +198,52 @@ class TransfersControllerTest < ActionDispatch::IntegrationTest
       transfer.reload
     end
   end
+
+  test "can create pending multi-currency transfer and settle it with actual amount and date" do
+    pyg_account = users(:family_admin).family.accounts.create!(
+      name: "Banco PYG",
+      balance: 2_000_000,
+      currency: "PYG",
+      accountable: Depository.new
+    )
+    takenos_account = users(:family_admin).family.accounts.create!(
+      name: "Takenos",
+      balance: 0,
+      currency: "USD",
+      accountable: Depository.new
+    )
+
+    send_date = 2.days.ago.to_date
+    assert_difference "Transfer.count", 1 do
+      post transfers_url, params: {
+        transfer: {
+          from_account_id: pyg_account.id,
+          to_account_id: takenos_account.id,
+          date: send_date,
+          amount: 785_000,
+          exchange_rate: (1.to_d / 7850),
+          status: "pending"
+        }
+      }
+    end
+
+    transfer = Transfer.order(created_at: :desc).first
+    assert transfer.pending?
+    assert_equal send_date, transfer.inflow_transaction.entry.date
+
+    reception_date = Date.current
+    patch transfer_url(transfer), params: {
+      transfer: {
+        status: "confirmed",
+        inflow_amount: 99.25,
+        inflow_date: reception_date.to_s
+      }
+    }
+
+    assert_redirected_to transactions_url
+    transfer.reload
+    assert transfer.confirmed?
+    assert_equal(-99.25, transfer.inflow_transaction.entry.amount)
+    assert_equal reception_date, transfer.inflow_transaction.entry.date
+  end
 end

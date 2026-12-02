@@ -1,10 +1,13 @@
 class Transfer::Creator
-  def initialize(family:, source_account_id:, destination_account_id:, date:, amount:, exchange_rate: nil)
+  VALID_STATUSES = %w[pending confirmed].freeze
+
+  def initialize(family:, source_account_id:, destination_account_id:, date:, amount:, exchange_rate: nil, status: "confirmed")
     @family = family
     @source_account = family.accounts.find(source_account_id) # early throw if not found
     @destination_account = family.accounts.find(destination_account_id) # early throw if not found
     @date = date
     @amount = amount.to_d
+    @status = VALID_STATUSES.include?(status.to_s) ? status.to_s : "confirmed"
 
     if exchange_rate.present?
       rate_value = exchange_rate.to_d
@@ -19,7 +22,7 @@ class Transfer::Creator
     transfer = Transfer.new(
       inflow_transaction: inflow_transaction,
       outflow_transaction: outflow_transaction,
-      status: "confirmed"
+      status: @status
     )
 
     if transfer.save
