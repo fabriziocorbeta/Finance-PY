@@ -7,28 +7,38 @@ class Family::AutoMerchantDetector
   end
 
   def auto_detect
-    raise "No LLM provider for auto-detecting merchants" unless llm_provider
-
     if scope.none?
       Rails.logger.info("No transactions to auto-detect merchants for family #{family.id}")
       return 0
-    else
-      Rails.logger.info("Auto-detecting merchants for #{scope.count} transactions for family #{family.id}")
     end
 
+    deterministic_count, remaining_transactions = normalize_deterministically(scope)
+    if remaining_transactions.empty?
+      Rails.logger.info("Deterministically normalized #{deterministic_count} transactions for family #{family.id}")
+      return deterministic_count
+    end
+
+    unless llm_provider
+      return deterministic_count if deterministic_count > 0
+
+      raise "No LLM provider for auto-detecting merchants"
+    end
+
+    Rails.logger.info("Auto-detecting merchants for #{remaining_transactions.size} transactions for family #{family.id} (#{deterministic_count} already resolved deterministically)")
+
     result = llm_provider.auto_detect_merchants(
-      transactions: transactions_input,
+      transactions: transactions_input(remaining_transactions),
       user_merchants: user_merchants_input,
       family: family
     )
 
     unless result.success?
       Rails.logger.error("Failed to auto-detect merchants for family #{family.id}: #{result.error.message}")
-      return 0
+      return deterministic_count
     end
 
-    modified_count = 0
-    scope.each do |transaction|
+    modified_count = deterministic_count
+    remaining_transactions.each do |transaction|
       auto_detection = result.data.find { |c| c.transaction_id == transaction.id }
       next unless auto_detection&.business_name.present? && auto_detection&.business_url.present?
 
@@ -79,8 +89,39 @@ class Family::AutoMerchantDetector
       end
     end
 
-    def transactions_input
-      scope.map do |transaction|
+    def normalize_deterministically(transactions)
+      normalizer = TransactionNormalizer.new(family: family)
+      matched_count = 0
+      remaining = []
+
+      transactions.each do |transaction|
+        description = [ transaction.entry.name, transaction.entry.notes ].compact.reject(&:empty?).join(" ")
+        result = normalizer.resolve(
+          description: description,
+          amount: transaction.entry.amount,
+          currency: transaction.entry.currency
+        )
+
+        if result.matched? && transaction.merchant.nil?
+          attrs = {
+            merchant_id: result.merchant_id,
+            extra: (transaction.extra || {}).merge("normalization" => result.normalization_payload)
+          }
+          attrs[:category_id] = result.category_id if result.category_id.present? && transaction.category_id.nil?
+
+          was_modified = transaction.enrich_attributes(attrs, source: "deterministic_alias")
+          transaction.lock_attr!(:merchant_id)
+          matched_count += 1 if was_modified
+        else
+          remaining << transaction
+        end
+      end
+
+      [ matched_count, remaining ]
+    end
+
+    def transactions_input(transactions = scope)
+      transactions.map do |transaction|
         {
           id: transaction.id,
           amount: transaction.entry.amount.abs,

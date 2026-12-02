@@ -1,0 +1,11 @@
+<%= render DS::Dialog.new do |dialog| %>
+  <% dialog.with_header(title: t(".title")) %>
+  <% dialog.with_body do %>
+    <%= render "form",
+      merchant_alias: @merchant_alias,
+      merchants: @merchants,
+      categories: @categories,
+      catalog_items: @catalog_items,
+      apply_backfill: @apply_backfill %>
+  <% end %>
+<% end %>

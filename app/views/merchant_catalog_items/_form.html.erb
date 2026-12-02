@@ -1,0 +1,39 @@
+<%# locals: (catalog_item:, merchants:) %>
+
+<%= styled_form_with model: catalog_item, class: "space-y-4" do |f| %>
+  <% if catalog_item.errors.any? %>
+    <%= render "shared/form_errors", model: catalog_item %>
+  <% end %>
+
+  <div class="space-y-3">
+    <%= f.collection_select :merchant_id,
+      merchants,
+      :id,
+      :display_commercial_name,
+      { label: t(".merchant"), prompt: t(".select_merchant"), searchable: true },
+      { required: true } %>
+
+    <%= f.text_field :commercial_item_name, label: t(".item_name"), placeholder: t(".item_name_placeholder"), required: true %>
+
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+      <%= f.text_field :unit_of_measure, label: t(".unit_of_measure"), placeholder: "liter, unit, kWh", required: true %>
+      <%= f.text_field :currency, label: t(".currency"), placeholder: "PYG", required: true %>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+      <%= f.number_field :reference_unit_price, label: t(".reference_unit_price"), step: "0.01", min: 0 %>
+      <%= f.number_field :price_tolerance_pct, label: t(".price_tolerance_pct"), step: "0.1", min: 0, max: 100 %>
+    </div>
+
+    <%= f.date_field :effective_from, label: t(".effective_from") %>
+
+    <div class="flex items-center justify-between py-2 px-3 rounded-lg border border-secondary">
+      <span class="text-sm text-primary"><%= t(".active") %></span>
+      <%= f.toggle :active %>
+    </div>
+  </div>
+
+  <div>
+    <%= f.submit %>
+  </div>
+<% end %>

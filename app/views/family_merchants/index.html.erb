@@ -1,6 +1,12 @@
 <%= content_for :page_title, t(".title") %>
 <%= content_for :page_actions do %>
   <%= render DS::Link.new(
+    text: t(".normalizations"),
+    variant: "outline",
+    icon: "sparkles",
+    href: merchant_normalizations_path
+  ) %>
+  <%= render DS::Link.new(
     text: t(".merge"),
     variant: "outline",
     href: merge_family_merchants_path,

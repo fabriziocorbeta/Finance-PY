@@ -1,0 +1,239 @@
+<%= content_for :page_title, t(".title") %>
+<%= content_for :page_actions do %>
+  <% if @unmatched_total_count > 0 %>
+    <%= render DS::Button.new(
+      text: t(".backfill_button"),
+      variant: "outline",
+      icon: "refresh-cw",
+      href: backfill_merchant_normalizations_path
+    ) %>
+  <% end %>
+  <%= render DS::Link.new(
+    text: t(".new_catalog_item"),
+    variant: "outline",
+    icon: "package",
+    href: new_merchant_catalog_item_path,
+    frame: :modal
+  ) %>
+  <%= render DS::Link.new(
+    text: t(".new_alias"),
+    variant: "primary",
+    icon: "plus",
+    href: new_merchant_alias_path,
+    frame: :modal
+  ) %>
+<% end %>
+
+<div class="bg-container rounded-xl shadow-border-xs p-4 space-y-6">
+  <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+    <div class="p-4 bg-container-inset rounded-lg border border-secondary">
+      <p class="text-xs uppercase font-medium text-secondary"><%= t(".stats.unmatched") %></p>
+      <p class="text-2xl font-semibold text-primary mt-1"><%= @unmatched_total_count %></p>
+    </div>
+    <div class="p-4 bg-container-inset rounded-lg border border-secondary">
+      <p class="text-xs uppercase font-medium text-secondary"><%= t(".stats.matched") %></p>
+      <p class="text-2xl font-semibold text-primary mt-1"><%= @matched_total_count %></p>
+    </div>
+    <div class="p-4 bg-container-inset rounded-lg border border-secondary">
+      <p class="text-xs uppercase font-medium text-secondary"><%= t(".stats.aliases") %></p>
+      <p class="text-2xl font-semibold text-primary mt-1"><%= @aliases.size %></p>
+    </div>
+  </div>
+
+  <section class="space-y-3">
+    <div class="flex items-center justify-between px-4 py-2">
+      <div class="flex items-center gap-1.5 text-xs font-medium text-secondary uppercase">
+        <p><%= t(".queue_title") %></p>
+        <span class="text-subdued">&middot;</span>
+        <p><%= @unmatched_groups.size %></p>
+      </div>
+    </div>
+
+    <% if @unmatched_groups.any? %>
+      <div class="rounded-xl bg-container-inset space-y-1 p-1">
+        <div class="bg-container rounded-lg shadow-border-xs overflow-x-auto">
+          <table class="w-full">
+            <thead>
+              <tr class="text-xs uppercase font-medium text-secondary border-b border-divider">
+                <th scope="col" class="text-left py-3 px-4"><%= t(".queue_table.description") %></th>
+                <th scope="col" class="text-right py-3 px-4"><%= t(".queue_table.occurrences") %></th>
+                <th scope="col" class="text-right py-3 px-4"><%= t(".queue_table.total") %></th>
+                <th scope="col" class="text-left py-3 px-4"><%= t(".queue_table.last_seen") %></th>
+                <th scope="col" class="text-right py-3 px-4"><%= t(".queue_table.actions") %></th>
+              </tr>
+            </thead>
+            <tbody>
+              <% @unmatched_groups.each do |group| %>
+                <tr class="border-b border-subdued last:border-0 hover:bg-surface-hover">
+                  <td class="py-3 px-4 text-sm text-primary">
+                    <p class="font-medium"><%= group.raw_description %></p>
+                    <p class="text-xs text-secondary"><%= group.normalized_description %></p>
+                  </td>
+                  <td class="py-3 px-4 text-sm text-right text-secondary"><%= group.occurrences_count %></td>
+                  <td class="py-3 px-4 text-sm text-right text-primary font-medium">
+                    <%= format_money(Money.new(group.total_amount, group.currency)) %>
+                  </td>
+                  <td class="py-3 px-4 text-sm text-secondary">
+                    <%= group.last_seen_date.present? ? format_date(group.last_seen_date) : "-" %>
+                  </td>
+                  <td class="py-3 px-4 text-sm text-right">
+                    <%= render DS::Link.new(
+                      text: t(".map_action"),
+                      variant: "outline",
+                      size: "sm",
+                      icon: "plus",
+                      href: new_merchant_alias_path(pattern: group.raw_description),
+                      frame: :modal
+                    ) %>
+                  </td>
+                </tr>
+              <% end %>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    <% else %>
+      <div class="flex justify-center items-center py-8 bg-container-inset rounded-lg border border-secondary">
+        <p class="text-sm text-secondary"><%= t(".queue_empty") %></p>
+      </div>
+    <% end %>
+  </section>
+
+  <section class="space-y-3">
+    <div class="flex items-center gap-1.5 px-4 py-2 text-xs font-medium text-secondary uppercase">
+      <p><%= t(".aliases_title") %></p>
+      <span class="text-subdued">&middot;</span>
+      <p><%= @aliases.size %></p>
+    </div>
+
+    <% if @aliases.any? %>
+      <div class="rounded-xl bg-container-inset space-y-1 p-1">
+        <div class="bg-container rounded-lg shadow-border-xs overflow-x-auto">
+          <table class="w-full">
+            <thead>
+              <tr class="text-xs uppercase font-medium text-secondary border-b border-divider">
+                <th scope="col" class="text-left py-3 px-4"><%= t(".aliases_table.pattern") %></th>
+                <th scope="col" class="text-left py-3 px-4"><%= t(".aliases_table.merchant") %></th>
+                <th scope="col" class="text-left py-3 px-4"><%= t(".aliases_table.category") %></th>
+                <th scope="col" class="text-left py-3 px-4"><%= t(".aliases_table.catalog_item") %></th>
+                <th scope="col" class="text-right py-3 px-4"><%= t(".aliases_table.priority") %></th>
+                <th scope="col" class="text-right py-3 px-4"><%= t(".aliases_table.actions") %></th>
+              </tr>
+            </thead>
+            <tbody>
+              <% @aliases.each do |merchant_alias| %>
+                <tr class="border-b border-subdued last:border-0 hover:bg-surface-hover">
+                  <td class="py-3 px-4 text-sm text-primary">
+                    <div class="flex items-center gap-2">
+                      <span class="font-medium"><%= merchant_alias.pattern %></span>
+                      <span class="text-xs px-1.5 py-0.5 rounded bg-container-inset border border-secondary text-secondary">
+                        <%= merchant_alias.match_type %>
+                      </span>
+                      <% if merchant_alias.family_id.nil? %>
+                        <span class="text-xs px-1.5 py-0.5 rounded bg-container-inset text-secondary">
+                          <%= t(".global_badge") %>
+                        </span>
+                      <% end %>
+                      <% unless merchant_alias.active? %>
+                        <span class="text-xs px-1.5 py-0.5 rounded bg-container-inset text-subdued">
+                          <%= t(".inactive_badge") %>
+                        </span>
+                      <% end %>
+                    </div>
+                  </td>
+                  <td class="py-3 px-4 text-sm text-primary">
+                    <p class="font-medium"><%= merchant_alias.merchant.display_commercial_name %></p>
+                    <% if merchant_alias.merchant.legal_name.present? %>
+                      <p class="text-xs text-secondary"><%= merchant_alias.merchant.legal_name %></p>
+                    <% end %>
+                  </td>
+                  <td class="py-3 px-4 text-sm text-secondary"><%= merchant_alias.default_category&.name || "-" %></td>
+                  <td class="py-3 px-4 text-sm text-secondary"><%= merchant_alias.default_catalog_item&.commercial_item_name || "-" %></td>
+                  <td class="py-3 px-4 text-sm text-right text-secondary"><%= merchant_alias.priority %></td>
+                  <td class="py-3 px-4 text-sm text-right">
+                    <% if merchant_alias.family_id == Current.family.id %>
+                      <%= render DS::Menu.new do |menu| %>
+                        <% menu.with_item(variant: "link", text: t(".edit"), href: edit_merchant_alias_path(merchant_alias), icon: "pencil", data: { turbo_frame: "modal" }) %>
+                        <% menu.with_item(
+                          variant: "button",
+                          text: t(".delete"),
+                          href: merchant_alias_path(merchant_alias),
+                          icon: "trash-2",
+                          method: :delete,
+                          confirm: CustomConfirm.for_resource_deletion(merchant_alias.pattern)) %>
+                      <% end %>
+                    <% else %>
+                      <span class="text-xs text-subdued"><%= t(".read_only") %></span>
+                    <% end %>
+                  </td>
+                </tr>
+              <% end %>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    <% else %>
+      <div class="flex justify-center items-center py-8 bg-container-inset rounded-lg border border-secondary">
+        <p class="text-sm text-secondary"><%= t(".aliases_empty") %></p>
+      </div>
+    <% end %>
+  </section>
+
+  <section class="space-y-3">
+    <div class="flex items-center gap-1.5 px-4 py-2 text-xs font-medium text-secondary uppercase">
+      <p><%= t(".catalog_title") %></p>
+      <span class="text-subdued">&middot;</span>
+      <p><%= @catalog_items.size %></p>
+    </div>
+
+    <% if @catalog_items.any? %>
+      <div class="rounded-xl bg-container-inset space-y-1 p-1">
+        <div class="bg-container rounded-lg shadow-border-xs overflow-x-auto">
+          <table class="w-full">
+            <thead>
+              <tr class="text-xs uppercase font-medium text-secondary border-b border-divider">
+                <th scope="col" class="text-left py-3 px-4"><%= t(".catalog_table.item") %></th>
+                <th scope="col" class="text-left py-3 px-4"><%= t(".catalog_table.merchant") %></th>
+                <th scope="col" class="text-right py-3 px-4"><%= t(".catalog_table.unit_price") %></th>
+                <th scope="col" class="text-left py-3 px-4"><%= t(".catalog_table.unit") %></th>
+                <th scope="col" class="text-right py-3 px-4"><%= t(".catalog_table.actions") %></th>
+              </tr>
+            </thead>
+            <tbody>
+              <% @catalog_items.each do |item| %>
+                <tr class="border-b border-subdued last:border-0 hover:bg-surface-hover">
+                  <td class="py-3 px-4 text-sm text-primary font-medium"><%= item.commercial_item_name %></td>
+                  <td class="py-3 px-4 text-sm text-secondary"><%= item.merchant.display_commercial_name %></td>
+                  <td class="py-3 px-4 text-sm text-right text-primary">
+                    <%= item.reference_unit_price.present? ? format_money(Money.new(item.reference_unit_price, item.currency)) : "-" %>
+                  </td>
+                  <td class="py-3 px-4 text-sm text-secondary"><%= item.unit_of_measure %></td>
+                  <td class="py-3 px-4 text-sm text-right">
+                    <% if item.family_id == Current.family.id %>
+                      <%= render DS::Menu.new do |menu| %>
+                        <% menu.with_item(variant: "link", text: t(".edit"), href: edit_merchant_catalog_item_path(item), icon: "pencil", data: { turbo_frame: "modal" }) %>
+                        <% menu.with_item(
+                          variant: "button",
+                          text: t(".delete"),
+                          href: merchant_catalog_item_path(item),
+                          icon: "trash-2",
+                          method: :delete,
+                          confirm: CustomConfirm.for_resource_deletion(item.commercial_item_name)) %>
+                      <% end %>
+                    <% else %>
+                      <span class="text-xs text-subdued"><%= t(".read_only") %></span>
+                    <% end %>
+                  </td>
+                </tr>
+              <% end %>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    <% else %>
+      <div class="flex justify-center items-center py-8 bg-container-inset rounded-lg border border-secondary">
+        <p class="text-sm text-secondary"><%= t(".catalog_empty") %></p>
+      </div>
+    <% end %>
+  </section>
+</div>

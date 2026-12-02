@@ -296,6 +296,15 @@ Rails.application.routes.draw do
     end
   end
 
+  resources :merchant_normalizations, only: :index do
+    collection do
+      post :backfill
+    end
+  end
+
+  resources :merchant_aliases, only: %i[new create edit update destroy]
+  resources :merchant_catalog_items, only: %i[new create edit update destroy]
+
   get :exchange_rate, to: "exchange_rates#show"
 
   resources :transfers, only: %i[new create destroy show update]
