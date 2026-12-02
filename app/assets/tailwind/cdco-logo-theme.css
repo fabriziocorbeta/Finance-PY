@@ -13,5 +13,5 @@
 }
 
 [data-theme=dark] .cdco-logo-dark {
-  display: inline;
+  display: block;
 }

@@ -79,6 +79,7 @@ class IncomeStatement::CategoryStats
         WITH period_totals AS (
           SELECT
             c.id as category_id,
+            c.parent_id as parent_category_id,
             date_trunc(:interval, ae.date) as period,
             CASE WHEN t.kind IN ('investment_contribution', 'loan_payment') THEN 'expense' WHEN ae.amount < 0 THEN 'income' ELSE 'expense' END as classification,
             SUM(CASE WHEN t.kind IN ('investment_contribution', 'loan_payment') THEN ABS(ae.amount * COALESCE(er.rate, 1)) ELSE ae.amount * COALESCE(er.rate, 1) END) as total
@@ -99,14 +100,35 @@ class IncomeStatement::CategoryStats
             #{exclude_tax_advantaged_sql}
             #{scope_to_account_ids_sql}
             #{lookback_sql}
-          GROUP BY c.id, period, CASE WHEN t.kind IN ('investment_contribution', 'loan_payment') THEN 'expense' WHEN ae.amount < 0 THEN 'income' ELSE 'expense' END
+          GROUP BY c.id, c.parent_id, period, CASE WHEN t.kind IN ('investment_contribution', 'loan_payment') THEN 'expense' WHEN ae.amount < 0 THEN 'income' ELSE 'expense' END
+        ),
+        rolled_up_period_totals AS (
+          -- Roll up direct parent + all subcategory totals per period into the parent category
+          SELECT
+            COALESCE(parent_category_id, category_id) as category_id,
+            period,
+            classification,
+            SUM(total) as total
+          FROM period_totals
+          GROUP BY COALESCE(parent_category_id, category_id), period, classification
+
+          UNION ALL
+
+          -- Keep individual subcategory totals per period
+          SELECT
+            category_id,
+            period,
+            classification,
+            total
+          FROM period_totals
+          WHERE parent_category_id IS NOT NULL
         )
         SELECT
           category_id,
           classification,
           ABS(PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY total)) as median,
           ABS(AVG(total)) as avg
-        FROM period_totals
+        FROM rolled_up_period_totals
         GROUP BY category_id, classification;
       SQL
     end
