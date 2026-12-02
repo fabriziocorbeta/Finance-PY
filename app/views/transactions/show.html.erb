@@ -130,6 +130,73 @@
       <%= render "transactions/attachments", transaction: @entry.transaction, can_upload: can_annotate_entry?, can_delete: can_edit_entry? %>
     <% end %>
 
+    <% norm = @entry.transaction.normalization_metadata %>
+    <% if norm.present? && (norm["legal_name"].present? || norm["tax_id"].present? || Array(norm["line_items"]).any? || norm["inferred_quantity"].present?) %>
+      <% dialog.with_section(title: "Normalización y Conceptos de Factura", open: true) do %>
+        <div class="px-3 py-2 space-y-3 text-sm">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 p-3 rounded-lg border border-secondary bg-container">
+            <% if norm["commercial_name"].present? %>
+              <div>
+                <p class="text-xs text-secondary">Nombre Comercial</p>
+                <p class="font-medium text-primary"><%= norm["commercial_name"] %></p>
+              </div>
+            <% end %>
+            <% if norm["legal_name"].present? %>
+              <div>
+                <p class="text-xs text-secondary">Razón Social</p>
+                <p class="font-medium text-primary"><%= norm["legal_name"] %></p>
+              </div>
+            <% end %>
+            <% if norm["tax_id"].present? %>
+              <div>
+                <p class="text-xs text-secondary">RUC</p>
+                <p class="font-medium text-primary"><%= norm["tax_id"] %></p>
+              </div>
+            <% end %>
+            <% if norm["invoice_number"].present? %>
+              <div>
+                <p class="text-xs text-secondary">Nro. Factura</p>
+                <p class="font-medium text-primary"><%= norm["invoice_number"] %></p>
+              </div>
+            <% end %>
+          </div>
+
+          <% if (items = Array(norm["line_items"])).any? %>
+            <div class="rounded-lg border border-secondary overflow-x-auto bg-container">
+              <table class="w-full text-xs">
+                <thead>
+                  <tr class="border-b border-divider text-secondary uppercase">
+                    <th class="text-left py-2 px-3">Concepto</th>
+                    <th class="text-right py-2 px-3">Cant.</th>
+                    <th class="text-right py-2 px-3">P. Unit.</th>
+                    <th class="text-right py-2 px-3">Total</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <% items.each do |item| %>
+                    <tr class="border-b border-subdued last:border-0">
+                      <td class="py-2 px-3 text-primary font-medium"><%= item["description"] %></td>
+                      <td class="py-2 px-3 text-right text-secondary"><%= item["quantity"] %> <%= item["unit_of_measure"] %></td>
+                      <td class="py-2 px-3 text-right text-secondary">
+                        <%= item["unit_price"].present? ? format_money(Money.new(item["unit_price"].to_d, @entry.currency)) : "-" %>
+                      </td>
+                      <td class="py-2 px-3 text-right text-primary font-medium">
+                        <%= item["total"].present? ? format_money(Money.new(item["total"].to_d, @entry.currency)) : "-" %>
+                      </td>
+                    </tr>
+                  <% end %>
+                </tbody>
+              </table>
+            </div>
+          <% elsif norm["inferred_quantity"].present? %>
+            <div class="p-3 rounded-lg border border-secondary bg-container text-xs text-secondary">
+              Ítem inferido: <span class="text-primary font-medium"><%= norm["item_name"] %></span> · ~<%= norm["inferred_quantity"] %> <%= norm["unit_of_measure"] %>
+            </div>
+          <% end %>
+        </div>
+      <% end %>
+    <% end %>
+
     <% tx_extra = @entry.transaction.extra || {} %>
     <% tx_lat = tx_extra["latitude"] %>
     <% tx_lng = tx_extra["longitude"] %>

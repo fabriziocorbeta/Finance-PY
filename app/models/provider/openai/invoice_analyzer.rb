@@ -131,7 +131,11 @@ class Provider::Openai::InvoiceAnalyzer
       return nil if raw_amount.nil?
 
       if currency == "PYG"
-        parse_amount(raw_amount)
+        if raw_amount.is_a?(Float) && raw_amount.to_s.match?(/\A-?\d+\.\d{3}\z/)
+          (raw_amount * 1000).round.to_f
+        else
+          parse_amount(raw_amount)
+        end
       elsif raw_amount.is_a?(Numeric)
         raw_amount.to_f
       else

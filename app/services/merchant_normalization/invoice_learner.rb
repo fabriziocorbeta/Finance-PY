@@ -136,11 +136,13 @@ module MerchantNormalization
           normalized_pattern: normalized_pattern,
           match_type: "contains"
         )
-        alias_record.merchant = merchant
-        alias_record.pattern = pattern
-        alias_record.priority ||= 15
+        if alias_record.new_record?
+          alias_record.merchant = merchant
+          alias_record.pattern = pattern
+          alias_record.priority ||= 15
+        end
         alias_record.default_category ||= transaction.category
-        alias_record.default_catalog_item ||= primary_item
+        alias_record.default_catalog_item ||= primary_item if alias_record.merchant_id == merchant.id
         alias_record.active = true
         alias_record.save!
         alias_record

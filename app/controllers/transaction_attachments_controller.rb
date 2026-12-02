@@ -102,7 +102,7 @@ class TransactionAttachmentsController < ApplicationController
       return
     end
 
-    ExtractMerchantFromInvoiceJob.perform_later(@transaction.id, @attachment.id)
+    ExtractMerchantFromInvoiceJob.perform_later(@transaction.id, @attachment.id, family_id: Current.family.id)
     redirect_back_or_to transaction_path(@transaction), notice: t("transactions.attachments.extraction_queued")
   end
 
@@ -114,7 +114,7 @@ class TransactionAttachmentsController < ApplicationController
 
       new_attachments = @transaction.attachments.where.not(id: previous_attachment_ids)
       new_attachments.each do |att|
-        ExtractMerchantFromInvoiceJob.perform_later(@transaction.id, att.id)
+        ExtractMerchantFromInvoiceJob.perform_later(@transaction.id, att.id, family_id: Current.family.id)
       end
     end
 
