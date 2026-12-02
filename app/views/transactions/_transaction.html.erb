@@ -159,6 +159,12 @@
                       Total: <%= format_money(Money.new(lp["principal"].to_d + lp["interest"].to_d, entry.currency)) %>
                     </div>
                   <% end %>
+
+                  <% if (norm = transaction.normalization_metadata).present? && norm["inferred_quantity"].present? %>
+                    <div class="text-secondary text-xs">
+                      <%= norm["item_name"] %> • ~<%= norm["inferred_quantity"] %> <%= norm["unit_of_measure"] %>
+                    </div>
+                  <% end %>
                 </div>
               </div>
             </div>

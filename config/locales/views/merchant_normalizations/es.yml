@@ -1,0 +1,103 @@
+---
+es:
+  merchant_normalizations:
+    index:
+      title: Normalización de Comercios
+      backfill_button: Aplicar a pendientes
+      new_catalog_item: Nuevo ítem de catálogo
+      new_alias: Nuevo alias
+      queue_title: Cola de revisión manual
+      queue_empty: No hay descripciones sin mapear pendientes de revisión
+      map_action: Mapear alias
+      aliases_title: Alias deterministas
+      aliases_empty: Aún no hay alias configurados
+      catalog_title: Catálogo de productos de referencia
+      catalog_empty: Aún no hay ítems de catálogo configurados
+      global_badge: Global
+      inactive_badge: Inactivo
+      edit: Editar
+      delete: Eliminar
+      read_only: Solo lectura
+      stats:
+        unmatched: Pendientes de revisión
+        matched: Normalizadas determinísticamente
+        aliases: Alias configurados
+      queue_table:
+        description: Descripción bancaria / POS
+        occurrences: Veces
+        total: Monto total
+        last_seen: Última vez
+        actions: Acciones
+      aliases_table:
+        pattern: Patrón
+        merchant: Comercio
+        category: Categoría por defecto
+        catalog_item: Ítem de catálogo
+        priority: Prioridad
+        actions: Acciones
+      catalog_table:
+        item: Nombre comercial del ítem
+        merchant: Comercio
+        unit_price: Precio unitario ref.
+        unit: Unidad
+        actions: Acciones
+    backfill:
+      nothing_pending: No hay transacciones pendientes en la cola de revisión
+      success:
+        one: Se normalizó %{count} transacción pendiente
+        other: Se normalizaron %{count} transacciones pendientes
+      enqueued: Se encoló el proceso para normalizar las transacciones pendientes
+      already_running: Ya hay una normalización en curso. Esperá un momento.
+  merchant_aliases:
+    new:
+      title: Nuevo alias de comercio
+    edit:
+      title: Editar alias de comercio
+    create:
+      success: Alias creado correctamente
+      success_with_backfill:
+        one: Alias creado y %{count} transacción pendiente normalizada
+        other: Alias creado y %{count} transacciones pendientes normalizadas
+    update:
+      success: Alias actualizado correctamente
+    destroy:
+      success: Alias eliminado correctamente
+    form:
+      pattern: Patrón / texto POS
+      pattern_placeholder: "ej. EST 4TO BARRIO"
+      match_type: Tipo de coincidencia
+      priority: Prioridad (menor número = mayor prioridad)
+      merchant: Comercio normalizado
+      select_merchant: Seleccionar comercio...
+      category: Categoría por defecto
+      catalog_item: Ítem de catálogo por defecto
+      none: Ninguno
+      active: Activo
+      apply_backfill: Aplicar inmediatamente a transacciones pendientes en la cola
+      match_types:
+        exact: Coincidencia exacta
+        prefix: Comienza con (prefijo)
+        contains: Contiene subcadena
+        regex: Expresión regular
+  merchant_catalog_items:
+    new:
+      title: Nuevo ítem de catálogo
+    edit:
+      title: Editar ítem de catálogo
+    create:
+      success: Ítem de catálogo creado correctamente
+    update:
+      success: Ítem de catálogo actualizado correctamente
+    destroy:
+      success: Ítem de catálogo eliminado correctamente
+    form:
+      merchant: Comercio
+      select_merchant: Seleccionar comercio...
+      item_name: Nombre comercial del ítem
+      item_name_placeholder: "ej. Alcohol Energy"
+      unit_of_measure: Unidad de medida
+      currency: Moneda
+      reference_unit_price: Precio unitario de referencia
+      price_tolerance_pct: Tolerancia (%)
+      effective_from: Vigente desde
+      active: Activo

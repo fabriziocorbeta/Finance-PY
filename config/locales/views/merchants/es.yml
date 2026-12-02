@@ -15,6 +15,9 @@ es:
         se mejorarán y los duplicados se combinarán en breve.
     form:
       name_placeholder: Nombre del comercio
+      commercial_name_placeholder: Nombre comercial (ej. Energy - Estación Cuarto Barrio)
+      legal_name_placeholder: Razón social (ej. Grupo Crisma S.A.)
+      tax_id_placeholder: RUC / Identificador fiscal (ej. 80012345-6)
       website_hint: Introduce el sitio web del comercio para mostrar automáticamente
         su logotipo
       website_placeholder: Sitio web (ej. starbucks.com)
@@ -32,6 +35,7 @@ es:
       family_title: Comercios de %{moniker}
       merge: Fusionar comercios
       new: Nuevo comercio
+      normalizations: Normalización y alias
       provider_empty: Aún no hay comercios del proveedor vinculados a %{moniker}
       provider_info: Estos comercios han sido detectados automáticamente por tus conexiones
         bancarias o por IA. Puedes editarlos para crear tu propia copia o eliminarlos

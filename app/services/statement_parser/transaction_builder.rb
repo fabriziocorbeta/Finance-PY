@@ -24,8 +24,8 @@ module StatementParser
     # (Import::Row#apply_transaction_signage_convention: "positive quantities
     # == inflows") and ClaudeParser's prompt, so no sign flip is needed here.
     def build(parsed, row_index: nil)
-      transaction = build_transaction(parsed)
       amount = entry_amount_for(parsed)
+      transaction = build_transaction(parsed, amount: amount)
 
       Entry.new(
         account: @account,
@@ -57,22 +57,36 @@ module StatementParser
         end
       end
 
-      def build_transaction(parsed)
-        return Transaction.new unless @account.loan? || parsed.loan_payment?
-
+      def build_transaction(parsed, amount: nil)
         attrs = {}
-        if @account.loan?
-          attrs[:kind] = "loan_payment"
-          attrs[:category] = @account.family&.loan_payments_category
+        if @account.loan? || parsed.loan_payment?
+          if @account.loan?
+            attrs[:kind] = "loan_payment"
+            attrs[:category] = @account.family&.loan_payments_category
+          end
+
+          lp_extra = {}
+          lp_extra["principal"] = (parsed.principal_cents.to_d / 100).to_f if parsed.principal_cents
+          lp_extra["interest"]  = (parsed.interest_cents.to_d / 100).to_f  if parsed.interest_cents
+          lp_extra["due_date"]  = parsed.due_date.iso8601                  if parsed.due_date
+          attrs[:extra] = { "loan_payment" => lp_extra } if lp_extra.any?
         end
 
-        lp_extra = {}
-        lp_extra["principal"] = (parsed.principal_cents.to_d / 100).to_f if parsed.principal_cents
-        lp_extra["interest"]  = (parsed.interest_cents.to_d / 100).to_f  if parsed.interest_cents
-        lp_extra["due_date"]  = parsed.due_date.iso8601                  if parsed.due_date
-        attrs[:extra] = { "loan_payment" => lp_extra } if lp_extra.any?
+        transaction = Transaction.new(attrs)
+        apply_merchant_normalization(transaction, parsed, amount: amount)
+        transaction
+      end
 
-        Transaction.new(attrs)
+      def apply_merchant_normalization(transaction, parsed, amount:)
+        return unless parsed.description.present?
+
+        TransactionNormalizer.new(family: @account.family).apply_to_transaction(
+          transaction,
+          description: parsed.description,
+          amount: amount,
+          currency: parsed.currency,
+          persist: false
+        )
       end
 
       def entry_source

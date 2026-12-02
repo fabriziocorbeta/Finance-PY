@@ -1,0 +1,103 @@
+---
+en:
+  merchant_normalizations:
+    index:
+      title: Merchant Normalization
+      backfill_button: Apply to pending
+      new_catalog_item: New catalog item
+      new_alias: New alias
+      queue_title: Manual review queue
+      queue_empty: No unmatched descriptions pending review
+      map_action: Map alias
+      aliases_title: Deterministic aliases
+      aliases_empty: No aliases configured yet
+      catalog_title: Reference product catalog
+      catalog_empty: No catalog items configured yet
+      global_badge: Global
+      inactive_badge: Inactive
+      edit: Edit
+      delete: Delete
+      read_only: Read-only
+      stats:
+        unmatched: Pending review
+        matched: Normalized deterministically
+        aliases: Active & configured aliases
+      queue_table:
+        description: Bank / POS description
+        occurrences: Count
+        total: Total amount
+        last_seen: Last seen
+        actions: Actions
+      aliases_table:
+        pattern: Pattern
+        merchant: Merchant
+        category: Default category
+        catalog_item: Catalog item
+        priority: Priority
+        actions: Actions
+      catalog_table:
+        item: Commercial item
+        merchant: Merchant
+        unit_price: Reference price
+        unit: Unit
+        actions: Actions
+    backfill:
+      nothing_pending: There are no pending transactions in the review queue
+      success:
+        one: Normalized %{count} pending transaction
+        other: Normalized %{count} pending transactions
+      enqueued: Backfill job queued to normalize pending transactions
+      already_running: Backfill is already running. Please wait a moment.
+  merchant_aliases:
+    new:
+      title: New merchant alias
+    edit:
+      title: Edit merchant alias
+    create:
+      success: Alias created successfully
+      success_with_backfill:
+        one: Alias created and %{count} pending transaction normalized
+        other: Alias created and %{count} pending transactions normalized
+    update:
+      success: Alias updated successfully
+    destroy:
+      success: Alias deleted successfully
+    form:
+      pattern: Pattern / POS text
+      pattern_placeholder: "e.g. EST 4TO BARRIO"
+      match_type: Match type
+      priority: Priority (lower runs first)
+      merchant: Normalized merchant
+      select_merchant: Select merchant...
+      category: Default category
+      catalog_item: Default catalog item
+      none: None
+      active: Active
+      apply_backfill: Apply immediately to pending transactions in review queue
+      match_types:
+        exact: Exact match
+        prefix: Starts with (prefix)
+        contains: Contains substring
+        regex: Regular expression
+  merchant_catalog_items:
+    new:
+      title: New catalog item
+    edit:
+      title: Edit catalog item
+    create:
+      success: Catalog item created successfully
+    update:
+      success: Catalog item updated successfully
+    destroy:
+      success: Catalog item deleted successfully
+    form:
+      merchant: Merchant
+      select_merchant: Select merchant...
+      item_name: Commercial item name
+      item_name_placeholder: "e.g. Alcohol Energy"
+      unit_of_measure: Unit of measure
+      currency: Currency
+      reference_unit_price: Reference unit price
+      price_tolerance_pct: Tolerance (%)
+      effective_from: Effective from
+      active: Active

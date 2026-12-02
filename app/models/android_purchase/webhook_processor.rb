@@ -44,6 +44,18 @@ class AndroidPurchase::WebhookProcessor
     # capture timestamp, producing a different `external_id` hash. If an entry
     # from google_play already exists on the same account with the same date,
     # amount, and description, treat it as idempotent (:duplicate).
+    transaction = Transaction.new(
+      extra: { "raw_text" => @raw_text, "source" => "google_play", "item" => @item }.merge(location_extra)
+    )
+    TransactionNormalizer.new(family: account.family).apply_to_transaction(
+      transaction,
+      description: description,
+      amount: final_amount,
+      currency: account.currency,
+      persist: false
+    )
+    transaction.category ||= fuel_category_for(account.family)
+
     entry = Entry.new(
       account: account,
       date: parsed_date,
@@ -52,10 +64,7 @@ class AndroidPurchase::WebhookProcessor
       currency: account.currency,
       source: "google_play",
       external_id: external_id,
-      entryable: Transaction.new(
-        category: fuel_category_for(account.family),
-        extra: { "raw_text" => @raw_text, "source" => "google_play", "item" => @item }.merge(location_extra)
-      )
+      entryable: transaction
     )
 
     account.with_lock do

@@ -141,6 +141,22 @@ class Transaction < ApplicationRecord
       .where("transactions.investment_activity_label IS NULL OR transactions.investment_activity_label NOT IN (?)", BUDGET_EXCLUDED_LABELS)
   }
 
+  scope :unmatched_normalization, -> {
+    where("transactions.extra -> 'normalization' ->> 'status' = 'unmatched'")
+  }
+
+  scope :normalized_deterministically, -> {
+    where("transactions.extra -> 'normalization' ->> 'status' = 'matched'")
+  }
+
+  def normalization_metadata
+    extra.is_a?(Hash) ? (extra["normalization"] || {}) : {}
+  end
+
+  def normalization_needs_review?
+    normalization_metadata["status"] == "unmatched"
+  end
+
   def self.budget_excluded_labels_sql
     BUDGET_EXCLUDED_LABELS.map { |l| "'#{l}'" }.join(", ")
   end

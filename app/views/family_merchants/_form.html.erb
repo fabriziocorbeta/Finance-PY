@@ -22,6 +22,15 @@
         <%= f.text_field :name, placeholder: t(".name_placeholder"), autofocus: true, required: true, data: { color_avatar_target: "name" } %>
       </div>
       <div class="relative flex items-center border border-secondary rounded-lg text-subdued">
+        <%= f.text_field :commercial_name, placeholder: t(".commercial_name_placeholder") %>
+      </div>
+      <div class="relative flex items-center border border-secondary rounded-lg text-subdued">
+        <%= f.text_field :legal_name, placeholder: t(".legal_name_placeholder") %>
+      </div>
+      <div class="relative flex items-center border border-secondary rounded-lg text-subdued">
+        <%= f.text_field :tax_id, placeholder: t(".tax_id_placeholder") %>
+      </div>
+      <div class="relative flex items-center border border-secondary rounded-lg text-subdued">
         <%= f.text_field :website_url, placeholder: t(".website_placeholder") %>
       </div>
       <p class="text-xs text-subdued"><%= t(".website_hint") %></p>

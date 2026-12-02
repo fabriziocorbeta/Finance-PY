@@ -11,9 +11,16 @@
         <%= render partial: "shared/color_avatar", locals: { name: family_merchant.name, color: family_merchant.color } %>
       <% end %>
 
-      <p class="font-medium truncate">
-        <%= family_merchant.name %>
-      </p>
+      <div class="min-w-0">
+        <p class="font-medium truncate">
+          <%= family_merchant.display_commercial_name %>
+        </p>
+        <% if family_merchant.legal_name.present? || family_merchant.tax_id.present? %>
+          <p class="text-xs text-secondary truncate">
+            <%= [ family_merchant.legal_name, family_merchant.tax_id.presence && "RUC: #{family_merchant.tax_id}" ].compact.join(" · ") %>
+          </p>
+        <% end %>
+      </div>
     </div>
   </td>
   <td class="py-3 px-4 text-sm text-right align-middle">

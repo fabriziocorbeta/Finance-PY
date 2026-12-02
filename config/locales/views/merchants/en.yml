@@ -11,12 +11,16 @@ en:
       title: Edit merchant
     form:
       name_placeholder: Merchant name
+      commercial_name_placeholder: Commercial name (e.g., Energy - Estación Cuarto Barrio)
+      legal_name_placeholder: Legal name (e.g., Grupo Crisma S.A.)
+      tax_id_placeholder: Tax ID / RUC (e.g., 80012345-6)
       website_placeholder: Website (e.g., starbucks.com)
       website_hint: Enter the merchant's website to automatically display their logo
     index:
       empty: No merchants yet
       new: New merchant
       merge: Merge merchants
+      normalizations: Normalization & aliases
       title: Merchants
       family_title: "%{moniker} merchants"
       family_empty: "No %{moniker} merchants yet"

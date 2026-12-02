@@ -1,0 +1,52 @@
+<%# locals: (merchant_alias:, merchants:, categories:, catalog_items:, apply_backfill: false) %>
+
+<%= styled_form_with model: merchant_alias, class: "space-y-4" do |f| %>
+  <% if merchant_alias.errors.any? %>
+    <%= render "shared/form_errors", model: merchant_alias %>
+  <% end %>
+
+  <div class="space-y-3">
+    <%= f.text_field :pattern, label: t(".pattern"), placeholder: t(".pattern_placeholder"), required: true, autofocus: true %>
+
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+      <%= f.select :match_type,
+        MerchantAlias::MATCH_TYPES.map { |mt| [ t(".match_types.#{mt}"), mt ] },
+        { label: t(".match_type") } %>
+
+      <%= f.number_field :priority, label: t(".priority"), min: 0, step: 1 %>
+    </div>
+
+    <%= f.collection_select :merchant_id,
+      merchants,
+      :id,
+      :display_commercial_name,
+      { label: t(".merchant"), prompt: t(".select_merchant"), searchable: true },
+      { required: true } %>
+
+    <%= f.collection_select :default_category_id,
+      categories,
+      :id,
+      :name,
+      { label: t(".category"), include_blank: t(".none"), searchable: true } %>
+
+    <%= f.collection_select :default_catalog_item_id,
+      catalog_items,
+      :id,
+      :commercial_item_name,
+      { label: t(".catalog_item"), include_blank: t(".none"), searchable: true } %>
+
+    <div class="flex items-center justify-between py-2 px-3 rounded-lg border border-secondary">
+      <span class="text-sm text-primary"><%= t(".active") %></span>
+      <%= f.toggle :active %>
+    </div>
+
+    <label class="flex items-center gap-2 text-sm text-secondary cursor-pointer">
+      <%= check_box_tag :apply_backfill, "1", apply_backfill, class: "checkbox checkbox--light" %>
+      <span><%= t(".apply_backfill") %></span>
+    </label>
+  </div>
+
+  <div>
+    <%= f.submit %>
+  </div>
+<% end %>
