@@ -17,6 +17,7 @@ data class TransactionListItemDto(
     val account: AccountRefDto,
     val category: CategoryRefDto? = null,
     val merchant: MerchantRefDto? = null,
+    val transfer: TransferInfoDto? = null,
     val created_at: String,
     val updated_at: String,
     val has_invoice_photo: Boolean = false,

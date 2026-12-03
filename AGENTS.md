@@ -81,3 +81,16 @@ If you need to add a new securities price provider (Tiingo, EODHD, Binance-style
 - Plaid investments: investment transactions currently do not store pending metadata.
 - Lunchflow: supports pending via `include_pending` query parameter; stored under `extra["lunchflow"]`.
 - Manual/CSV imports: no pending concept.
+
+## Progress Reports & Workspace Storage
+- When creating progress reports or summaries for the user, always save a copy inside the Hitachi Finance folder at `docs/reportes/YYYY-MM-DD-<topic>.md` (in addition to any conversation artifact).
+
+## PostgreSQL Query Gotchas
+- When combining `LIMIT` branches with `UNION` / `UNION ALL` (e.g. inside `SELECT EXISTS (...)`), wrap every branch in parentheses: `(SELECT 1 FROM ... LIMIT 1) UNION ALL (...)`.
+- Never put `ALTER TABLE public.<table> ENABLE ROW LEVEL SECURITY` or `CREATE POLICY ... public.current_family_id()` inside standard Rails migrations: the production DB migration role lacks `public` schema DDL privileges (`PG::InsufficientPrivilege`).
+
+## UI, Turbo & LLM Conventions
+- The Account **Activity** `+ Nuevo` menu is rendered by `app/components/UI/account/activity_feed.html.erb` (not `app/views/accounts/show/_activity.html.erb`), and the header `...` menu by `app/views/accounts/show/_menu.html.erb`.
+- Avoid inline `<script>` tags in Turbo-navigated views and avoid relying on `bg-primary` for solid fills; use Stimulus controllers (`app/javascript/controllers/`) and explicit fill colors.
+- Use `OpenAI::Client` with `Setting.openai_access_token`, `Setting.openai_uri_base`, and `Setting.openai_model` for LLM calls (do not reference `Anthropic::Client`, which is not in `Gemfile`).
+- In Android KMP (`native/financespy-kmp`), `AccountEntity#accountType` arrives in lowercase (e.g. `"loan"`): always compare with `equals(..., ignoreCase = true)`.

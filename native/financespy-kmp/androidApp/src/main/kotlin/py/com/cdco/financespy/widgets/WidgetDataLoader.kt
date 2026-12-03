@@ -8,12 +8,26 @@ import org.json.JSONArray
 import org.json.JSONObject
 import py.com.cdco.financespy.cache.AndroidDashboardCache
 import py.com.cdco.financespy.cache.AndroidOfflineStore
+import java.time.Instant
+import java.time.OffsetDateTime
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 
 internal data class WidgetCategoryItem(
     val name: String,
     val amount: Double,
     val currency: String,
     val percentage: Double?
+)
+
+internal data class WidgetMovementItem(
+    val title: String,
+    val subtitle: String,
+    val dateLabel: String,
+    val amount: Double,
+    val currency: String,
+    val iconType: String,
+    val isIncome: Boolean = false
 )
 
 internal data class WidgetSnapshot(
@@ -26,7 +40,12 @@ internal data class WidgetSnapshot(
     val netWorthTrendPercent: String?,
     val outflowsTotal: Double,
     val outflowsCurrency: String,
-    val topCategories: List<WidgetCategoryItem>
+    val topCategories: List<WidgetCategoryItem>,
+    val budgetTotal: Double = 0.0,
+    val budgetSpent: Double = 0.0,
+    val budgetRemaining: Double = 0.0,
+    val budgetPercentUsed: Int = 0,
+    val recentMovements: List<WidgetMovementItem> = emptyList()
 )
 
 internal data class MarketQuoteItem(
@@ -86,13 +105,20 @@ internal object WidgetDataLoader {
             val cache = AndroidDashboardCache(context.applicationContext)
             val raw = fallbackPeriods.firstNotNullOfOrNull { period ->
                 cache.load(period)?.takeIf { it.isNotBlank() }
-            } ?: return null
+            }
+            val offlineStore = AndroidOfflineStore(context.applicationContext)
+            val rawBudget = offlineStore.get("cache_current_budget")
+            val rawRecentTx = offlineStore.get("cache_recent_transactions")
 
-            val root = JSONObject(raw)
-            val currency = root.optString("currency", "PYG").ifBlank { "PYG" }
-            val periodLabel = root.optJSONObject("period")?.optString("label", "")?.ifBlank { null } ?: "Período"
+            if (raw == null && rawBudget.isNullOrBlank() && rawRecentTx.isNullOrBlank()) {
+                return null
+            }
 
-            val netWorthObj = root.optJSONObject("net_worth")
+            val root = raw?.let { JSONObject(it) }
+            val currency = root?.optString("currency", "PYG")?.ifBlank { "PYG" } ?: "PYG"
+            val periodLabel = root?.optJSONObject("period")?.optString("label", "")?.ifBlank { null } ?: "Período"
+
+            val netWorthObj = root?.optJSONObject("net_worth")
             val netWorthAmount = netWorthObj?.optDouble("amount", 0.0) ?: 0.0
             val trendPercent = netWorthObj?.optJSONObject("trend")
                 ?.optString("percent_formatted", "")
@@ -102,7 +128,7 @@ internal object WidgetDataLoader {
             var liquidCount = 0
             var liabilitiesTotal = 0.0
 
-            val groups = root.optJSONObject("balance_sheet")?.optJSONArray("classification_groups")
+            val groups = root?.optJSONObject("balance_sheet")?.optJSONArray("classification_groups")
             if (groups != null) {
                 for (i in 0 until groups.length()) {
                     val cg = groups.optJSONObject(i) ?: continue
@@ -130,7 +156,7 @@ internal object WidgetDataLoader {
 
             val availableAmount = liquidTotal
 
-            val outflowsObj = root.optJSONObject("outflows_donut")
+            val outflowsObj = root?.optJSONObject("outflows_donut")
             val outflowsTotal = outflowsObj?.optDouble("total", 0.0) ?: 0.0
             val outflowsCurrency = outflowsObj?.optString("currency", currency)?.ifBlank { currency } ?: currency
             val categories = mutableListOf<WidgetCategoryItem>()
@@ -151,6 +177,125 @@ internal object WidgetDataLoader {
                 }
             }
 
+            var budgetTotal = 0.0
+            var budgetSpent = outflowsTotal
+            var budgetRemaining = 0.0
+            var budgetPercentUsed = 0
+
+            if (!rawBudget.isNullOrBlank()) {
+                runCatching {
+                    val bObj = JSONObject(rawBudget)
+                    val budgeted = bObj.optDouble("budgeted_spending", 0.0)
+                    val expected = bObj.optDouble("expected_income", 0.0)
+                    val actual = bObj.optDouble("actual_spending", 0.0)
+                    val avail = if (bObj.has("available_to_spend") && !bObj.isNull("available_to_spend")) {
+                        bObj.optDouble("available_to_spend", 0.0)
+                    } else {
+                        Double.NaN
+                    }
+                    val pct = if (bObj.has("percent_of_budget_spent") && !bObj.isNull("percent_of_budget_spent")) {
+                        bObj.optDouble("percent_of_budget_spent", 0.0)
+                    } else {
+                        Double.NaN
+                    }
+
+                    budgetTotal = when {
+                        budgeted > 0.0 -> budgeted
+                        expected > 0.0 -> expected
+                        else -> 0.0
+                    }
+                    if (actual > 0.0) {
+                        budgetSpent = actual
+                    }
+                    budgetRemaining = if (!avail.isNaN() && avail >= 0.0) {
+                        avail
+                    } else {
+                        kotlin.math.max(0.0, budgetTotal - budgetSpent)
+                    }
+                    if (!pct.isNaN() && pct > 0.0) {
+                        budgetPercentUsed = kotlin.math.round(pct).toInt().coerceIn(0, 100)
+                    }
+                }
+            }
+
+            if (budgetTotal <= 0.0) {
+                budgetTotal = budgetSpent + kotlin.math.max(0.0, availableAmount)
+                budgetRemaining = kotlin.math.max(0.0, availableAmount)
+            }
+            if (budgetPercentUsed <= 0 && budgetTotal > 0.0) {
+                budgetPercentUsed = kotlin.math.round((budgetSpent / budgetTotal) * 100.0).toInt().coerceIn(0, 100)
+            }
+
+            val movements = mutableListOf<WidgetMovementItem>()
+            if (!rawRecentTx.isNullOrBlank()) {
+                runCatching {
+                    val txArr = JSONArray(rawRecentTx)
+                    for (i in 0 until minOf(txArr.length(), 3)) {
+                        val tx = txArr.optJSONObject(i) ?: continue
+                        val txName = tx.optString("name", "").trim()
+                        val catObj = tx.optJSONObject("category")
+                        val catName = catObj?.optString("name", "")?.trim().orEmpty()
+                        val merchantName = tx.optJSONObject("merchant")?.optString("name", "")?.trim().orEmpty()
+                        val accountName = tx.optJSONObject("account")?.optString("name", "")?.trim().orEmpty()
+                        val classification = tx.optString("classification", "").lowercase()
+                        val signedCents = tx.optLong("signed_amount_cents", 0L)
+                        val isIncome = classification == "income" || signedCents > 0L
+
+                        val title = when {
+                            catName.isNotEmpty() -> catName
+                            merchantName.isNotEmpty() -> merchantName
+                            txName.isNotEmpty() -> txName
+                            isIncome -> "Acreditación"
+                            else -> "Movimiento"
+                        }
+                        val subtitle = when {
+                            txName.isNotEmpty() && txName != title -> txName
+                            merchantName.isNotEmpty() && merchantName != title -> merchantName
+                            accountName.isNotEmpty() -> accountName
+                            txName.isNotEmpty() -> txName
+                            catName.isNotEmpty() -> catName
+                            else -> title
+                        }
+                        val txCurrRaw = tx.optString("currency", outflowsCurrency)
+                        val txCurr = if (txCurrRaw.isBlank()) outflowsCurrency else txCurrRaw
+                        val rawCents = kotlin.math.abs(tx.optLong("amount_cents", 0L))
+                        val isZeroMinor = txCurr.uppercase() in listOf("PYG", "GUARANI", "GUARANIES")
+                        val txAmount = if (isZeroMinor) rawCents.toDouble() else rawCents.toDouble() / 100.0
+                        val createdStr = tx.optString("created_at", "")
+                        val dateStr = if (createdStr.isNotBlank()) createdStr else tx.optString("date", "")
+
+                        movements.add(
+                            WidgetMovementItem(
+                                title = title,
+                                subtitle = subtitle,
+                                dateLabel = formatShortDateLabel(dateStr, periodLabel),
+                                amount = txAmount,
+                                currency = txCurr,
+                                iconType = if (isIncome) "income" else inferIconType(title, subtitle),
+                                isIncome = isIncome
+                            )
+                        )
+                    }
+                }
+            }
+
+            if (movements.isEmpty()) {
+                for (i in 0 until minOf(categories.size, 3)) {
+                    val cat = categories[i]
+                    val pctLabel = cat.percentage?.let { "${it.toInt()}% del gasto" } ?: periodLabel
+                    movements.add(
+                        WidgetMovementItem(
+                            title = cat.name,
+                            subtitle = cat.name,
+                            dateLabel = pctLabel,
+                            amount = cat.amount,
+                            currency = cat.currency,
+                            iconType = inferIconType(cat.name, cat.name)
+                        )
+                    )
+                }
+            }
+
             WidgetSnapshot(
                 currency = currency,
                 periodLabel = periodLabel,
@@ -161,7 +306,12 @@ internal object WidgetDataLoader {
                 netWorthTrendPercent = trendPercent,
                 outflowsTotal = outflowsTotal,
                 outflowsCurrency = outflowsCurrency,
-                topCategories = categories
+                topCategories = categories,
+                budgetTotal = budgetTotal,
+                budgetSpent = budgetSpent,
+                budgetRemaining = budgetRemaining,
+                budgetPercentUsed = budgetPercentUsed,
+                recentMovements = movements
             )
         } catch (_: Throwable) {
             null
@@ -272,6 +422,56 @@ internal object WidgetDataLoader {
             list.add(MarketQuoteItem(ticker, name, currency, currentPrice, change, changePct))
         }
         return list
+    }
+
+    private fun inferIconType(title: String, subtitle: String): String {
+        val combined = "$title $subtitle".lowercase()
+        return when {
+            combined.contains("combustible") || combined.contains("petro") || combined.contains("shell") ||
+                combined.contains("nafta") || combined.contains("auto") || combined.contains("flota") ||
+                combined.contains("transporte") || combined.contains("uber") -> "fuel"
+            combined.contains("cafe") || combined.contains("café") || combined.contains("restaur") ||
+                combined.contains("comida") || combined.contains("snack") || combined.contains("bar") ||
+                combined.contains("almuerzo") || combined.contains("cena") -> "coffee"
+            else -> "bag"
+        }
+    }
+
+    internal fun formatShortDateLabel(
+        rawIsoOrDate: String,
+        fallback: String,
+        zoneId: ZoneId = ZoneId.systemDefault()
+    ): String {
+        if (rawIsoOrDate.length < 10) return fallback
+        val months = arrayOf("Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic")
+
+        if (rawIsoOrDate.contains("T")) {
+            val zoned = runCatching {
+                Instant.parse(rawIsoOrDate).atZone(zoneId)
+            }.recoverCatching {
+                OffsetDateTime.parse(rawIsoOrDate).atZoneSameInstant(zoneId)
+            }.getOrNull()
+
+            if (zoned != null) {
+                val monthName = months.getOrNull(zoned.monthValue - 1) ?: return fallback
+                val timePart = zoned.format(DateTimeFormatter.ofPattern("HH:mm"))
+                return "${zoned.dayOfMonth} $monthName, $timePart"
+            }
+        }
+
+        return try {
+            val monthIdx = rawIsoOrDate.substring(5, 7).toIntOrNull()?.minus(1) ?: return fallback
+            val day = rawIsoOrDate.substring(8, 10).toIntOrNull() ?: return fallback
+            val monthName = months.getOrNull(monthIdx) ?: return fallback
+            val timePart = if (rawIsoOrDate.length >= 16 && rawIsoOrDate.contains("T")) {
+                ", " + rawIsoOrDate.substring(11, 16)
+            } else {
+                ""
+            }
+            "$day $monthName$timePart"
+        } catch (_: Throwable) {
+            fallback
+        }
     }
 }
 

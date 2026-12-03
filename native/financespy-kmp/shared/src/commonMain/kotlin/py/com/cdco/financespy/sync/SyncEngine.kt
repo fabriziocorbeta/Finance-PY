@@ -96,6 +96,16 @@ class SyncEngine(
         entryDao.upsertAll(remote.map { it.toEntryEntity() })
         transactionDao.upsertAll(remote.map { it.toTransactionEntity() })
         entryDao.deleteStaleWithinWindow(remote.map { it.id }, startDate)
+        val recentMovements = remote
+            .filter {
+                it.transfer == null && (
+                    it.classification.lowercase() in setOf("expense", "income") ||
+                        it.signed_amount_cents != 0L
+                    )
+            }
+            .sortedByDescending { it.created_at.ifBlank { it.date } }
+            .take(10)
+        cache.putList(OfflineCacheKeys.RECENT_TRANSACTIONS, TransactionListItemDto.serializer(), recentMovements)
     }
 
     private suspend fun syncRules() {
@@ -154,7 +164,13 @@ class SyncEngine(
             async { runCatching { cache.putList(OfflineCacheKeys.HOLDINGS_LIST, PortfolioHoldingDto.serializer(), api.fetchAllHoldings()) } },
             async { runCatching { cache.put(OfflineCacheKeys.DASHBOARD_DTO, DashboardDto.serializer(), api.fetchDashboard()) } },
             async { runCatching { cache.put(OfflineCacheKeys.MARKET_TRACKER, MarketTrackerResponseDto.serializer(), api.fetchMarketTracker()) } },
-            async { runCatching { cache.put(OfflineCacheKeys.budget(currentBudgetParam), BudgetDto.serializer(), api.fetchBudget(currentBudgetParam)) } }
+            async {
+                runCatching {
+                    val b = api.fetchBudget(currentBudgetParam)
+                    cache.put(OfflineCacheKeys.budget(currentBudgetParam), BudgetDto.serializer(), b)
+                    cache.put(OfflineCacheKeys.CURRENT_BUDGET, BudgetDto.serializer(), b)
+                }
+            }
         )
         if (familySettings?.business_mode_enabled == true) {
             tasks += async { runCatching { cache.putList(OfflineCacheKeys.PRODUCTS_LIST, ProductDto.serializer(), api.fetchAllProducts()) } }
