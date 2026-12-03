@@ -222,7 +222,7 @@ class InvestmentsController < ApplicationController
       return amount if from_currency.blank? || from_currency == Current.family.currency
 
       Money.new(amount, from_currency).exchange_to(Current.family.currency).amount
-    rescue Money::Currency::UnknownCurrencyError, ExchangeRate::MissingRateError
+    rescue Money::Currency::UnknownCurrencyError, Money::ConversionError
       amount
     end
 end
