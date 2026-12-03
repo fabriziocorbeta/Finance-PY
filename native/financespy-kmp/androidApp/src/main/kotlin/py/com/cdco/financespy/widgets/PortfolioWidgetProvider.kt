@@ -13,6 +13,11 @@ import py.com.cdco.financespy.R
 import py.com.cdco.financespy.utils.formatMoney
 
 class PortfolioWidgetProvider : AppWidgetProvider() {
+    override fun onEnabled(context: Context) {
+        super.onEnabled(context)
+        InvestmentWidgetRefresher.schedulePeriodicRefresh(context)
+    }
+
     override fun onUpdate(
         context: Context,
         appWidgetManager: AppWidgetManager,
@@ -23,6 +28,8 @@ class PortfolioWidgetProvider : AppWidgetProvider() {
             val options = appWidgetManager.getAppWidgetOptions(widgetId)
             updateWidget(context, appWidgetManager, widgetId, options, snapshot)
         }
+        InvestmentWidgetRefresher.schedulePeriodicRefresh(context)
+        InvestmentWidgetRefresher.refreshIfNeededAsync(context, goAsync())
     }
 
     override fun onAppWidgetOptionsChanged(

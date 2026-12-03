@@ -23,10 +23,10 @@ import py.com.cdco.financespy.theme.components.AppCard
 import py.com.cdco.financespy.utils.formatMoney
 import py.com.cdco.financespy.theme.components.AppBottomNavOverlayClearance
 
-fun formatDebtAccountType(accountType: String): String = when (accountType) {
-    "Loan" -> "Préstamo"
-    "CreditCard" -> "Tarjeta de crédito"
-    "OtherLiability" -> "Otra deuda"
+fun formatDebtAccountType(accountType: String): String = when (accountType.lowercase()) {
+    "loan" -> "Préstamo"
+    "creditcard", "credit_card" -> "Tarjeta de crédito"
+    "otherliability", "other_liability" -> "Otra deuda"
     else -> accountType
 }
 

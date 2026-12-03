@@ -318,6 +318,7 @@ class BudgetDashboardViewModel(
                 }
                 if (foundRemote != null) {
                     cache.put(OfflineCacheKeys.budget(targetPrefix), BudgetDto.serializer(), foundRemote)
+                    cache.put(OfflineCacheKeys.CURRENT_BUDGET, BudgetDto.serializer(), foundRemote)
                 }
                 val found = foundRemote ?: cache.get(OfflineCacheKeys.budget(targetPrefix), BudgetDto.serializer())
 

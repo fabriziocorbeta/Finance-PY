@@ -87,7 +87,7 @@ fun AccountDetailScreen(
                 }
             }
 
-            if (account.accountType == "Loan" && onImportStatement != null) {
+            if (account.accountType.equals("Loan", ignoreCase = true) && onImportStatement != null) {
                 item {
                     AppCard(modifier = Modifier.fillMaxWidth()) {
                         Column(

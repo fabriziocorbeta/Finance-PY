@@ -47,25 +47,28 @@ bin/rubocop app/controllers/dashboard/widgets_controller.rb app/components/dashb
   - `minWidth="40dp"`, `minHeight="40dp"`, `minResizeWidth="40dp"`, `minResizeHeight="40dp"`, sin `maxResizeWidth`/`maxResizeHeight` y con `resizeMode="horizontal|vertical"`.
   - Esto permite achicar o estirar libremente desde 1×1, 2×1, 2×2 hasta 4×2 o más.
   - `onAppWidgetOptionsChanged` detecta `OPTION_APPWIDGET_MIN_WIDTH >= 220` (dp) para alternar automáticamente entre el layout compacto (`2×2`) y el layout extendido (`4×2`).
-- **Estilo visual:** Tarjetas blancas redondeadas (`24dp`), borde sutil (`#E5E7EB`), tipografía de alto contraste, barras de progreso verde (`#16A34A`) para líquido/disponible y rojo (`#E11D48`) para pasivos/gastos.
+- **Estilo visual (Matte Dark Mode Fintech):** Tarjetas obsidiana (`#0E1116`, radio `20dp`), borde sutil (`#262E3D`), pistas y píldoras neutras (`#1F2633`), tipografía de alto contraste (`#F9FAFB` / `#9CA3AF`) con numeración tabular (`android:fontFeatureSettings="tnum"`), barras/píldoras verde esmeralda (`#10B981`) para disponible/ganancias y rojo coral (`#EF4444`) para pasivos/gastos/pérdidas.
+- **Deep Links directos (`financespy://widgets/...`):**
+  - `BalanceWidgetProvider` → `financespy://widgets/available` (`Routes.DASHBOARD`)
+  - `ExpensesWidgetProvider` (4×2 dividido: Presupuesto Total + Últimos Movimientos) → columna izquierda (anillo circular) a `financespy://widgets/budgets` (`Routes.BUDGETS`) y columna derecha (últimos 3 movimientos con íconos por categoría e ingresos acreditados en verde esmeralda `#10B981`) a `financespy://widgets/recent_expenses` (`Routes.TRANSACTIONS`). Lee presupuesto (`cache_current_budget`) y movimientos recientes (`cache_recent_transactions`, ingresos y gastos reales excluyendo transferencias internas) desde `AndroidOfflineStore`.
+  - `MarketWidgetProvider` y `PortfolioWidgetProvider` → `financespy://widgets/investments` (`Routes.INVESTMENTS`)
 
 ### Archivos creados / modificados (Android)
 - **Lógica y actualización:**
-  - `native/financespy-kmp/androidApp/src/main/kotlin/py/com/cdco/financespy/widgets/WidgetDataLoader.kt` (`WidgetSnapshot`, `WidgetDataLoader`, `WidgetUpdater`)
+  - `native/financespy-kmp/androidApp/src/main/kotlin/py/com/cdco/financespy/widgets/WidgetDataLoader.kt` (`WidgetSnapshot`, `WidgetMovementItem`, `MarketWidgetSnapshot`, `PortfolioWidgetSnapshot`, `WidgetDataLoader`, `WidgetUpdater`)
   - `native/financespy-kmp/androidApp/src/main/kotlin/py/com/cdco/financespy/widgets/BalanceWidgetProvider.kt`
-  - `native/financespy-kmp/androidApp/src/main/kotlin/py/com/cdco/financespy/widgets/ExpensesWidgetProvider.kt`
-  - `native/financespy-kmp/androidApp/src/main/kotlin/py/com/cdco/financespy/cache/AndroidDashboardCache.kt` (hook a `WidgetUpdater.updateAll`)
+  - `native/financespy-kmp/androidApp/src/main/kotlin/py/com/cdco/financespy/widgets/ExpensesWidgetProvider.kt` (anillo circular degradado + íconos por categoría con `Canvas`)
+  - `native/financespy-kmp/androidApp/src/main/kotlin/py/com/cdco/financespy/widgets/MarketWidgetProvider.kt`
+  - `native/financespy-kmp/androidApp/src/main/kotlin/py/com/cdco/financespy/widgets/PortfolioWidgetProvider.kt`
+  - `native/financespy-kmp/androidApp/src/main/kotlin/py/com/cdco/financespy/cache/AndroidDashboardCache.kt` y `AndroidOfflineStore.kt` (hooks a `WidgetUpdater.updateAll`)
 - **Layouts y recursos:**
-  - `native/financespy-kmp/androidApp/src/main/res/drawable/widget_background.xml`
-  - `native/financespy-kmp/androidApp/src/main/res/drawable/widget_progress_green.xml`
-  - `native/financespy-kmp/androidApp/src/main/res/drawable/widget_progress_red.xml`
-  - `native/financespy-kmp/androidApp/src/main/res/layout/widget_balance.xml` (compacto)
-  - `native/financespy-kmp/androidApp/src/main/res/layout/widget_balance_wide.xml` (extendido)
-  - `native/financespy-kmp/androidApp/src/main/res/layout/widget_expenses.xml` (compacto)
-  - `native/financespy-kmp/androidApp/src/main/res/layout/widget_expenses_wide.xml` (extendido)
-  - `native/financespy-kmp/androidApp/src/main/res/xml/widget_balance_info.xml`
-  - `native/financespy-kmp/androidApp/src/main/res/xml/widget_expenses_info.xml`
-- **Manifiesto:** `native/financespy-kmp/androidApp/src/main/AndroidManifest.xml` (registro de ambos `<receiver>`)
+  - `native/financespy-kmp/androidApp/src/main/res/drawable/widget_background.xml`, `widget_meta_pill.xml`, `widget_pill_green.xml`, `widget_pill_red.xml`, `widget_pill_neutral.xml`, `widget_progress_green.xml`, `widget_progress_red.xml`
+  - `native/financespy-kmp/androidApp/src/main/res/layout/widget_balance.xml` / `widget_balance_wide.xml`
+  - `native/financespy-kmp/androidApp/src/main/res/layout/widget_expenses.xml` / `widget_expenses_wide.xml` (vista dividida 4×2)
+  - `native/financespy-kmp/androidApp/src/main/res/layout/widget_market.xml` / `widget_market_wide.xml`
+  - `native/financespy-kmp/androidApp/src/main/res/layout/widget_portfolio.xml` / `widget_portfolio_wide.xml`
+  - `native/financespy-kmp/androidApp/src/main/res/xml/widget_balance_info.xml`, `widget_expenses_info.xml`, `widget_market_info.xml`, `widget_portfolio_info.xml`
+- **Manifiesto:** `native/financespy-kmp/androidApp/src/main/AndroidManifest.xml` (registro de los 4 `<receiver>` y filtro `financespy://widgets`)
 
 ---
 
