@@ -212,6 +212,10 @@ class Provider::YahooFinanceTest < ActiveSupport::TestCase
     assert spyon_resp.success?
     assert_equal "SPYON-USD", spyon_resp.data.first.symbol
 
+    spyon_usd_resp = @provider.search_securities("SPYON-USD")
+    assert spyon_usd_resp.success?
+    assert_equal "SPYON-USD", spyon_usd_resp.data.first.symbol
+
     sp500_resp = @provider.search_securities("SP500")
     assert sp500_resp.success?
     assert_includes sp500_resp.data.map(&:symbol), "SPY"

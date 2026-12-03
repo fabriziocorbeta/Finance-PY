@@ -207,4 +207,25 @@ class Security::ResolverTest < ActiveSupport::TestCase
     assert_equal db_security, resolved
     assert_nil resolved.reload.price_provider, "Disabled providers should be rejected"
   end
+
+  test "reactivates offline security with nil offline_reason when explicit enabled price_provider is given" do
+    offline_sec = Security.create!(
+      ticker: "SPYON-USD",
+      exchange_operating_mic: nil,
+      offline: true,
+      offline_reason: nil,
+      price_provider: "yahoo_finance"
+    )
+
+    Security.expects(:search_provider).never
+    Setting.stubs(:enabled_securities_providers).returns([ "yahoo_finance" ])
+
+    resolved = Security::Resolver.new(
+      "SPYON-USD",
+      price_provider: "yahoo_finance"
+    ).resolve
+
+    assert_equal offline_sec, resolved
+    refute resolved.reload.offline, "Explicit provider selection should reactivate security created offline during transient outage"
+  end
 end

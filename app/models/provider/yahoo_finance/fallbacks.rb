@@ -395,8 +395,9 @@ module Provider::YahooFinance::Fallbacks
     end
 
     def coingecko_search_securities(query)
+      search_term = query.to_s.sub(/-USD\z/i, "")
       resp = fallback_http_client.get("#{COINGECKO_BASE_URL}/search") do |req|
-        req.params["query"] = query
+        req.params["query"] = search_term
       end
       return [] unless resp.status == 200
 

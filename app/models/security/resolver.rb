@@ -153,11 +153,12 @@ class Security::Resolver
     end
 
     # If a security was marked offline (e.g. its provider was temporarily
-    # removed in settings) but now has a valid, enabled provider, bring it
-    # back online so the MarketDataImporter picks it up again.
+    # removed in settings, or created offline during a transient outage) but
+    # now has a valid, enabled provider, bring it back online so both
+    # MarketTrackerService and MarketDataImporter pick it up again.
     def reactivate_if_provider_available!(security)
       return unless security.offline?
-      return unless security.offline_reason == "provider_disabled"
+      return unless security.offline_reason == "provider_disabled" || (security.offline_reason.nil? && price_provider.present?)
       return unless security.price_data_provider.present?
 
       security.update!(offline: false, offline_reason: nil, failed_fetch_count: 0, failed_fetch_at: nil)
