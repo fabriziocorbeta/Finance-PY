@@ -133,3 +133,17 @@ logs/security/
 .codex
 
 /backups/
+
+# Mobile / iOS / Android signing secrets & local build artifacts
+local.properties
+*.p12
+*.cer
+*.mobileprovision
+*.pem
+*.key
+*.jks
+*.keystore
+*.ipa
+*.xcarchive
+native/financespy-ios/build/
+

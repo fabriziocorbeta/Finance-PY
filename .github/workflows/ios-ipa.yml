@@ -1,0 +1,87 @@
+name: Build Unsigned iOS IPA (FinancePY)
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - "native/financespy-ios/**"
+      - ".github/workflows/ios-ipa.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build-ipa:
+    name: Build Unsigned iOS IPA (Release)
+    runs-on: macos-15
+    timeout-minutes: 25
+    defaults:
+      run:
+        shell: bash
+        working-directory: native/financespy-ios
+    env:
+      XCODE_VERSION: "26.2"
+      PROJECT: "FinancePY.xcodeproj"
+      SCHEME: "FinancePY"
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Select Xcode version
+        run: |
+          XCODE_APP="/Applications/Xcode_${XCODE_VERSION}.app"
+          if [ -d "$XCODE_APP" ]; then
+            sudo xcode-select -s "${XCODE_APP}/Contents/Developer"
+          else
+            echo "Xcode ${XCODE_VERSION} not found at ${XCODE_APP}; using default Xcode."
+            ls -d /Applications/Xcode*.app || true
+          fi
+          xcodebuild -version
+
+      # Nota: native/financespy-kmp solo compila targets Android (androidTarget).
+      # El cliente iOS en native/financespy-ios es 100% nativo Swift/SwiftUI sin dependencias KMP/CocoaPods/SPM.
+      - name: Build unsigned iOS app (Release / iphoneos)
+        run: |
+          BUILD_DIR="$RUNNER_TEMP/build"
+          xcodebuild build \
+            -project "$PROJECT" \
+            -scheme "$SCHEME" \
+            -sdk iphoneos \
+            -destination "generic/platform=iOS" \
+            -configuration Release \
+            -derivedDataPath "$BUILD_DIR" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_IDENTITY="" \
+            CODE_SIGNING_ALLOWED=NO
+
+      - name: Package unsigned IPA
+        run: |
+          APP_PATH="$RUNNER_TEMP/build/Build/Products/Release-iphoneos/FinancePY.app"
+          if [ ! -d "$APP_PATH" ]; then
+            APP_PATH=$(find "$RUNNER_TEMP/build/Build/Products/Release-iphoneos" -maxdepth 1 -name "*.app" | head -n 1)
+          fi
+          if [ -z "$APP_PATH" ] || [ ! -d "$APP_PATH" ]; then
+            echo "No se encontró el .app compilado en $RUNNER_TEMP/build/Build/Products/Release-iphoneos"
+            exit 1
+          fi
+
+          IPA_WORK="$RUNNER_TEMP/ipa_package"
+          rm -rf "$IPA_WORK" "$RUNNER_TEMP/Finance-PY-unsigned.ipa"
+          mkdir -p "$IPA_WORK/Payload"
+          cp -R "$APP_PATH" "$IPA_WORK/Payload/"
+          (cd "$IPA_WORK" && zip -qry "$RUNNER_TEMP/Finance-PY-unsigned.ipa" Payload)
+          ls -lh "$RUNNER_TEMP/Finance-PY-unsigned.ipa"
+
+      - name: Upload unsigned IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Finance-PY-unsigned-ipa
+          path: ${{ runner.temp }}/Finance-PY-unsigned.ipa
+          if-no-files-found: error
+          retention-days: 14
