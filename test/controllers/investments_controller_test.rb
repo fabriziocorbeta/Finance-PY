@@ -115,4 +115,48 @@ class InvestmentsControllerTest < ActionDispatch::IntegrationTest
     get investments_path
     assert_response :success
   end
+
+  test "handles Money::ConversionError when exchange rate is missing in portfolio day change" do
+    holding = Struct.new(:security_id, :ticker, :currency, :qty, :security).new(
+      "sec-eur",
+      "ASML",
+      "EUR",
+      2,
+      nil
+    )
+
+    stub_card = Investments::MarketTrackerService::QuoteCard.new(
+      ticker: "ASML",
+      name: "ASML Holding",
+      category: "equity",
+      currency: "EUR",
+      exchange_name: "AMS",
+      current_price: 805.0,
+      previous_close: 800.0,
+      change: 5.0,
+      change_percent: 0.63,
+      period_change: 10.0,
+      period_change_percent: 1.25,
+      day_high: 810.0,
+      day_low: 795.0,
+      fifty_two_week_high: 900.0,
+      fifty_two_week_low: 600.0,
+      volume: 10_000,
+      series: nil,
+      security: nil,
+      watchlist_item: nil
+    )
+
+    ExchangeRate.stubs(:find_or_fetch_rate).returns(nil)
+    InvestmentStatement.any_instance.stubs(:current_holdings).returns([ holding ])
+    Investments::MarketTrackerService.any_instance.stubs(:market_overview).returns(
+      index_quotes: [],
+      watchlist_quotes: [],
+      holding_quotes: { "sec-eur" => stub_card },
+      featured_quote: stub_card
+    )
+
+    get investments_path
+    assert_response :success
+  end
 end
