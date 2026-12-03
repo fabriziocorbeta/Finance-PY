@@ -72,4 +72,47 @@ class InvestmentsControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_match "Vanguard S&P 500 ETF", response.body
   end
+
+  test "handles missing exchange rate or unknown currency in portfolio day change" do
+    holding = Struct.new(:security_id, :ticker, :currency, :qty, :security).new(
+      "sec-unknown",
+      "XYZ",
+      "ZZZ",
+      2,
+      nil
+    )
+
+    stub_card = Investments::MarketTrackerService::QuoteCard.new(
+      ticker: "XYZ",
+      name: "XYZ Corp",
+      category: "equity",
+      currency: "ZZZ",
+      exchange_name: "NYSE",
+      current_price: 105.0,
+      previous_close: 100.0,
+      change: 5.0,
+      change_percent: 5.0,
+      period_change: 5.0,
+      period_change_percent: 5.0,
+      day_high: 106.0,
+      day_low: 99.0,
+      fifty_two_week_high: 120.0,
+      fifty_two_week_low: 80.0,
+      volume: 10_000,
+      series: nil,
+      security: nil,
+      watchlist_item: nil
+    )
+
+    InvestmentStatement.any_instance.stubs(:current_holdings).returns([ holding ])
+    Investments::MarketTrackerService.any_instance.stubs(:market_overview).returns(
+      index_quotes: [],
+      watchlist_quotes: [],
+      holding_quotes: { "sec-unknown" => stub_card },
+      featured_quote: stub_card
+    )
+
+    get investments_path
+    assert_response :success
+  end
 end
