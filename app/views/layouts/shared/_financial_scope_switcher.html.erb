@@ -28,7 +28,7 @@
       <% is_active = active_scope == scope_item[:key] %>
       <%= button_to financial_scope_path(scope: scope_item[:key]),
           method: :patch,
-          form: { class: "w-full", data: { turbo_frame: "_top" } },
+          form: { class: "w-full", data: { turbo: false } },
           class: class_names(
             "w-full inline-flex items-center justify-center gap-1 rounded-lg px-2 py-1.5 text-xs font-medium transition-all cursor-pointer truncate",
             is_active ? "bg-container text-primary shadow-border-xs font-semibold" : "text-secondary hover:text-primary hover:bg-surface-hover/60"
