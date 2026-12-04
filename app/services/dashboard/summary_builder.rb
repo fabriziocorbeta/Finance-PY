@@ -54,6 +54,7 @@ class Dashboard::SummaryBuilder
         section,
         family.id,
         Current.user&.id,
+        Current.active_financial_scope,
         period.key,
         period.start_date,
         period.end_date,

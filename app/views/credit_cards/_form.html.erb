@@ -1,37 +1,255 @@
 <%# locals: (account:, url:) %>
 
+<%
+  bank_options = if defined?(BankCatalog) && BankCatalog.respond_to?(:options_for_select)
+                   BankCatalog.options_for_select
+                 elsif defined?(BankCatalog) && BankCatalog.respond_to?(:all)
+                   BankCatalog.all.map do |b|
+                     name = b.is_a?(Hash) ? (b[:name] || b["name"]) : b.name
+                     code = b.is_a?(Hash) ? (b[:code] || b["code"]) : b.code
+                     [ name, code ]
+                   end
+                 else
+                   [
+                     [ "Itaú Paraguay", "itau_py" ],
+                     [ "Sudameris", "sudameris" ],
+                     [ "ueno bank", "ueno" ],
+                     [ "BNF (Banco Nacional de Fomento)", "bnf" ],
+                     [ "Interfisa Banco", "interfisa" ],
+                     [ "Banco Continental", "continental" ],
+                     [ "Banco Familiar", "familiar" ],
+                     [ "Banco GNB", "gnb" ],
+                     [ "Banco Basa", "basa" ],
+                     [ "Banco Atlas", "atlas" ],
+                     [ "Coomecipar", "coomecipar" ],
+                     [ "Bancop", "bancop" ],
+                     [ "American Express", "amex" ],
+                     [ "Chase", "chase" ],
+                     [ "Bank of America", "bofa" ],
+                     [ "Citibank", "citi" ],
+                     [ t("credit_cards.banks.custom", default: "Otro / Personalizado"), "custom" ]
+                   ]
+                 end
+
+  network_options = if defined?(BankCatalog) && BankCatalog.respond_to?(:network_options_for_select)
+    BankCatalog.network_options_for_select
+  else
+    [
+      [ "Visa", "visa" ],
+      [ "Mastercard", "mastercard" ],
+      [ "American Express", "amex" ],
+      [ "Cabal", "cabal" ],
+      [ "Dinelco", "dinelco" ],
+      [ "Diners Club", "diners" ],
+      [ "Discover", "discover" ],
+      [ t("credit_cards.networks.other", default: "Otra"), "other" ]
+    ]
+  end
+
+  theme_codes = defined?(BankCatalog) ? BankCatalog::THEMES : %w[issuer issuer_default obsidian midnight emerald crimson sapphire amber violet gold platinum slate]
+  theme_options = theme_codes.map do |code|
+    default_label = defined?(BankCatalog) && defined?(BankCatalog::THEME_META) ? (BankCatalog::THEME_META.dig(code, :label) || code.humanize) : code.humanize
+    [ t("credit_cards.themes.#{code}", default: default_label), code ]
+  end
+
+  usage_type_options = [
+    [ t("credit_cards.usage_types.personal", default: "Personal"), "personal" ],
+    [ t("credit_cards.usage_types.business", default: "Negocio / Empresa"), "business" ],
+    [ t("credit_cards.usage_types.local", default: "Gastos locales"), "local" ],
+    [ t("credit_cards.usage_types.daily", default: "Uso diario"), "daily" ],
+    [ t("credit_cards.usage_types.installments", default: "Cuotas"), "installments" ],
+    [ t("credit_cards.usage_types.subscriptions", default: "Suscripciones"), "subscriptions" ],
+    [ t("credit_cards.usage_types.travel", default: "Viajes"), "travel" ],
+    [ t("credit_cards.usage_types.emergency", default: "Emergencias"), "emergency" ]
+  ]
+
+  issuer_codes = defined?(BankCatalog) ? BankCatalog::ISSUERS.keys : %w[itau_py sudameris ueno bnf interfisa continental familiar gnb basa atlas coomecipar bancop amex chase bofa citi mercury wise custom]
+  bank_logos_map = issuer_codes.index_with { |code| asset_path("banks/#{code}.svg") }
+  bank_names_map = bank_options.each_with_object({}) { |(label, code), h| h[code.to_s] = label }
+  bank_gradients_map = if defined?(BankCatalog)
+    BankCatalog::ISSUERS.transform_values { |meta| meta[:gradient] }
+  else
+    {
+      "itau_py" => "linear-gradient(135deg, #EC7000 0%, #A34700 100%)",
+      "sudameris" => "linear-gradient(135deg, #D90429 0%, #7F091A 100%)",
+      "ueno" => "linear-gradient(135deg, #00C16E 0%, #047857 100%)",
+      "bnf" => "linear-gradient(135deg, #004B87 0%, #00284D 100%)",
+      "interfisa" => "linear-gradient(135deg, #007A3E 0%, #004422 100%)",
+      "continental" => "linear-gradient(135deg, #0033A0 0%, #001A57 100%)",
+      "familiar" => "linear-gradient(135deg, #E63946 0%, #9E1B24 100%)",
+      "gnb" => "linear-gradient(135deg, #005EB8 0%, #00356B 100%)",
+      "basa" => "linear-gradient(135deg, #1E3A8A 0%, #111F4D 100%)",
+      "atlas" => "linear-gradient(135deg, #0F766E 0%, #0B4A45 100%)",
+      "coomecipar" => "linear-gradient(135deg, #16A34A 0%, #14532D 100%)",
+      "bancop" => "linear-gradient(135deg, #15803D 0%, #073B1C 100%)",
+      "amex" => "linear-gradient(135deg, #006FCF 0%, #003D75 100%)",
+      "chase" => "linear-gradient(135deg, #117ACA 0%, #0A4B80 100%)",
+      "bofa" => "linear-gradient(135deg, #E31837 0%, #8C0D20 100%)",
+      "citi" => "linear-gradient(135deg, #003B70 0%, #001C38 100%)",
+      "mercury" => "linear-gradient(135deg, #5856D6 0%, #2B297A 100%)",
+      "wise" => "linear-gradient(135deg, #163300 0%, #2C5E00 100%)",
+      "custom" => "linear-gradient(135deg, #334155 0%, #0F172A 100%)"
+    }
+  end
+  theme_gradients_map = if defined?(BankCatalog)
+    BankCatalog::THEME_META.transform_values { |meta| meta[:gradient] }.compact
+  else
+    {
+      "obsidian" => "linear-gradient(135deg, #09090B 0%, #18181B 55%, #27272A 100%)",
+      "midnight" => "linear-gradient(135deg, #0F172A 0%, #1E1B4B 55%, #1E3A8A 100%)",
+      "emerald" => "linear-gradient(135deg, #022C22 0%, #064E3B 55%, #065F46 100%)",
+      "crimson" => "linear-gradient(135deg, #2A0810 0%, #7F1D1D 55%, #9F1239 100%)",
+      "sapphire" => "linear-gradient(135deg, #1D4ED8 0%, #1E3A8A 100%)",
+      "amber" => "linear-gradient(135deg, #B45309 0%, #78350F 100%)",
+      "violet" => "linear-gradient(135deg, #6D28D9 0%, #4C1D95 100%)",
+      "gold" => "linear-gradient(135deg, #271E09 0%, #78350F 55%, #92400E 100%)",
+      "platinum" => "linear-gradient(135deg, #1F2937 0%, #374151 55%, #4B5563 100%)",
+      "slate" => "linear-gradient(135deg, #334155 0%, #0F172A 100%)"
+    }
+  end
+%>
+
 <%= render "accounts/form", account: account, url: url do |form| %>
   <%= render "shared/ruler", classes: "my-4" %>
 
-  <div class="space-y-2">
+  <div
+    class="space-y-4"
+    data-controller="credit-card-wallet"
+    data-credit-card-wallet-bank-logos-value="<%= bank_logos_map.to_json %>"
+    data-credit-card-wallet-bank-names-value="<%= bank_names_map.to_json %>"
+    data-credit-card-wallet-bank-gradients-value="<%= bank_gradients_map.to_json %>"
+    data-credit-card-wallet-theme-gradients-value="<%= theme_gradients_map.to_json %>">
+
+    <%# Live Visual Preview %>
+    <%= render "credit_cards/wallet_card", account: account, interactive: false, compact: true, is_preview: true %>
+
     <%= form.fields_for :accountable do |credit_card_form| %>
-      <div class="flex items-center gap-2">
-        <%= credit_card_form.number_field :available_credit,
-                                        label: t("credit_cards.form.available_credit"),
-                                        placeholder: t("credit_cards.form.available_credit_placeholder"),
-                                        min: 0 %>
+      <%# Issuer, Network, Theme %>
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+        <%= credit_card_form.select :issuer_code,
+            bank_options,
+            { label: t("credit_cards.form.issuer_code", default: "Banco emisor") },
+            {
+              data: {
+                credit_card_wallet_target: "issuerInput",
+                action: "change->credit-card-wallet#updatePreview"
+              }
+            } %>
+
+        <%= credit_card_form.select :card_network,
+            network_options,
+            { label: t("credit_cards.form.card_network", default: "Red") },
+            {
+              data: {
+                credit_card_wallet_target: "networkInput",
+                action: "change->credit-card-wallet#updatePreview"
+              }
+            } %>
+
+        <%= credit_card_form.select :card_theme,
+            theme_options,
+            { label: t("credit_cards.form.card_theme", default: "Estilo de tarjeta") },
+            {
+              data: {
+                credit_card_wallet_target: "themeInput",
+                action: "change->credit-card-wallet#updatePreview"
+              }
+            } %>
       </div>
 
-      <div class="flex items-center gap-2">
+      <%# Credit Limit & Available Credit %>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+        <%= credit_card_form.number_field :credit_limit,
+            label: t("credit_cards.form.credit_limit", default: "Límite de crédito"),
+            placeholder: t("credit_cards.form.credit_limit_placeholder", default: "15000000"),
+            min: 0,
+            step: "any" %>
+
+        <%= credit_card_form.number_field :available_credit,
+            label: t("credit_cards.form.available_credit"),
+            placeholder: t("credit_cards.form.available_credit_placeholder"),
+            min: 0,
+            step: "any" %>
+      </div>
+
+      <%# Closing Day & Due Day %>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+        <%= credit_card_form.number_field :closing_day,
+            label: t("credit_cards.form.closing_day", default: "Día de cierre"),
+            placeholder: t("credit_cards.form.closing_day_placeholder", default: "15"),
+            min: 1,
+            max: 31 %>
+
+        <%= credit_card_form.number_field :due_day,
+            label: t("credit_cards.form.due_day", default: "Día de vencimiento"),
+            placeholder: t("credit_cards.form.due_day_placeholder", default: "5"),
+            min: 1,
+            max: 31 %>
+      </div>
+
+      <%# Usage Label & Apple Wallet Mapping %>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+        <%= credit_card_form.text_field :usage_label,
+            label: t("credit_cards.form.usage_label", default: "Etiqueta de uso"),
+            placeholder: t("credit_cards.form.usage_label_placeholder", default: "Ej. Supermercados y combustible"),
+            data: {
+              credit_card_wallet_target: "usageLabelInput",
+              action: "input->credit-card-wallet#updatePreview"
+            } %>
+
+        <%= credit_card_form.select :usage_label_type,
+            usage_type_options,
+            { label: t("credit_cards.form.usage_label_type", default: "Tipo de uso"), include_blank: t("credit_cards.form.usage_type_blank", default: "Seleccionar...") },
+            {
+              data: {
+                credit_card_wallet_target: "usageTypeInput",
+                action: "change->credit-card-wallet#updatePreview"
+              }
+            } %>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 items-center">
+        <%= credit_card_form.text_field :wallet_card_name,
+            label: t("credit_cards.form.wallet_card_name", default: "Nombre en Apple Wallet"),
+            placeholder: t("credit_cards.form.wallet_card_name_placeholder", default: "Ej. Itaú Visa Infinite") %>
+
+        <div class="flex items-center justify-between rounded-md border border-secondary bg-container px-3 py-2.5">
+          <div>
+            <p class="text-xs font-medium text-primary"><%= t("credit_cards.form.show_chip", default: "Mostrar chip metálico") %></p>
+            <p class="text-[11px] text-secondary"><%= t("credit_cards.form.show_chip_hint", default: "Visible en la vista de billetera") %></p>
+          </div>
+          <%= credit_card_form.check_box :show_chip,
+              class: "checkbox checkbox--light",
+              data: {
+                credit_card_wallet_target: "chipInput",
+                action: "change->credit-card-wallet#updatePreview"
+              } %>
+        </div>
+      </div>
+
+      <%# Minimum Payment, APR, Expiration Date, Annual Fee %>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
         <%= credit_card_form.money_field :minimum_payment,
-                                        label: t("credit_cards.form.minimum_payment"),
-                                        placeholder: t("credit_cards.form.minimum_payment_placeholder"),
-                                        default_currency: Current.family.currency %>
+            label: t("credit_cards.form.minimum_payment"),
+            placeholder: t("credit_cards.form.minimum_payment_placeholder"),
+            default_currency: Current.family.currency %>
 
         <%= credit_card_form.number_field :apr,
-                                        label: t("credit_cards.form.apr"),
-                                        placeholder: t("credit_cards.form.apr_placeholder"),
-                                        min: 0,
-                                        step: 0.01 %>
+            label: t("credit_cards.form.apr"),
+            placeholder: t("credit_cards.form.apr_placeholder"),
+            min: 0,
+            step: 0.01 %>
       </div>
 
-      <div class="flex items-center gap-2">
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
         <%= credit_card_form.date_field :expiration_date,
-                                      label: t("credit_cards.form.expiration_date") %>
+            label: t("credit_cards.form.expiration_date") %>
+
         <%= credit_card_form.number_field :annual_fee,
-                                        label: t("credit_cards.form.annual_fee"),
-                                        placeholder: t("credit_cards.form.annual_fee_placeholder"),
-                                        min: 0 %>
+            label: t("credit_cards.form.annual_fee"),
+            placeholder: t("credit_cards.form.annual_fee_placeholder"),
+            min: 0,
+            step: "any" %>
       </div>
     <% end %>
   </div>

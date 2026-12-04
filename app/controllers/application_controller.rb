@@ -14,8 +14,9 @@ class ApplicationController < ActionController::Base
   before_action :detect_os
   before_action :set_active_storage_url_options
   before_action :set_paper_trail_whodunnit
+  before_action :set_financial_scope
 
-  helper_method :demo_config, :demo_host_match?, :show_demo_warning?, :default_chat
+  helper_method :demo_config, :demo_host_match?, :show_demo_warning?, :default_chat, :current_financial_scope
 
   private
     # Records the real actor for PaperTrail, not the impersonated user --
@@ -112,4 +113,16 @@ class ApplicationController < ActionController::Base
       Current.finance_accounts
     end
     helper_method :finance_accounts
+
+    def set_financial_scope
+      Current.financial_scope = if Current.family&.business_mode_enabled?
+        session[:financial_scope].to_s.presence_in(%w[all personal business]) || "all"
+      else
+        "all"
+      end
+    end
+
+    def current_financial_scope
+      Current.active_financial_scope
+    end
 end

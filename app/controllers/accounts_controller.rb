@@ -6,7 +6,7 @@ class AccountsController < ApplicationController
   include Periodable
 
   def index
-    @accessible_account_ids = Current.user.accessible_accounts.pluck(:id)
+    @accessible_account_ids = Current.user.accessible_accounts.for_financial_scope(Current.active_financial_scope).pluck(:id)
     @manual_accounts = family.accounts
           .listable_manual
           .where(id: @accessible_account_ids)

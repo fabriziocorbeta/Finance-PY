@@ -22,7 +22,7 @@ class BalanceSheet::NetWorthSeriesBuilder
 
     def visible_account_ids
       @visible_account_ids ||= begin
-        scope = family.accounts.visible
+        scope = family.accounts.visible.for_financial_scope(Current.active_financial_scope)
         scope = scope.included_in_finances_for(user) if user
         scope.pluck(:id)
       end
@@ -34,6 +34,7 @@ class BalanceSheet::NetWorthSeriesBuilder
         "balance_sheet_net_worth_series",
         user&.id,
         shares_version,
+        Current.active_financial_scope,
         period.start_date,
         period.end_date
       ].compact.join("_")

@@ -92,4 +92,59 @@ class CreditCardsControllerTest < ActionDispatch::IntegrationTest
     assert_equal "Credit card account updated", flash[:notice]
     assert_enqueued_with(job: SyncJob)
   end
+
+  test "renders credit cards wallet index" do
+    @account.credit_card.update!(
+      issuer_code: "itau_py",
+      card_network: "visa",
+      card_theme: "obsidian",
+      credit_limit: 10000,
+      closing_day: 20,
+      due_day: 5
+    )
+
+    get credit_cards_path
+    assert_response :success
+  end
+
+  test "creates with Paraguay wallet attributes and card_identifier" do
+    assert_difference -> { Account.count } => 1, -> { CreditCard.count } => 1 do
+      post credit_cards_path, params: {
+        account: {
+          name: "Itaú Visa Infinite",
+          balance: 1_500_000,
+          currency: "PYG",
+          card_identifier: "4421",
+          accountable_type: "CreditCard",
+          accountable_attributes: {
+            credit_limit: 15_000_000,
+            closing_day: 20,
+            due_day: 5,
+            issuer_code: "itau_py",
+            card_network: "visa",
+            card_theme: "issuer_default",
+            wallet_card_name: "Itau Visa",
+            usage_label: "Uso diario",
+            usage_label_type: "daily",
+            show_chip: true
+          }
+        }
+      }
+    end
+
+    created_account = Account.order(:created_at).last
+    cc = created_account.credit_card
+
+    assert_equal "4421", created_account.card_identifier
+    assert_equal 15_000_000, cc.credit_limit.to_i
+    assert_equal 20, cc.closing_day
+    assert_equal 5, cc.due_day
+    assert_equal "itau_py", cc.issuer_code
+    assert_equal "visa", cc.card_network
+    assert_equal "issuer_default", cc.card_theme
+    assert_equal "Itau Visa", cc.wallet_card_name
+    assert_equal "Uso diario", cc.usage_label
+    assert_equal "daily", cc.usage_label_type
+    assert_equal true, cc.show_chip
+  end
 end

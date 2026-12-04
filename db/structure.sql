@@ -175,7 +175,8 @@ END) STORED,
     institution_domain character varying,
     notes text,
     owner_id uuid,
-    card_identifier character varying
+    card_identifier character varying,
+    financial_scope character varying DEFAULT 'personal'::character varying NOT NULL
 );
 
 ALTER TABLE ONLY public.accounts FORCE ROW LEVEL SECURITY;
@@ -583,14 +584,26 @@ CREATE TABLE public.credit_cards (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
     created_at timestamp(6) without time zone NOT NULL,
     updated_at timestamp(6) without time zone NOT NULL,
-    available_credit numeric(10,2),
-    minimum_payment numeric(10,2),
+    available_credit numeric(19,4),
+    minimum_payment numeric(19,4),
     apr numeric(10,2),
     expiration_date date,
-    annual_fee numeric(10,2),
+    annual_fee numeric(19,4),
     locked_attributes jsonb DEFAULT '{}'::jsonb,
     subtype character varying,
-    family_id uuid
+    family_id uuid,
+    credit_limit numeric(19,4),
+    closing_day integer,
+    due_day integer,
+    issuer_code character varying,
+    card_network character varying,
+    card_theme character varying,
+    wallet_card_name character varying,
+    usage_label character varying,
+    usage_label_type character varying DEFAULT 'personal'::character varying,
+    show_chip boolean DEFAULT true NOT NULL,
+    installment_plans jsonb DEFAULT '[]'::jsonb NOT NULL,
+    usage_history jsonb DEFAULT '[]'::jsonb NOT NULL
 );
 
 ALTER TABLE ONLY public.credit_cards FORCE ROW LEVEL SECURITY;
@@ -3863,6 +3876,13 @@ CREATE INDEX index_accounts_on_family_id_and_accountable_type ON public.accounts
 
 
 --
+-- Name: index_accounts_on_family_id_and_financial_scope; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_accounts_on_family_id_and_financial_scope ON public.accounts USING btree (family_id, financial_scope);
+
+
+--
 -- Name: index_accounts_on_family_id_and_id; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -4203,6 +4223,13 @@ CREATE INDEX index_consents_on_user_id_and_kind ON public.consents USING btree (
 --
 
 CREATE INDEX index_credit_cards_on_family_id ON public.credit_cards USING btree (family_id);
+
+
+--
+-- Name: index_credit_cards_on_family_id_and_wallet_card_name; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_credit_cards_on_family_id_and_wallet_card_name ON public.credit_cards USING btree (family_id, wallet_card_name) WHERE (wallet_card_name IS NOT NULL);
 
 
 --
@@ -8306,6 +8333,8 @@ CREATE POLICY webauthn_credentials_family_isolation_policy ON public.webauthn_cr
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20261203213000'),
+('20261203210000'),
 ('20261019000000'),
 ('20261017000000'),
 ('20261016000000'),

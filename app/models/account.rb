@@ -51,6 +51,14 @@ class Account < ApplicationRecord
 
   enum :classification, { asset: "asset", liability: "liability" }, validate: { allow_nil: true }
 
+  FINANCIAL_SCOPES = %w[personal business].freeze
+
+  validates :financial_scope, inclusion: { in: FINANCIAL_SCOPES }
+
+  scope :for_financial_scope, ->(scope_name = Current.active_financial_scope) {
+    FINANCIAL_SCOPES.include?(scope_name.to_s) ? where(financial_scope: scope_name.to_s) : all
+  }
+
   scope :visible, -> { where(status: [ "draft", "active" ]) }
   scope :assets, -> { where(classification: "asset") }
   scope :liabilities, -> { where(classification: "liability") }
@@ -484,6 +492,14 @@ class Account < ApplicationRecord
 
   def shared?
     account_shares.any?
+  end
+
+  def business_scope?
+    financial_scope == "business"
+  end
+
+  def personal_scope?
+    financial_scope == "personal"
   end
 
   def permission_for(user)

@@ -27,7 +27,7 @@ class BalanceSheet::AccountTotals
 
     def visible_accounts
       @visible_accounts ||= begin
-        scope = family.accounts.visible.with_attached_logo.includes(:account_shares, :accountable, :account_providers)
+        scope = family.accounts.visible.for_financial_scope(Current.active_financial_scope).with_attached_logo.includes(:account_shares, :accountable, :account_providers)
         scope = scope.accessible_by(user) if user
         scope
       end
@@ -35,7 +35,9 @@ class BalanceSheet::AccountTotals
 
     def finance_account_ids
       @finance_account_ids ||= if user
-        family.accounts.included_in_finances_for(user).pluck(:id).to_set
+        family.accounts.included_in_finances_for(user).for_financial_scope(Current.active_financial_scope).pluck(:id).to_set
+      elsif Current.active_financial_scope != "all"
+        family.accounts.visible.for_financial_scope(Current.active_financial_scope).pluck(:id).to_set
       else
         nil
       end
@@ -59,7 +61,7 @@ class BalanceSheet::AccountTotals
     def cache_key
       shares_version = user ? AccountShare.where(user: user).maximum(:updated_at)&.to_i : nil
       family.build_cache_key(
-        [ "balance_sheet_account_ids", user&.id, shares_version ].compact.join("_"),
+        [ "balance_sheet_account_ids", user&.id, shares_version, Current.active_financial_scope ].compact.join("_"),
         invalidate_on_data_updates: true
       )
     end

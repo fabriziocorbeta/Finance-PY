@@ -5,6 +5,7 @@ es:
       nav:
         assistant: Asistente
         budgets: Presupuestos
+        credit_cards: Tarjetas
         goals: Metas
         home: Inicio
         investments: Inversiones
@@ -18,6 +19,11 @@ es:
       sign_in: Iniciar sesión
       sign_up: Crear cuenta
     shared:
+      financial_scope_switcher:
+        all: Consolidado
+        aria_label: Ámbito financiero
+        business: Negocio
+        personal: Personal
       footer:
         privacy_policy: Política de privacidad
         terms_of_service: Términos de servicio

@@ -6,6 +6,7 @@ en:
       nav:
         assistant: Assistant
         budgets: Budgets
+        credit_cards: Cards
         home: Home
         investments: Investments
         receivables: Receivables
@@ -17,6 +18,11 @@ en:
       sign_in: Sign in
       sign_up: Create account
     shared:
+      financial_scope_switcher:
+        all: Consolidated
+        aria_label: Financial scope
+        business: Business
+        personal: Personal
       footer:
         privacy_policy: Privacy Policy
         terms_of_service: Terms of Service

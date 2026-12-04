@@ -323,6 +323,8 @@ es:
     toggle_recurring_section: Alternar próximas transacciones recurrentes
     transaction:
       activity_type_tooltip: Tipo de actividad de inversión
+      apple_pay: Apple Pay
+      apple_pay_tooltip: Registrado automáticamente vía Apple Pay / iOS Shortcuts
       linked_with_provider: Vinculado con %{provider}
       pending: Pendiente
       pending_tooltip: Transacción pendiente — puede cambiar al confirmarse

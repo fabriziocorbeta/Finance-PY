@@ -19,6 +19,7 @@ class Api::V1::BaseController < ApplicationController
   before_action :force_json_format
   # Use our custom authentication that supports both OAuth and API keys
   before_action :authenticate_request!
+  before_action :set_api_financial_scope
   before_action :check_api_key_rate_limit
   before_action :log_api_access
 
@@ -232,6 +233,16 @@ class Api::V1::BaseController < ApplicationController
       true
     end
 
+    def ensure_ios_shortcut_scope!
+      scopes = current_scopes
+      unless scopes.include?("ios_shortcut") || scopes.include?("read_write")
+        Rails.logger.warn "API Insufficient Scope: User #{current_resource_owner&.id} attempted to access ios_shortcut endpoint with #{scopes}"
+        render_json({ error: "insufficient_scope", message: "This action requires the 'ios_shortcut' or 'read_write' scope" }, status: :forbidden)
+        return false
+      end
+      true
+    end
+
     # Consistent JSON response method
     def render_json(data, status: :ok)
       # RFC 6750: a 401 must carry a Bearer challenge. Ktor's Auth plugin (Android app)
@@ -363,5 +374,9 @@ class Api::V1::BaseController < ApplicationController
         return false
       end
       true
+    end
+
+    def set_api_financial_scope
+      Current.financial_scope = params[:financial_scope].to_s.presence_in(%w[all personal business]) || "all"
     end
 end

@@ -2,6 +2,9 @@
 en:
   accounts:
     not_authorized: "You don't have permission to manage this account"
+    scopes:
+      personal: Personal
+      business: Business
     account:
       edit: Edit
       link_lunchflow: Link with Lunch Flow
@@ -35,6 +38,9 @@ en:
       opening_balance_date_label: Opening balance date
       name_label: Account name
       name_placeholder: Example account name
+      financial_scope_label: Financial scope
+      financial_scope_personal: Personal
+      financial_scope_business: Business
       additional_details: Additional details
       institution_name_label: Institution name
       institution_name_placeholder: e.g., Chase Bank

@@ -9,7 +9,7 @@ class ApiKey < ApplicationRecord
   end
 
   # Constants
-  SOURCES = [ "web", "mobile", "monitoring" ].freeze
+  SOURCES = [ "web", "mobile", "monitoring", "ios_shortcut" ].freeze
   DEMO_MONITORING_KEY = "demo_monitoring_key_a1b2c3d4e5f6g7h8i9j0k1l2m3n4o5p6"
 
   # "web" keys are the ones a user generates themselves in Settings and can
@@ -17,7 +17,10 @@ class ApiKey < ApplicationRecord
   # Google Sheets =IMPORTDATA formula for the reports export feature) -- so
   # they default to a short lifetime rather than living forever. "mobile" and
   # "monitoring" keys are provisioned by the app itself and stay unaffected.
+  # "ios_shortcut" keys are scoped strictly to Apple Pay / iOS Shortcuts and
+  # default to a 1-year lifetime.
   WEB_KEY_LIFETIME = 90.days
+  IOS_SHORTCUT_KEY_LIFETIME = 1.year
 
   # Validations
   validates :display_key, presence: true, uniqueness: true
@@ -25,6 +28,7 @@ class ApiKey < ApplicationRecord
   validates :scopes, presence: true
   validates :source, presence: true, inclusion: { in: SOURCES }
   validate :scopes_not_empty
+  validate :ios_shortcut_scope_matches_source
   validate :one_active_key_per_user_per_source, on: :create
 
   # Callbacks
@@ -35,6 +39,8 @@ class ApiKey < ApplicationRecord
   # Scopes
   scope :active, -> { where(revoked_at: nil).where("expires_at IS NULL OR expires_at > ?", Time.current) }
   scope :visible, -> { where.not(display_key: DEMO_MONITORING_KEY) }
+  scope :web, -> { where(source: "web") }
+  scope :ios_shortcut, -> { where(source: "ios_shortcut") }
 
   # Class methods
   def self.find_by_value(plain_key)
@@ -87,6 +93,10 @@ class ApiKey < ApplicationRecord
     display_key == DEMO_MONITORING_KEY
   end
 
+  def ios_shortcut?
+    source == "ios_shortcut" || Array(scopes).include?("ios_shortcut")
+  end
+
   def update_last_used!
     update_column(:last_used_at, Time.current)
   end
@@ -108,7 +118,12 @@ class ApiKey < ApplicationRecord
     end
 
     def set_default_expiration
-      self.expires_at ||= WEB_KEY_LIFETIME.from_now if source == "web"
+      case source
+      when "web"
+        self.expires_at ||= WEB_KEY_LIFETIME.from_now
+      when "ios_shortcut"
+        self.expires_at ||= IOS_SHORTCUT_KEY_LIFETIME.from_now
+      end
     end
 
     def scopes_not_empty
@@ -116,8 +131,18 @@ class ApiKey < ApplicationRecord
         errors.add(:scopes, "must include at least one permission")
       elsif scopes.is_a?(Array) && scopes.length > 1
         errors.add(:scopes, "can only have one permission level")
-      elsif scopes.is_a?(Array) && !%w[read read_write].include?(scopes.first)
-        errors.add(:scopes, "must be either 'read' or 'read_write'")
+      elsif scopes.is_a?(Array) && !%w[read read_write ios_shortcut].include?(scopes.first)
+        errors.add(:scopes, "must be 'read', 'read_write', or 'ios_shortcut'")
+      end
+    end
+
+    def ios_shortcut_scope_matches_source
+      return unless scopes.is_a?(Array) && scopes.first.present?
+
+      if source == "ios_shortcut" && scopes.first != "ios_shortcut"
+        errors.add(:scopes, "must be 'ios_shortcut' when source is 'ios_shortcut'")
+      elsif source != "ios_shortcut" && scopes.first == "ios_shortcut"
+        errors.add(:scopes, "can only use 'ios_shortcut' scope with source 'ios_shortcut'")
       end
     end
 

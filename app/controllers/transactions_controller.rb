@@ -15,7 +15,7 @@ class TransactionsController < ApplicationController
 
   def index
     @q = search_params
-    accessible_account_ids = Current.user.accessible_accounts.pluck(:id)
+    accessible_account_ids = Current.user.accessible_accounts.for_financial_scope(Current.active_financial_scope).pluck(:id)
     @search = Transaction::Search.new(Current.family, filters: @q, accessible_account_ids: accessible_account_ids)
 
     base_scope = @search.transactions_scope
@@ -53,7 +53,7 @@ class TransactionsController < ApplicationController
       Set.new
     end
 
-    @uncategorized_count = Current.accessible_entries.uncategorized_transactions.count
+    @uncategorized_count = Current.accessible_entries.uncategorized_transactions.merge(Account.for_financial_scope(Current.active_financial_scope)).count
 
     # Load projected recurring transactions for next 10 days
     @projected_recurring = Current.family.recurring_transactions

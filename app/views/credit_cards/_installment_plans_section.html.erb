@@ -1,0 +1,156 @@
+<%# locals: (account:, installment_plans: nil) %>
+
+<%
+  cc = account.credit_card
+  plans = installment_plans
+  if plans.nil?
+    plans = if cc.respond_to?(:installment_plans)
+              cc.installment_plans
+            elsif cc.respond_to?(:credit_card_installment_plans)
+              cc.credit_card_installment_plans
+            else
+              []
+            end
+  end
+  plans = plans.respond_to?(:order) ? plans.order(created_at: :desc) : Array(plans)
+%>
+
+<div class="rounded-2xl bg-container shadow-border-xs p-5 space-y-4" data-controller="credit-card-wallet">
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <div>
+      <h3 class="text-base font-medium text-primary"><%= t("credit_cards.installments.title", default: "Compras en Cuotas") %></h3>
+      <p class="text-xs text-secondary"><%= t("credit_cards.installments.subtitle", default: "Registrá compras financiadas para proyectar tu muro de cuotas mensual") %></p>
+    </div>
+
+    <%= render DS::Button.new(
+      text: t("credit_cards.installments.add_button", default: "Nueva compra en cuotas"),
+      icon: "plus",
+      variant: "secondary",
+      size: "sm",
+      type: "button",
+      data: {
+        action: "credit-card-wallet#toggleInstallmentForm",
+        credit_card_wallet_target: "installmentTrigger"
+      }
+    ) %>
+  </div>
+
+  <%# Inline collapsible form for adding an installment plan %>
+  <div class="hidden rounded-xl bg-surface-inset p-4 border border-tertiary" data-credit-card-wallet-target="installmentFormPanel">
+    <%= styled_form_with url: credit_card_installment_plans_path(account), scope: :installment_plan, method: :post, class: "space-y-3" do |f| %>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+        <%= f.text_field :description,
+            label: t("credit_cards.installments.form.description", default: "Comercio / Descripción"),
+            placeholder: t("credit_cards.installments.form.description_placeholder", default: "Ej. Shopping del Sol / Notebook"),
+            required: true %>
+
+        <%= f.money_field :total_amount,
+            label: t("credit_cards.installments.form.total_amount", default: "Monto total"),
+            default_currency: account.currency,
+            required: true %>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <%= f.number_field :total_installments,
+            label: t("credit_cards.installments.form.installments_count", default: "Cantidad de cuotas"),
+            value: 6,
+            min: 2,
+            max: 60,
+            required: true %>
+
+        <%= f.date_field :start_date,
+            label: t("credit_cards.installments.form.start_date", default: "Fecha de compra"),
+            value: Date.current,
+            required: true %>
+
+        <%= f.number_field :interest_rate,
+            label: t("credit_cards.installments.form.interest_rate", default: "Interés anual (%)"),
+            value: 0,
+            min: 0,
+            step: 0.01 %>
+      </div>
+
+      <div class="flex items-center justify-end gap-2 pt-2">
+        <%= render DS::Button.new(
+          text: t("credit_cards.installment_plans.cancel", default: "Cancelar"),
+          variant: "ghost",
+          size: "sm",
+          type: "button",
+          data: { action: "credit-card-wallet#toggleInstallmentForm" }
+        ) %>
+        <%= render DS::Button.new(
+          text: t("credit_cards.installments.form.submit", default: "Guardar plan de cuotas"),
+          variant: "primary",
+          size: "sm",
+          type: "submit"
+        ) %>
+      </div>
+    <% end %>
+  </div>
+
+  <% if plans.any? %>
+    <div class="overflow-x-auto rounded-xl border border-tertiary">
+      <table class="w-full text-sm text-left">
+        <thead class="bg-surface-inset text-xs uppercase text-secondary">
+          <tr>
+            <th class="px-4 py-2.5 font-medium"><%= t("credit_cards.installments.col_description", default: "Descripción") %></th>
+            <th class="px-4 py-2.5 font-medium"><%= t("credit_cards.installments.col_progress", default: "Progreso") %></th>
+            <th class="px-4 py-2.5 font-medium text-right"><%= t("credit_cards.installments.col_quota", default: "Cuota mensual") %></th>
+            <th class="px-4 py-2.5 font-medium text-right"><%= t("credit_cards.installments.col_remaining", default: "Saldo restante") %></th>
+            <th class="px-4 py-2.5 font-medium text-right"><%= t("credit_cards.installments.col_actions", default: "") %></th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-border/40">
+          <% plans.each do |plan| %>
+            <%
+              total_count = (plan.try(:total_installments) || plan.try(:installments_count) || 1).to_i
+              paid_count = (plan.try(:paid_installments) || plan.try(:current_installment) || 0).to_i
+              plan_currency = plan.try(:currency).presence || account.currency
+              total_amt = (plan.try(:total_amount) || plan.try(:amount) || 0).to_d
+              monthly_amt = plan.try(:monthly_amount).present? ? plan.monthly_amount.to_d : (total_count.positive? ? (total_amt / total_count).round(2) : 0.to_d)
+              remaining_amt = plan.try(:remaining_amount).present? ? plan.remaining_amount.to_d : [total_amt - (monthly_amt * paid_count), 0.to_d].max
+              pct = total_count.positive? ? ((paid_count.to_f / total_count) * 100).round(0).clamp(0, 100) : 0
+            %>
+            <tr class="hover:bg-surface-hover/50">
+              <td class="px-4 py-3">
+                <p class="font-medium text-primary"><%= plan.try(:description) || plan.try(:merchant_name) || "-" %></p>
+                <% if plan.try(:start_date) || plan.try(:purchase_date) %>
+                  <p class="text-xs text-secondary"><%= l((plan.try(:start_date) || plan.try(:purchase_date)).to_date, format: :short) %></p>
+                <% end %>
+              </td>
+              <td class="px-4 py-3 min-w-[140px]">
+                <div class="flex items-center justify-between text-xs mb-1">
+                  <span class="font-mono text-primary"><%= paid_count %>/<%= total_count %></span>
+                  <span class="text-secondary"><%= pct %>%</span>
+                </div>
+                <div class="h-1.5 w-full rounded-full bg-surface-inset overflow-hidden">
+                  <div class="h-full rounded-full bg-emerald-500" style="width: <%= pct %>%;"></div>
+                </div>
+              </td>
+              <td class="px-4 py-3 text-right font-mono font-medium text-primary privacy-sensitive">
+                <%= format_money(Money.new(monthly_amt, plan_currency)) %>
+              </td>
+              <td class="px-4 py-3 text-right font-mono text-secondary privacy-sensitive">
+                <%= format_money(Money.new(remaining_amt, plan_currency)) %>
+              </td>
+              <td class="px-4 py-3 text-right">
+                <%= render DS::Button.new(
+                  icon: "trash-2",
+                  variant: "icon",
+                  size: "sm",
+                  href: credit_card_installment_plan_path(account, plan.id),
+                  method: :delete,
+                  confirm: t("credit_cards.installments.delete_confirm", default: "¿Eliminar este plan de cuotas?")
+                ) %>
+              </td>
+            </tr>
+          <% end %>
+        </tbody>
+      </table>
+    </div>
+  <% else %>
+    <div class="rounded-xl bg-surface-inset p-4 text-center text-xs text-secondary">
+      <%= t("credit_cards.installments.empty", default: "Sin compras en cuotas registradas para esta tarjeta.") %>
+    </div>
+  <% end %>
+</div>

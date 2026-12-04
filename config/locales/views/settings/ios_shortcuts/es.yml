@@ -1,0 +1,79 @@
+---
+es:
+  settings:
+    ios_shortcuts:
+      show:
+        page_title: Apple Pay (iPhone)
+        api_key:
+          active_badge: Activa
+          copied: Copiado
+          copy: Copiar
+          created_ago: Creada hace %{time}
+          created_title: "¡Clave generada! Copiala ahora"
+          created_warning: Por seguridad, esta clave se muestra una sola vez. Guardala
+            directamente en la acción 'Texto' o 'Diccionario' de tu Atajo en iPhone.
+          empty_description: Al vincularla con la app Atajos de iOS, cada pago con
+            Apple Pay se registra automáticamente en tu cuenta correcta.
+          empty_title: Generá tu clave dedicada para iPhone
+          expires_in: Expira el %{date}
+          generate: Generar clave Apple Pay
+          last_used_ago: Último uso hace %{time}
+          never_used: Sin uso todavía
+          regenerate: Regenerar
+          regenerate_confirm: Esto invalidará la clave anterior en tu iPhone. ¿Continuar?
+          revoke: Revocar
+          revoke_confirm: "¿Revocar la clave API de Apple Pay?"
+          subtitle: Token exclusivo para Apple Pay / iOS Shortcuts (solo puede registrar
+            gastos y leer tus cuentas)
+          title: Clave API para Atajos de iOS
+        guide:
+          copied: Copiado
+          copy: Copiar
+          copy_json: Copiar JSON
+          endpoint_label: Endpoint POST
+          header_label: Header requerido
+          interactive_step_1: En tu Atajo, usá 'Obtener contenido de URL' (GET) hacia
+            el endpoint de metadata para listar categorías y tarjetas si querés elegirlas.
+          interactive_step_2: Agregá 'Elegir de la lista' para cuotas (1 = Contado,
+            3, 6, 10, 12) y opcionalmente una nota rápida.
+          interactive_step_3: 'Enviá el POST con el campo installments y mostrale al
+            usuario el resumen devuelto con ''Mostrar notificación'':'
+          silent_step_1: Abrí la app Atajos en iPhone → Automatización → + → Transacción
+            (Apple Wallet).
+          silent_step_2: Seleccioná 'Ejecutar de inmediato' y desactivá 'Notificar
+            al ejecutar' para 0 taps.
+          silent_step_3: 'Agregá la acción ''Obtener contenido de URL'' con método
+            POST, header X-Api-Key y el siguiente cuerpo JSON:'
+          subtitle: Elegí entre registro automático silencioso o modo interactivo con
+            cuotas
+          tab_interactive: Confirmación / Cuotas
+          tab_silent: Modo Silencioso (0 taps)
+          title: Guía de Configuración en iPhone (Atajos)
+        mappings:
+          col_account: Cuenta Finance-PY
+          col_last_four: Últimos 4 dígitos
+          col_wallet_name: Nombre en Apple Wallet
+          credit_card_only: Wallet name solo tarjetas
+          no_accounts: No tenés cuentas activas todavía.
+          save: Guardar mapeos
+          subtitle: Asociá el nombre exacto de la tarjeta en Apple Wallet y sus últimos
+            4 dígitos para detección automática
+          title: Mapeo de Tarjetas Apple Wallet → Finance-PY
+          wallet_name_placeholder: Ej. Itaú Visa Infinite
+        simulator:
+          amount: Monto
+          card_name: Tarjeta Apple Wallet
+          currency: Moneda
+          merchant: Comercio
+          remaining_credit: Disponible
+          res_account: Cuenta detectada
+          res_amount: Monto procesado
+          res_category: Categoría asignada
+          res_merchant: Comercio normalizado
+          result_title: Resultado de la simulación
+          run: Simular pago Apple Pay
+          subtitle: Probá cómo Finance-PY resuelve la cuenta y categoriza un pago
+            de Apple Pay sin crear una transacción real
+          title: Simulador en Vivo
+          uncategorized: Sin categorizar
+          unmatched: Cuenta predeterminada

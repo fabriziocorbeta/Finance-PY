@@ -427,7 +427,9 @@ class Family < ApplicationRecord
       acc.accountable = OtherAsset.new
       acc.currency = self.currency
       acc.balance = 0
+      acc.financial_scope = "business"
     end
+    account.update!(financial_scope: "business") unless account.business_scope?
 
     balances_by_currency = products.group(:currency).sum("stock * buy_price")
 

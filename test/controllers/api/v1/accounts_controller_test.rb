@@ -441,6 +441,40 @@ class Api::V1::AccountsControllerTest < ActionDispatch::IntegrationTest
     assert_instance_of Depository, account.accountable
   end
 
+  test "should update account name and balance with write scope" do
+    patch "/api/v1/accounts/#{@checking_account.id}",
+          params: { account: { name: "Cuenta Corriente Editada", balance: 2500.00 } },
+          headers: api_headers(@write_api_key)
+
+    assert_response :success
+    @checking_account.reload
+    assert_equal "Cuenta Corriente Editada", @checking_account.name
+    assert_equal 2500.00, @checking_account.balance.to_f
+  end
+
+  test "should reject account update without write scope" do
+    patch "/api/v1/accounts/#{@checking_account.id}",
+          params: { account: { name: "No Permitido" } },
+          headers: api_headers(@api_key)
+
+    assert_response :forbidden
+  end
+
+  test "should schedule account deletion with write scope" do
+    delete "/api/v1/accounts/#{@checking_account.id}",
+           headers: api_headers(@write_api_key)
+
+    assert_response :success
+    assert @checking_account.reload.scheduled_for_deletion?
+  end
+
+  test "should reject account deletion without write scope" do
+    delete "/api/v1/accounts/#{@checking_account.id}",
+           headers: api_headers(@api_key)
+
+    assert_response :forbidden
+  end
+
   private
 
     def api_headers(api_key)
