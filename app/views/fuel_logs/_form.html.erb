@@ -3,7 +3,7 @@
 <%= styled_form_with model: [fleet_vehicle, fuel_log], url: url, class: "space-y-4", data: { turbo: false } do |f| %>
   <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
     <%= f.date_field :logged_at, label: t("fuel_logs.columns.date"), required: true, value: fuel_log.new_record? ? Date.current : fuel_log.logged_at %>
-    <%= f.collection_select :account_id, Current.family.accounts.active.alphabetically, :id, :name, { prompt: t("fleet_vehicles.show.select_account") }, label: t("fuel_logs.columns.account"), required: true %>
+    <%= f.collection_select :account_id, Current.user.accessible_accounts.active.for_financial_scope(Current.active_financial_scope).alphabetically, :id, :name, { prompt: t("fleet_vehicles.show.select_account") }, label: t("fuel_logs.columns.account"), required: true %>
     <%= f.number_field :odometer, label: t("fuel_logs.columns.odometer"), step: 1 %>
   </div>
 

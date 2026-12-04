@@ -1,6 +1,4 @@
 class FuelLogsController < ApplicationController
-  include RequireBusinessMode
-
   before_action :set_fleet_vehicle
   before_action :set_fuel_log, only: %i[edit update destroy]
 

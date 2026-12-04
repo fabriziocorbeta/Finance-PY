@@ -1,6 +1,4 @@
 class FleetVehiclesController < ApplicationController
-  include RequireBusinessMode
-
   before_action :set_fleet_vehicle, only: %i[show edit update destroy]
 
   def index

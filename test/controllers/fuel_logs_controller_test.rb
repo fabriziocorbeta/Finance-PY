@@ -90,18 +90,20 @@ class FuelLogsControllerTest < ActionDispatch::IntegrationTest
     assert_redirected_to fleet_vehicle_url(@fleet_vehicle)
   end
 
-  test "redirects when business mode is disabled" do
+  test "allows creating fuel logs even when business mode is disabled" do
     @dylan_family.update!(business_mode_enabled: false)
 
-    post fleet_vehicle_fuel_logs_url(@fleet_vehicle), params: {
-      fuel_log: {
-        account_id: @account.id,
-        logged_at: Date.current,
-        fuel_log_lines_attributes: {
-          "0" => { fuel_type: "nafta", liters: "45.0", cost: "135000" }
+    assert_difference -> { @fleet_vehicle.fuel_logs.count }, 1 do
+      post fleet_vehicle_fuel_logs_url(@fleet_vehicle), params: {
+        fuel_log: {
+          account_id: @account.id,
+          logged_at: Date.current,
+          fuel_log_lines_attributes: {
+            "0" => { fuel_type: "nafta", liters: "45.0", cost: "135000" }
+          }
         }
       }
-    }
-    assert_redirected_to root_url
+    end
+    assert_redirected_to fleet_vehicle_url(@fleet_vehicle)
   end
 end
