@@ -41,6 +41,9 @@ class CreditCardsController < ApplicationController
     total_limit_family = 0.to_d
     total_available_family = 0.to_d
 
+    foreign_currencies = @credit_card_accounts.map(&:currency).compact.uniq.reject { |c| c == Current.family.currency }
+    @batch_fx_rates = foreign_currencies.any? ? ExchangeRate.rates_for(foreign_currencies, to: Current.family.currency) : {}
+
     @credit_card_accounts.each do |account|
       cc = account.credit_card
       next unless cc
@@ -94,8 +97,6 @@ class CreditCardsController < ApplicationController
     def convert_to_family_currency(amount, currency)
       return amount if currency.blank? || currency == Current.family.currency
 
-      Money.new(amount, currency).exchange_to(Current.family.currency).amount
-    rescue Money::ConversionError, Money::Currency::UnknownCurrencyError
-      amount
+      amount * (@batch_fx_rates&.[](currency) || 1)
     end
 end

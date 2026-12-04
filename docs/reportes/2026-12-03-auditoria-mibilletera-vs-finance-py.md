@@ -28,7 +28,7 @@ Mientras Finance-PY es muy superior en profundidad contable, inversiones/securit
 - **Qué hace miBilletera (`v1.12.0`, `/subprocesadores`, FAQ):**
   - **Registro de movimientos y avisos vía WhatsApp** (integración con Meta WhatsApp).
   - **Cobros por WhatsApp:** en el módulo de Deudas/Cobros, permite anotar quién te debe, registrar **cobros parciales** y enviar un **recordatorio por WhatsApp con el mensaje ya armado** (incluyendo contacto asociado).
-- **Estado en Finance-PY:** Existe `ReceivablesController` (`receivables_controller.rb`) y `LoanPaymentReminderJob` (push/alarmas Android), pero **no existe integración con WhatsApp** ni generación de recordatorios de cobro listos para enviar por WhatsApp.
+- **Estado en Finance-PY:** Existe `ReceivablesController` (`receivables_controller.rb`) y el job de recordatorios de préstamos (`loan_payment_reminder_job.rb`, push/alarmas Android), pero **no existe integración con WhatsApp** ni generación de recordatorios de cobro listos para enviar por WhatsApp.
 
 ### 3. Conexiones IA (MCP) con OAuth, permisos granulares y CRUD completo
 - **Qué hace miBilletera (`v1.16.0`, `v1.17.0`, `v1.3.0`):**

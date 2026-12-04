@@ -53,7 +53,18 @@ class TransactionsController < ApplicationController
       Set.new
     end
 
-    @uncategorized_count = Current.accessible_entries.uncategorized_transactions.merge(Account.for_financial_scope(Current.active_financial_scope)).count
+    @uncategorized_count = Rails.cache.fetch(
+      [
+        "transactions_uncategorized_count/v1",
+        Current.family.id,
+        Current.user.id,
+        Current.active_financial_scope,
+        Current.family.entries_cache_version
+      ],
+      expires_in: 5.minutes
+    ) do
+      Current.accessible_entries.uncategorized_transactions.merge(Account.for_financial_scope(Current.active_financial_scope)).count
+    end
 
     # Load projected recurring transactions for next 10 days
     @projected_recurring = Current.family.recurring_transactions

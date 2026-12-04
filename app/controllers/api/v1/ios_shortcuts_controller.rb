@@ -5,45 +5,59 @@ class Api::V1::IosShortcutsController < Api::V1::BaseController
 
   # GET /api/v1/ios_shortcuts/metadata
   def metadata
-    categories = current_family.categories.alphabetically.map do |cat|
-      {
-        id: cat.id,
-        name: cat.name,
-        color: cat.color,
-        icon: cat.lucide_icon,
-        parent_id: cat.parent_id
-      }
-    end
+    categories_version = current_family.categories.maximum(:updated_at)&.to_i || 0
+    cache_key = [
+      "ios_shortcuts_metadata/v1",
+      current_family.id,
+      current_resource_owner.id,
+      current_resource_owner.default_account_id,
+      current_family.accounts_cache_version,
+      categories_version
+    ]
 
-    accounts = current_family.accounts
-      .visible
-      .writable_by(current_resource_owner)
-      .includes(:accountable)
-      .alphabetically
-      .map do |account|
-        cc = account.credit_card? ? account.credit_card : nil
+    payload = Rails.cache.fetch(cache_key, expires_in: 10.minutes) do
+      categories = current_family.categories.alphabetically.map do |cat|
         {
-          id: account.id,
-          name: account.name,
-          account_type: account.accountable_type&.underscore,
-          currency: account.currency,
-          institution_name: account.institution_name,
-          card_identifier: account.card_identifier,
-          wallet_card_name: cc&.wallet_card_name,
-          issuer_code: cc&.issuer_code,
-          is_default: account.id == current_resource_owner.default_account_id
+          id: cat.id,
+          name: cat.name,
+          color: cat.color,
+          icon: cat.lucide_icon,
+          parent_id: cat.parent_id
         }
       end
 
-    render json: {
-      family: {
-        id: current_family.id,
-        currency: current_family.currency
-      },
-      categories: categories,
-      accounts: accounts,
-      default_account_id: current_resource_owner.default_account_id
-    }, status: :ok
+      accounts = current_family.accounts
+        .visible
+        .writable_by(current_resource_owner)
+        .includes(:accountable)
+        .alphabetically
+        .map do |account|
+          cc = account.credit_card? ? account.credit_card : nil
+          {
+            id: account.id,
+            name: account.name,
+            account_type: account.accountable_type&.underscore,
+            currency: account.currency,
+            institution_name: account.institution_name,
+            card_identifier: account.card_identifier,
+            wallet_card_name: cc&.wallet_card_name,
+            issuer_code: cc&.issuer_code,
+            is_default: account.id == current_resource_owner.default_account_id
+          }
+        end
+
+      {
+        family: {
+          id: current_family.id,
+          currency: current_family.currency
+        },
+        categories: categories,
+        accounts: accounts,
+        default_account_id: current_resource_owner.default_account_id
+      }
+    end
+
+    render json: payload, status: :ok
   end
 
   # POST /api/v1/ios_shortcuts/expenses

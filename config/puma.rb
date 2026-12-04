@@ -109,6 +109,8 @@ if rails_env == "production"
           "/budgets/#{Budget.date_to_param(Date.current)}",
           "/reports",
           "/accounts",
+          "/credit_cards",
+          "/settings/ios_shortcut",
           "/goals",
           "/receivables",
           "/sales",

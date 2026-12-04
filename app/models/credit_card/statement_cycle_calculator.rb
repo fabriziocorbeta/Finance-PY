@@ -74,26 +74,28 @@ class CreditCard::StatementCycleCalculator
   def cycle_spend_by_currency
     return {} unless account
 
-    rows = account.entries
-      .visible
-      .excluding_split_parents
-      .where(entryable_type: "Transaction", excluded: false, date: current_cycle_start..current_cycle_end)
-      .where("entries.amount > 0")
-      .joins("INNER JOIN transactions ON transactions.id = entries.entryable_id")
-      .where.not(transactions: { kind: Transaction::TRANSFER_KINDS })
-      .group("entries.currency")
-      .sum("entries.amount")
+    @cycle_spend_by_currency ||= begin
+      rows = account.entries
+        .visible
+        .excluding_split_parents
+        .where(entryable_type: "Transaction", excluded: false, date: current_cycle_start..current_cycle_end)
+        .where("entries.amount > 0")
+        .joins("INNER JOIN transactions ON transactions.id = entries.entryable_id")
+        .where.not(transactions: { kind: Transaction::TRANSFER_KINDS })
+        .group("entries.currency")
+        .sum("entries.amount")
 
-    result = rows.each_with_object({}) do |(currency_code, total), hash|
-      code = currency_code.presence || account.currency
-      hash[code] = Money.new(total.to_d, code)
+      result = rows.each_with_object({}) do |(currency_code, total), hash|
+        code = currency_code.presence || account.currency
+        hash[code] = Money.new(total.to_d, code)
+      end
+
+      if result.empty? && account.currency.present?
+        result[account.currency] = Money.new(0, account.currency)
+      end
+
+      result
     end
-
-    if result.empty? && account.currency.present?
-      result[account.currency] = Money.new(0, account.currency)
-    end
-
-    result
   end
 
   # Estimates the unpaid balance from the immediately preceding closed cycle
@@ -101,26 +103,28 @@ class CreditCard::StatementCycleCalculator
   def closed_statement_balance
     return nil unless account
 
-    prev_end = current_cycle_start - 1.day
-    prev_start = if configured?
-      prev_prev_month = prev_end.prev_month
-      clamp_day(prev_prev_month.year, prev_prev_month.month, credit_card.closing_day) + 1.day
-    else
-      prev_end.beginning_of_month
+    @closed_statement_balance ||= begin
+      prev_end = current_cycle_start - 1.day
+      prev_start = if configured?
+        prev_prev_month = prev_end.prev_month
+        clamp_day(prev_prev_month.year, prev_prev_month.month, credit_card.closing_day) + 1.day
+      else
+        prev_end.beginning_of_month
+      end
+
+      closed_charges = sum_entries_in_account_currency(
+        date_range: prev_start..prev_end,
+        positive_only: true
+      )
+
+      payments_since_close = sum_entries_in_account_currency(
+        date_range: (prev_end + 1.day)..reference_date,
+        negative_only: true
+      )
+
+      remaining = [ closed_charges - payments_since_close, 0.to_d ].max
+      Money.new(remaining, account.currency)
     end
-
-    closed_charges = sum_entries_in_account_currency(
-      date_range: prev_start..prev_end,
-      positive_only: true
-    )
-
-    payments_since_close = sum_entries_in_account_currency(
-      date_range: (prev_end + 1.day)..reference_date,
-      negative_only: true
-    )
-
-    remaining = [ closed_charges - payments_since_close, 0.to_d ].max
-    Money.new(remaining, account.currency)
   end
 
   def best_day_advice
@@ -234,15 +238,16 @@ class CreditCard::StatementCycleCalculator
         scope = scope.where("entries.amount < 0")
       end
 
-      scope.sum do |entry|
-        amt = entry.amount.to_d.abs
-        next amt if entry.currency == account.currency
+      grouped_sums = scope.group("entries.currency").sum("ABS(entries.amount)")
+      return 0.to_d if grouped_sums.empty?
 
-        begin
-          Money.new(amt, entry.currency).exchange_to(account.currency, date: entry.date).amount
-        rescue Money::ConversionError, Money::Currency::UnknownCurrencyError
-          amt
-        end
+      foreign_currencies = grouped_sums.keys.compact.reject { |c| c == account.currency }
+      rates = foreign_currencies.any? ? ExchangeRate.rates_for(foreign_currencies, to: account.currency) : {}
+
+      grouped_sums.sum(0.to_d) do |currency_code, total_abs|
+        code = currency_code.presence || account.currency
+        amount = total_abs.to_d
+        code == account.currency ? amount : amount * (rates[code] || 1)
       end
     end
 end
