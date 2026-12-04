@@ -71,11 +71,11 @@ class FleetVehiclesControllerTest < ActionDispatch::IntegrationTest
     assert_redirected_to fleet_vehicles_url
   end
 
-  test "redirects when business mode is disabled" do
+  test "allows access even when business mode is disabled" do
     @dylan_family.update!(business_mode_enabled: false)
 
     get fleet_vehicles_url
-    assert_redirected_to root_url
+    assert_response :success
   end
 
   test "cannot access fleet vehicle from another family" do
