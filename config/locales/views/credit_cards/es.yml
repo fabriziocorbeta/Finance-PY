@@ -1,18 +1,95 @@
 ---
 es:
   credit_cards:
+    banks:
+      custom: Tarjeta personalizada
     edit:
       edit: Editar %{account}
     form:
       annual_fee: Cuota anual
       annual_fee_placeholder: '99'
-      apr: TAE
+      apr: TAE / TEA (%)
       apr_placeholder: '15.99'
       available_credit: Crédito disponible
       available_credit_placeholder: '10000'
+      card_network: Red
+      card_theme: Estilo de tarjeta
+      closing_day: Día de cierre
+      closing_day_placeholder: '15'
+      credit_limit: Límite de crédito
+      credit_limit_placeholder: '15000000'
+      due_day: Día de vencimiento
+      due_day_placeholder: '5'
       expiration_date: Fecha de vencimiento
+      issuer_code: Banco emisor
       minimum_payment: Pago mínimo
       minimum_payment_placeholder: '100'
+      show_chip: Mostrar chip metálico
+      show_chip_hint: Visible en la vista de billetera
+      usage_label: Etiqueta de uso
+      usage_label_placeholder: Ej. Supermercados y combustible
+      usage_label_type: Tipo de uso
+      usage_type_blank: Seleccionar...
+      wallet_card_name: Nombre en Apple Wallet
+      wallet_card_name_placeholder: Ej. Itaú Visa Infinite
+    index:
+      active_cards_count:
+        one: 1 tarjeta activa
+        other: "%{count} tarjetas activas"
+      add_first_card: Agregar mi primera tarjeta
+      configure_closing_hint: Configurá día de cierre y vencimiento
+      edit_card: Editar tarjeta
+      empty_description: Agregá tus tarjetas de bancos de Paraguay o internacionales
+        para controlar tu límite, fechas de cierre y muro de cuotas.
+      empty_title: Todavía no tenés tarjetas registradas
+      gallery_subtitle: Seleccioná una tarjeta para ver su ciclo, cuotas y simulador
+      gallery_title: Mis Tarjetas
+      horizon_months:
+        one: 1 mes
+        other: "%{count} meses"
+      installment_wall_empty: No tenés compras en cuotas activas para los próximos
+        12 meses.
+      installment_wall_subtitle: Proyección consolidada de cuotas activas en todas
+        tus tarjetas
+      installment_wall_title: Muro de Cuotas (12 meses)
+      installment_wall_title_horizon: Muro de Cuotas (%{count} meses)
+      kpi_installments_subtitle: Compromiso mensual en cuotas
+      kpi_monthly_installments: Cuotas del Mes
+      kpi_next_dates: Próximo Cierre / Vto.
+      kpi_total_limit: Línea Total
+      kpi_utilized: Utilizado
+      new_card: Nueva tarjeta
+      no_upcoming_dates: Sin configurar
+      page_title: Tarjetas de Crédito
+      pay_statement: Pagar resumen
+      total_12m_commitment: Compromiso proyectado 12m
+      total_horizon_commitment: Compromiso proyectado %{count}m
+      view_details: Ver detalle
+      wall_clear: Libre
+      wall_installments_count:
+        one: 1 cuota
+        other: "%{count} cuotas"
+    installment_plans:
+      cancel: Cancelar
+    installments:
+      add_button: Nueva compra en cuotas
+      col_actions: Acciones
+      col_description: Descripción
+      col_progress: Progreso
+      col_quota: Cuota mensual
+      col_remaining: Saldo restante
+      delete_confirm: "¿Eliminar este plan de cuotas?"
+      empty: Sin compras en cuotas registradas para esta tarjeta.
+      form:
+        description: Comercio / Descripción
+        description_placeholder: Ej. Shopping del Sol / Notebook
+        installments_count: Cantidad de cuotas
+        interest_rate: Interés anual (%)
+        start_date: Fecha de compra
+        submit: Guardar plan de cuotas
+        total_amount: Monto total
+      subtitle: Registrá compras financiadas para proyectar tu muro de cuotas mensual
+      title: Compras en Cuotas
     new:
       title: Introducir detalles de la tarjeta de crédito
     overview:
@@ -20,6 +97,69 @@ es:
       annual_fee: Cuota anual
       apr: TAE
       available_credit: Crédito disponible
+      closed_badge: A pagar
+      closed_statement: Resumen Cerrado
+      closing_and_due: Cierre / Vto.
+      configure_apr_min: Configurá TAE y pago mínimo
+      credit_limit: Límite de Crédito
+      current_cycle: Ciclo Actual (Abierto)
+      day_pair: Día %{closing} / Día %{due}
+      due_on: Vence el %{date}
+      edit_card: Configurar tarjeta
       expiration_date: Fecha de vencimiento
+      full_payment_option: Pago Total al Cierre
+      min_payment_label: Pago mínimo configurado
       minimum_payment: Pago mínimo
+      minimum_payment_option: Solo Pago Mínimo
+      months_to_payoff:
+        one: 1 mes estimado
+        other: "%{count} meses estimados"
+      multi_currency_hint: Subtotales Gs. + USD se actualizan con tus consumos
+      open_badge: En curso
+      pay_statement: Pagar resumen
+      savings_label: 'Ahorro pagando el total este mes:'
+      simulator_empty: Registrá un saldo adeudado y la TAE/pago mínimo de tu tarjeta
+        para simular el ahorro en intereses.
+      simulator_subtitle: Impacto financiero estimado con tu tasa anual (TEA/TAE) actual
+      simulator_title: 'Simulador: Pago Total vs. Pago Mínimo'
       unknown: Desconocido
+      unlabeled: Sin etiqueta
+      usage_history_empty: Aún no hay cambios registrados en la etiqueta de uso de
+        esta tarjeta.
+      usage_history_subtitle: Cambios en la etiqueta o propósito asignado
+      usage_history_title: Historial de Uso de la Tarjeta
+      zero_interest_hint: 0 intereses • Saldado en 1 mes
+    networks:
+      other: Otra
+    themes:
+      amber: Ámbar
+      crimson: Crimson Matte
+      emerald: Emerald Dark
+      gold: Gold Edition
+      issuer: Color del banco
+      issuer_default: Color del banco emisor
+      midnight: Midnight Blue
+      obsidian: Obsidian Matte
+      platinum: Platinum
+      sapphire: Zafiro
+      slate: Grafito
+      violet: Violeta
+    usage_types:
+      business: Negocio / Empresa
+      daily: Uso diario
+      emergency: Emergencias
+      installments: Cuotas
+      local: Gastos locales
+      personal: Personal
+      subscriptions: Suscripciones
+      travel: Viajes
+    wallet:
+      best_day_tip: Mejor día para comprar
+      closes_in: Cierra en %{days}d
+      closes_today: Cierra hoy
+      default_name: Tarjeta de Crédito
+      due_in: Vence en %{days}d
+      due_today: Vence hoy
+      live_preview: Vista previa de tarjeta
+      no_limit_set: Sin límite
+      utilized: Utilizado

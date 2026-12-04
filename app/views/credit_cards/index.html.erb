@@ -1,0 +1,276 @@
+<%= content_for :page_title, t(".page_title", default: "Tarjetas de Crédito") %>
+<%= content_for :page_actions do %>
+  <%= render DS::Link.new(
+    text: t(".new_card", default: "Nueva tarjeta"),
+    href: new_credit_card_path,
+    icon: "plus",
+    variant: "primary",
+    frame: :modal
+  ) %>
+<% end %>
+
+<%
+  accounts = Array(@credit_card_accounts)
+  totals = @wallet_totals || {}
+  family_currency = Current.family&.currency || "PYG"
+
+  read_val = ->(obj, *keys) {
+    return nil if obj.nil?
+    keys.each do |k|
+      val = obj.is_a?(Hash) ? (obj[k.to_sym] || obj[k.to_s]) : (obj.respond_to?(k) ? obj.public_send(k) : nil)
+      return val unless val.nil?
+    end
+    nil
+  }
+
+  total_limit = read_val.call(totals, :total_limit, :credit_limit)
+  total_used = read_val.call(totals, :total_used, :used, :balance)
+  next_closing_text = read_val.call(totals, :next_closing_label, :next_closing)
+  next_due_text = read_val.call(totals, :next_due_label, :next_due)
+  monthly_installments = read_val.call(totals, :monthly_installments, :installments_this_month)
+
+  if total_limit.nil?
+    total_limit_num = accounts.sum do |acc|
+      cc = acc.credit_card
+      lim = cc&.try(:credit_limit).to_d
+      lim.positive? ? lim : (acc.balance.to_d.abs + cc&.available_credit.to_d)
+    end
+    total_limit = Money.new(total_limit_num, family_currency)
+  end
+
+  if total_used.nil?
+    total_used_num = accounts.sum { |acc| acc.balance.to_d.abs }
+    total_used = Money.new(total_used_num, family_currency)
+  end
+
+  limit_num = total_limit.respond_to?(:amount) ? total_limit.amount.to_d : total_limit.to_d
+  used_num = total_used.respond_to?(:amount) ? total_used.amount.to_d : total_used.to_d
+  overall_util_pct = limit_num.positive? ? ((used_num / limit_num) * 100).round(1) : 0
+
+  wall_raw = @family_installment_wall
+  wall_months = if wall_raw.is_a?(Hash)
+                  wall_raw[:months] || wall_raw["months"] || []
+                elsif wall_raw.is_a?(Array)
+                  wall_raw
+                elsif wall_raw.respond_to?(:months)
+                  wall_raw.months
+                else
+                  []
+                end
+
+  if monthly_installments.nil? && wall_months.any?
+    first_m = wall_months.first
+    monthly_installments = read_val.call(first_m, :total, :amount, :total_amount) || 0
+  end
+  monthly_installments ||= Money.new(0, family_currency)
+%>
+
+<div class="space-y-6 pb-10">
+  <%# Top KPI Row %>
+  <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+    <div class="rounded-xl bg-container shadow-border-xs p-4 space-y-1">
+      <div class="flex items-center justify-between text-secondary text-xs font-medium uppercase tracking-wider">
+        <span><%= t(".kpi_total_limit", default: "Línea Total") %></span>
+        <%= icon "credit-card", size: "sm", class: "text-secondary" %>
+      </div>
+      <p class="text-2xl font-semibold text-primary tabular-nums privacy-sensitive">
+        <%= format_money(total_limit.is_a?(Money) ? total_limit : Money.new(total_limit.to_d, family_currency)) %>
+      </p>
+      <p class="text-xs text-secondary">
+        <%= t(".active_cards_count", count: accounts.size, default: "%{count} tarjetas activas") %>
+      </p>
+    </div>
+
+    <div class="rounded-xl bg-container shadow-border-xs p-4 space-y-1">
+      <div class="flex items-center justify-between text-secondary text-xs font-medium uppercase tracking-wider">
+        <span><%= t(".kpi_utilized", default: "Utilizado") %></span>
+        <%= icon "pie-chart", size: "sm", class: "text-secondary" %>
+      </div>
+      <p class="text-2xl font-semibold text-primary tabular-nums privacy-sensitive">
+        <%= format_money(total_used.is_a?(Money) ? total_used : Money.new(total_used.to_d, family_currency)) %>
+      </p>
+      <div class="flex items-center gap-2">
+        <div class="h-1.5 flex-1 rounded-full bg-surface-inset overflow-hidden">
+          <div class="h-full rounded-full <%= overall_util_pct > 70 ? 'bg-rose-500' : (overall_util_pct >= 30 ? 'bg-amber-400' : 'bg-emerald-500') %>"
+               style="width: <%= overall_util_pct.clamp(0, 100) %>%;"></div>
+        </div>
+        <span class="text-xs font-mono text-secondary"><%= overall_util_pct %>%</span>
+      </div>
+    </div>
+
+    <div class="rounded-xl bg-container shadow-border-xs p-4 space-y-1">
+      <div class="flex items-center justify-between text-secondary text-xs font-medium uppercase tracking-wider">
+        <span><%= t(".kpi_next_dates", default: "Próximo Cierre / Vto.") %></span>
+        <%= icon "calendar", size: "sm", class: "text-secondary" %>
+      </div>
+      <p class="text-lg font-semibold text-primary">
+        <%= next_closing_text.presence || t(".no_upcoming_dates", default: "Sin configurar") %>
+      </p>
+      <p class="text-xs text-secondary">
+        <%= next_due_text.presence || t(".configure_closing_hint", default: "Configura día de cierre y vencimiento") %>
+      </p>
+    </div>
+
+    <div class="rounded-xl bg-container shadow-border-xs p-4 space-y-1">
+      <div class="flex items-center justify-between text-secondary text-xs font-medium uppercase tracking-wider">
+        <span><%= t(".kpi_monthly_installments", default: "Cuotas del Mes") %></span>
+        <%= icon "layers", size: "sm", class: "text-secondary" %>
+      </div>
+      <p class="text-2xl font-semibold text-primary tabular-nums privacy-sensitive">
+        <%= format_money(monthly_installments.is_a?(Money) ? monthly_installments : Money.new(monthly_installments.to_d, family_currency)) %>
+      </p>
+      <p class="text-xs text-secondary">
+        <%= t(".kpi_installments_subtitle", default: "Compromiso mensual en cuotas") %>
+      </p>
+    </div>
+  </div>
+
+  <%# Wallet Cards Gallery %>
+  <section class="space-y-3">
+    <div class="flex items-center justify-between">
+      <h2 class="text-base font-medium text-primary"><%= t(".gallery_title", default: "Mis Tarjetas") %></h2>
+      <span class="text-xs text-secondary"><%= t(".gallery_subtitle", default: "Seleccioná una tarjeta para ver su ciclo, cuotas y simulador") %></span>
+    </div>
+
+    <% if accounts.any? %>
+      <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
+        <% accounts.each do |account| %>
+          <div class="space-y-2">
+            <%= render "credit_cards/wallet_card", account: account, interactive: true %>
+            <div class="flex items-center justify-between px-1">
+              <%= render DS::Link.new(
+                text: t(".view_details", default: "Ver detalle"),
+                href: account_path(account, tab: "overview"),
+                variant: "ghost",
+                size: "sm",
+                icon: "arrow-right",
+                icon_position: :right
+              ) %>
+              <div class="flex items-center gap-1">
+                <%= render DS::Link.new(
+                  text: t(".pay_statement", default: "Pagar resumen"),
+                  href: new_transfer_path(to_account_id: account.id),
+                  variant: "outline",
+                  size: "sm",
+                  frame: :modal
+                ) %>
+                <%= render DS::Link.new(
+                  icon: "pencil",
+                  href: edit_credit_card_path(account),
+                  variant: "icon",
+                  size: "sm",
+                  frame: :modal,
+                  title: t(".edit_card", default: "Editar tarjeta")
+                ) %>
+              </div>
+            </div>
+          </div>
+        <% end %>
+      </div>
+    <% else %>
+      <div class="rounded-2xl bg-container shadow-border-xs p-8 text-center space-y-4">
+        <div class="mx-auto w-12 h-12 rounded-2xl bg-surface-inset flex items-center justify-center">
+          <%= icon "credit-card", size: "lg", class: "text-secondary" %>
+        </div>
+        <div class="space-y-1 max-w-md mx-auto">
+          <h3 class="text-base font-medium text-primary"><%= t(".empty_title", default: "Todavía no tenés tarjetas registradas") %></h3>
+          <p class="text-sm text-secondary"><%= t(".empty_description", default: "Agregá tus tarjetas de bancos de Paraguay o internacionales para controlar tu límite, fechas de cierre y muro de cuotas.") %></p>
+        </div>
+        <%= render DS::Link.new(
+          text: t(".add_first_card", default: "Agregar mi primera tarjeta"),
+          href: new_credit_card_path,
+          variant: "primary",
+          icon: "plus",
+          frame: :modal
+        ) %>
+      </div>
+    <% end %>
+  </section>
+
+  <%# Installment Wall (6 or 12 months) %>
+  <% horizon = (@selected_horizon || 12).to_i %>
+  <section class="rounded-2xl bg-container shadow-border-xs p-5 space-y-4">
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div>
+        <h2 class="text-base font-medium text-primary">
+          <%= t(".installment_wall_title_horizon", count: horizon, default: "Muro de Cuotas (%{count} meses)") %>
+        </h2>
+        <p class="text-xs text-secondary"><%= t(".installment_wall_subtitle", default: "Proyección consolidada de cuotas activas en todas tus tarjetas") %></p>
+      </div>
+      <div class="flex flex-wrap items-center gap-3">
+        <div class="inline-flex items-center gap-1 rounded-lg bg-surface-inset p-1 border border-tertiary">
+          <% [6, 12].each do |h_opt| %>
+            <%= link_to t(".horizon_months", count: h_opt, default: "%{count} meses"),
+                credit_cards_path(horizon: h_opt),
+                class: class_names(
+                  "px-2.5 py-1 rounded-md text-xs font-medium transition-colors",
+                  horizon == h_opt ? "bg-container text-primary shadow-border-xs font-semibold" : "text-secondary hover:text-primary"
+                ) %>
+          <% end %>
+        </div>
+
+        <% if wall_months.any? %>
+          <% total_wall = wall_months.first(horizon).sum { |m| (read_val.call(m, :total, :amount, :total_amount) || 0).to_d } %>
+          <div class="text-right">
+            <span class="text-xs text-secondary block">
+              <%= t(".total_horizon_commitment", count: horizon, default: "Compromiso proyectado %{count}m") %>
+            </span>
+            <span class="text-base font-semibold text-primary font-mono privacy-sensitive">
+              <%= format_money(Money.new(total_wall, family_currency)) %>
+            </span>
+          </div>
+        <% end %>
+      </div>
+    </div>
+
+    <% if wall_months.any? %>
+      <%
+        visible_wall_months = wall_months.first(horizon)
+        max_month_amount = visible_wall_months.map { |m| (read_val.call(m, :total, :amount, :total_amount) || 0).to_d }.max.to_d
+      %>
+      <div class="grid grid-cols-2 sm:grid-cols-4 <%= horizon == 6 ? 'md:grid-cols-6' : 'md:grid-cols-6 lg:grid-cols-12' %> gap-2 pt-2">
+        <% visible_wall_months.each_with_index do |month_entry, idx| %>
+          <%
+            m_amount = (read_val.call(month_entry, :total, :amount, :total_amount) || 0).to_d
+            m_count = (read_val.call(month_entry, :count, :plans_count, :installments_count) || 0).to_i
+            m_label = read_val.call(month_entry, :label, :month_label)
+            if m_label.blank?
+              m_date = read_val.call(month_entry, :month, :date)
+              m_label = m_date ? l(m_date.to_date, format: "%b %y") : l(Date.current.advance(months: idx), format: "%b %y")
+            end
+            height_pct = max_month_amount.positive? ? ((m_amount / max_month_amount) * 100).round(0).clamp(6, 100) : 6
+            bar_tone = if m_amount <= 0
+                         "bg-surface-inset"
+                       elsif idx == 0
+                         "bg-emerald-500"
+                       elsif m_amount >= max_month_amount * 0.8
+                         "bg-amber-500"
+                       else
+                         "bg-emerald-600/80"
+                       end
+          %>
+          <div class="rounded-xl bg-surface-inset/60 border border-tertiary p-2.5 flex flex-col justify-between gap-2">
+            <div class="h-24 flex items-end justify-center px-2">
+              <div class="w-full max-w-[28px] rounded-t-md <%= bar_tone %> transition-all duration-300"
+                   style="height: <%= m_amount.positive? ? height_pct : 8 %>%;"
+                   title="<%= m_label %>: <%= format_money(Money.new(m_amount, family_currency)) %>"></div>
+            </div>
+            <div class="text-center space-y-0.5">
+              <p class="text-[11px] font-medium uppercase text-secondary truncate"><%= m_label %></p>
+              <p class="text-xs font-semibold font-mono text-primary truncate privacy-sensitive">
+                <%= m_amount.positive? ? format_money(Money.new(m_amount, family_currency)) : "—" %>
+              </p>
+              <p class="text-[10px] text-subdued">
+                <%= m_count.positive? ? t(".wall_installments_count", count: m_count, default: "%{count} cuotas") : t(".wall_clear", default: "Libre") %>
+              </p>
+            </div>
+          </div>
+        <% end %>
+      </div>
+    <% else %>
+      <div class="rounded-xl bg-surface-inset p-6 text-center text-sm text-secondary">
+        <%= t(".installment_wall_empty", default: "No tenés compras en cuotas activas para los próximos 12 meses.") %>
+      </div>
+    <% end %>
+  </section>
+</div>

@@ -46,6 +46,9 @@ es:
         additional_currencies_label: Monedas adicionales
         base_currency_badge: Moneda base
         base_currency_label: Moneda base
+        business_mode_hint: Habilita el selector Consolidado / Personal / Negocio y
+          separa activos o tarjetas empresariales.
+        business_mode_label: Modo Personal + Negocio
         country: País
         currencies_more: "+%{count} más"
         currencies_subtitle: Elige qué monedas aparecen en los campos de dinero de
@@ -238,6 +241,8 @@ es:
       general_section_title: General
       guides_label: Guías
       imports_label: Importaciones
+      inventory_label: Inventario
+      ios_shortcuts_label: Apple Pay (iPhone)
       logout: Cerrar sesión
       merchants_label: Comerciantes
       normalization_label: Normalización

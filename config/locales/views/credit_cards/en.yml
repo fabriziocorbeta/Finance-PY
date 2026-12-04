@@ -1,18 +1,93 @@
 ---
 en:
   credit_cards:
+    banks:
+      custom: Custom card
     edit:
       edit: Edit %{account}
     form:
       annual_fee: Annual fee
       annual_fee_placeholder: '99'
-      apr: APR
+      apr: APR (%)
       apr_placeholder: '15.99'
       available_credit: Available credit
       available_credit_placeholder: '10000'
+      card_network: Network
+      card_theme: Card style
+      closing_day: Closing day
+      closing_day_placeholder: '15'
+      credit_limit: Credit limit
+      credit_limit_placeholder: '15000000'
+      due_day: Due day
+      due_day_placeholder: '5'
       expiration_date: Expiration date
+      issuer_code: Issuing bank
       minimum_payment: Minimum payment
       minimum_payment_placeholder: '100'
+      show_chip: Show metallic chip
+      show_chip_hint: Visible on wallet card preview
+      usage_label: Usage label
+      usage_label_placeholder: e.g., Groceries & fuel
+      usage_label_type: Usage type
+      usage_type_blank: Select...
+      wallet_card_name: Apple Wallet name
+      wallet_card_name_placeholder: e.g., Itaú Visa Infinite
+    index:
+      active_cards_count:
+        one: 1 active card
+        other: "%{count} active cards"
+      add_first_card: Add my first card
+      configure_closing_hint: Set closing and due days
+      edit_card: Edit card
+      empty_description: Add your Paraguay or international credit cards to track
+        limits, statement closing dates, and your 12-month installment wall.
+      empty_title: No credit cards added yet
+      gallery_subtitle: Select a card to view its cycle, installments, and payoff simulator
+      gallery_title: My Cards
+      horizon_months:
+        one: 1 month
+        other: "%{count} months"
+      installment_wall_empty: No active installment purchases for the next 12 months.
+      installment_wall_subtitle: Consolidated monthly projection across all your cards
+      installment_wall_title: Installment Wall (12 months)
+      installment_wall_title_horizon: Installment Wall (%{count} months)
+      kpi_installments_subtitle: Monthly installment commitment
+      kpi_monthly_installments: Monthly Installments
+      kpi_next_dates: Next Closing / Due
+      kpi_total_limit: Total Limit
+      kpi_utilized: Utilized
+      new_card: New card
+      no_upcoming_dates: Not configured
+      page_title: Credit Cards
+      pay_statement: Pay statement
+      total_12m_commitment: 12-month projected commitment
+      total_horizon_commitment: "%{count}-month projected commitment"
+      view_details: View details
+      wall_clear: Clear
+      wall_installments_count:
+        one: 1 installment
+        other: "%{count} installments"
+    installment_plans:
+      cancel: Cancel
+    installments:
+      add_button: New installment purchase
+      col_actions: Actions
+      col_description: Description
+      col_progress: Progress
+      col_quota: Monthly quota
+      col_remaining: Remaining
+      delete_confirm: Delete this installment plan?
+      empty: No installment purchases recorded for this card.
+      form:
+        description: Merchant / Description
+        description_placeholder: e.g., Shopping del Sol / Laptop
+        installments_count: Installments
+        interest_rate: Annual interest (%)
+        start_date: Purchase date
+        submit: Save installment plan
+        total_amount: Total amount
+      subtitle: Track financed purchases to project your monthly installment wall
+      title: Installment Purchases
     new:
       title: Enter credit card details
     overview:
@@ -20,6 +95,68 @@ en:
       annual_fee: Annual Fee
       apr: APR
       available_credit: Available Credit
+      closed_badge: Due
+      closed_statement: Closed Statement
+      closing_and_due: Closing / Due
+      configure_apr_min: Set APR and minimum payment
+      credit_limit: Credit Limit
+      current_cycle: Current Cycle (Open)
+      day_pair: Day %{closing} / Day %{due}
+      due_on: Due on %{date}
+      edit_card: Configure card
       expiration_date: Expiration Date
+      full_payment_option: Pay in Full at Closing
+      min_payment_label: Configured minimum payment
       minimum_payment: Minimum Payment
+      minimum_payment_option: Minimum Payment Only
+      months_to_payoff:
+        one: 1 estimated month
+        other: "%{count} estimated months"
+      multi_currency_hint: PYG + USD subtotals update automatically with charges
+      open_badge: Open
+      pay_statement: Pay statement
+      savings_label: 'Interest saved by paying in full this month:'
+      simulator_empty: Enter a balance and your card's APR/minimum payment to simulate
+        interest savings.
+      simulator_subtitle: Estimated financial impact at your current APR
+      simulator_title: 'Simulator: Full Payment vs. Minimum Payment'
       unknown: Unknown
+      unlabeled: Unlabeled
+      usage_history_empty: No usage label changes recorded for this card yet.
+      usage_history_subtitle: History of assigned purpose labels
+      usage_history_title: Card Usage History
+      zero_interest_hint: 0 interest • Paid off in 1 month
+    networks:
+      other: Other
+    themes:
+      amber: Amber
+      crimson: Crimson Matte
+      emerald: Emerald Dark
+      gold: Gold Edition
+      issuer: Issuer color
+      issuer_default: Issuer brand color
+      midnight: Midnight Blue
+      obsidian: Obsidian Matte
+      platinum: Platinum
+      sapphire: Sapphire
+      slate: Slate
+      violet: Violet
+    usage_types:
+      business: Business
+      daily: Daily spend
+      emergency: Emergency
+      installments: Installments
+      local: Local spend
+      personal: Personal
+      subscriptions: Subscriptions
+      travel: Travel
+    wallet:
+      best_day_tip: Best day to buy
+      closes_in: Closes in %{days}d
+      closes_today: Closes today
+      default_name: Credit Card
+      due_in: Due in %{days}d
+      due_today: Due today
+      live_preview: Live card preview
+      no_limit_set: No limit
+      utilized: Utilized

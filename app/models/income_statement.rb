@@ -204,7 +204,13 @@ class IncomeStatement
     end
 
     def included_account_ids
-      @included_account_ids ||= user ? user.finance_accounts.pluck(:id) : nil
+      @included_account_ids ||= if user
+        user.finance_accounts.for_financial_scope(Current.active_financial_scope).pluck(:id)
+      elsif Current.active_financial_scope != "all"
+        family.accounts.visible.for_financial_scope(Current.active_financial_scope).pluck(:id)
+      else
+        nil
+      end
     end
 
     def included_account_ids_hash

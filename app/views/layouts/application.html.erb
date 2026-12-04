@@ -9,6 +9,7 @@ else
   [
     { name: t(".nav.home"), path: root_path, icon: "pie-chart", icon_custom: false, active: page_active?(root_path) },
     { name: t(".nav.transactions"), path: transactions_path, icon: "credit-card", icon_custom: false, active: page_active?(transactions_path) },
+    { name: t(".nav.credit_cards", default: "Tarjetas"), path: credit_cards_path, icon: "wallet", icon_custom: false, active: page_active?(credit_cards_path) },
     { name: t(".nav.investments"), path: investments_path, icon: "trending-up", icon_custom: false, active: page_active?(investments_path) },
     { name: t(".nav.reports"), path: reports_path, icon: "chart-bar", icon_custom: false, active: page_active?(reports_path) },
     { name: t(".nav.budgets"), path: budgets_path, icon: "map", icon_custom: false, active: page_active?(budgets_path) },
@@ -18,7 +19,8 @@ else
   ]
 end %>
 
-<% business_nav_items = if !intro_mode && Current.family.business_mode_enabled?
+<% active_financial_scope = respond_to?(:current_financial_scope) ? current_financial_scope.to_s : "all" %>
+<% business_nav_items = if !intro_mode && Current.family&.business_mode_enabled? && active_financial_scope != "personal"
   [
     { name: "Inventario", path: products_path, icon: "package", icon_custom: false, active: page_active?(products_path) },
     { name: "Ventas", path: sales_path, icon: "receipt", icon_custom: false, active: page_active?(sales_path) },
@@ -49,6 +51,9 @@ end %>
         <div class="mb-2">
           <%= icon("x", as_button: true, data: { action: "app-layout#closeMobileSidebar" }) %>
         </div>
+        <% if Current.family&.business_mode_enabled? %>
+          <%= render "layouts/shared/financial_scope_switcher" %>
+        <% end %>
       <% end %>
 
       <%= turbo_frame_tag "mobile_account_sidebar", data: { lazy_src: sidebar_accounts_path(tab: @account_group_tab) } do %>
@@ -132,6 +137,9 @@ end %>
           <%= yield :sidebar %>
         <% else %>
           <div class="grow">
+            <% if !intro_mode && Current.family&.business_mode_enabled? %>
+              <%= render "layouts/shared/financial_scope_switcher" %>
+            <% end %>
             <%= render "accounts/account_sidebar_tabs", family: Current.family, active_tab: @account_group_tab %>
           </div>
 

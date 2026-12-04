@@ -42,6 +42,8 @@ class UI::AccountPage < ApplicationComponent
       [ :activity, :holdings ]
     when "Property", "Vehicle", "Loan", "Receivable"
       [ :activity, :overview ]
+    when "CreditCard"
+      [ :overview, :activity ]
     else
       [ :activity ]
     end
@@ -70,7 +72,7 @@ class UI::AccountPage < ApplicationComponent
       activity_feed
     when :holdings, :overview
       # Accountable is responsible for implementing the partial in the correct folder
-      render "#{account.accountable_type.downcase.pluralize}/tabs/#{tab}", account: account
+      render "#{account.accountable_type.underscore.pluralize}/tabs/#{tab}", account: account
     end
   end
 end

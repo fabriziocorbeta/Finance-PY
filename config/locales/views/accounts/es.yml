@@ -48,6 +48,9 @@ es:
       balance: Saldo actual
       card_identifier_label: Últimos 4 dígitos de la tarjeta
       card_identifier_placeholder: ej. 2269
+      financial_scope_business: Negocio
+      financial_scope_label: Ámbito financiero
+      financial_scope_personal: Personal
       institution_domain_label: Dominio de la institución
       institution_domain_placeholder: ej. chase.com
       institution_name_label: Nombre de la institución
@@ -75,6 +78,9 @@ es:
         title: "¿Cómo te gustaría añadirla?"
       title: "¿Qué te gustaría añadir?"
     not_authorized: No tenés permiso para gestionar esta cuenta
+    scopes:
+      business: Negocio
+      personal: Personal
     select_provider:
       already_linked: La cuenta ya está vinculada a un proveedor
       description: Elige qué proveedor quieres usar para vincular %{account_name}

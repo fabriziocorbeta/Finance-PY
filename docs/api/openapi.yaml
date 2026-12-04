@@ -383,12 +383,376 @@ components:
         institution_domain:
           type: string
           nullable: true
+        card_identifier:
+          type: string
+          nullable: true
+        financial_scope:
+          type: string
+          enum:
+          - personal
+          - business
+        credit_card:
+          "$ref": "#/components/schemas/CreditCardDetail"
+          nullable: true
         created_at:
           type: string
           format: date-time
         updated_at:
           type: string
           format: date-time
+    CreditCardUsageHistoryItem:
+      type: object
+      required:
+      - id
+      - label
+      - label_type
+      - started_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        label:
+          type: string
+        label_type:
+          type: string
+          enum:
+          - personal
+          - business
+          - local
+        started_at:
+          type: string
+          format: date-time
+        ended_at:
+          type: string
+          format: date-time
+          nullable: true
+        changed_by:
+          type: string
+          nullable: true
+    InstallmentPlan:
+      type: object
+      required:
+      - id
+      - merchant
+      - total_amount
+      - currency
+      - installments_count
+      - paid_installments
+      - installment_amount
+      - start_date
+      - status
+      properties:
+        id:
+          type: string
+          format: uuid
+        merchant:
+          type: string
+        description:
+          type: string
+          nullable: true
+        total_amount:
+          type: number
+        currency:
+          type: string
+        installments_count:
+          type: integer
+          minimum: 1
+        paid_installments:
+          type: integer
+          minimum: 0
+        installment_amount:
+          type: number
+        interest_rate:
+          type: number
+          nullable: true
+        start_date:
+          type: string
+          format: date
+        status:
+          type: string
+          enum:
+          - active
+          - completed
+          - cancelled
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    InstallmentPlanResponse:
+      type: object
+      required:
+      - data
+      properties:
+        data:
+          "$ref": "#/components/schemas/InstallmentPlan"
+    InstallmentPlanCollection:
+      type: object
+      required:
+      - data
+      - projection
+      properties:
+        data:
+          type: array
+          items:
+            "$ref": "#/components/schemas/InstallmentPlan"
+        projection:
+          type: object
+          required:
+          - horizon_months
+          - active_plans_count
+          - totals_by_currency
+          - months
+          properties:
+            horizon_months:
+              type: integer
+            active_plans_count:
+              type: integer
+            totals_by_currency:
+              type: object
+              additionalProperties:
+                type: number
+            months:
+              type: array
+              items:
+                type: object
+                required:
+                - month
+                - totals_by_currency
+                - items_count
+                properties:
+                  month:
+                    type: string
+                  totals_by_currency:
+                    type: object
+                    additionalProperties:
+                      type: number
+                  items_count:
+                    type: integer
+    CreditCardDetail:
+      type: object
+      properties:
+        available_credit:
+          type: number
+          nullable: true
+        credit_limit:
+          type: number
+          nullable: true
+        calculated_available_credit:
+          type: number
+          nullable: true
+        used_credit:
+          type: number
+          nullable: true
+        utilization_percentage:
+          type: number
+          nullable: true
+        minimum_payment:
+          type: number
+          nullable: true
+        apr:
+          type: number
+          nullable: true
+        annual_fee:
+          type: number
+          nullable: true
+        expiration_date:
+          type: string
+          format: date
+          nullable: true
+        closing_day:
+          type: integer
+          nullable: true
+        due_day:
+          type: integer
+          nullable: true
+        days_until_closing:
+          type: integer
+          nullable: true
+        next_due_date:
+          type: string
+          format: date
+          nullable: true
+        days_until_due:
+          type: integer
+          nullable: true
+        issuer_code:
+          type: string
+          nullable: true
+        card_network:
+          type: string
+          nullable: true
+        card_theme:
+          type: string
+          nullable: true
+        wallet_card_name:
+          type: string
+          nullable: true
+        usage_label:
+          type: string
+          nullable: true
+        usage_label_type:
+          type: string
+          nullable: true
+        show_chip:
+          type: boolean
+        active_installment_plans_count:
+          type: integer
+        installment_plans:
+          type: array
+          items:
+            "$ref": "#/components/schemas/InstallmentPlan"
+        usage_history:
+          type: array
+          items:
+            "$ref": "#/components/schemas/CreditCardUsageHistoryItem"
+    IosShortcutMetadataResponse:
+      type: object
+      required:
+      - family
+      - categories
+      - accounts
+      properties:
+        family:
+          type: object
+          required:
+          - id
+          - currency
+          properties:
+            id:
+              type: string
+              format: uuid
+            currency:
+              type: string
+        categories:
+          type: array
+          items:
+            type: object
+            required:
+            - id
+            - name
+            - color
+            - icon
+            properties:
+              id:
+                type: string
+                format: uuid
+              name:
+                type: string
+              color:
+                type: string
+              icon:
+                type: string
+              parent_id:
+                type: string
+                format: uuid
+                nullable: true
+        accounts:
+          type: array
+          items:
+            type: object
+            required:
+            - id
+            - name
+            - currency
+            - is_default
+            properties:
+              id:
+                type: string
+                format: uuid
+              name:
+                type: string
+              account_type:
+                type: string
+                nullable: true
+              currency:
+                type: string
+              institution_name:
+                type: string
+                nullable: true
+              card_identifier:
+                type: string
+                nullable: true
+              wallet_card_name:
+                type: string
+                nullable: true
+              issuer_code:
+                type: string
+                nullable: true
+              is_default:
+                type: boolean
+        default_account_id:
+          type: string
+          format: uuid
+          nullable: true
+    IosShortcutExpenseResponse:
+      type: object
+      required:
+      - received
+      - duplicate
+      - account
+      - notification_summary
+      properties:
+        received:
+          type: boolean
+        duplicate:
+          type: boolean
+        entry_id:
+          type: string
+          format: uuid
+          nullable: true
+        transaction_id:
+          type: string
+          format: uuid
+          nullable: true
+        account:
+          type: object
+          required:
+          - id
+          - name
+          - currency
+          properties:
+            id:
+              type: string
+              format: uuid
+            name:
+              type: string
+            currency:
+              type: string
+            wallet_card_name:
+              type: string
+              nullable: true
+            available_credit:
+              type: number
+              nullable: true
+            available_credit_formatted:
+              type: string
+              nullable: true
+        amount_formatted:
+          type: string
+          nullable: true
+        merchant:
+          type: string
+          nullable: true
+        category:
+          type: object
+          nullable: true
+          properties:
+            id:
+              type: string
+              format: uuid
+            name:
+              type: string
+        categorization_level:
+          type: string
+          nullable: true
+        installment_plan_id:
+          type: string
+          format: uuid
+          nullable: true
+        notification_summary:
+          type: string
     AccountCollection:
       type: object
       required:
@@ -2623,6 +2987,16 @@ paths:
         description: Include disabled accounts in the response. Defaults to false.
         schema:
           type: boolean
+      - name: financial_scope
+        in: query
+        required: false
+        description: Filter accounts by financial scope (all, personal, business). Defaults to all.
+        schema:
+          type: string
+          enum:
+          - all
+          - personal
+          - business
       responses:
         '200':
           description: accounts paginated
@@ -2671,6 +3045,120 @@ paths:
             application/json:
               schema:
                 "$ref": "#/components/schemas/ErrorResponse"
+        '404':
+          description: account not found
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+    patch:
+      summary: Update an account
+      tags:
+      - Accounts
+      security:
+      - apiKeyAuth: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                account:
+                  type: object
+                  properties:
+                    name:
+                      type: string
+                    balance:
+                      type: number
+                    currency:
+                      type: string
+                    institution_name:
+                      type: string
+                    notes:
+                      type: string
+                    is_active:
+                      type: boolean
+                    card_identifier:
+                      type: string
+                    financial_scope:
+                      type: string
+                      enum:
+                      - personal
+                      - business
+                    accountable_attributes:
+                      type: object
+                      properties:
+                        credit_limit:
+                          type: number
+                        available_credit:
+                          type: number
+                        minimum_payment:
+                          type: number
+                        apr:
+                          type: number
+                        annual_fee:
+                          type: number
+                        expiration_date:
+                          type: string
+                          format: date
+                        closing_day:
+                          type: integer
+                        due_day:
+                          type: integer
+                        issuer_code:
+                          type: string
+                        card_network:
+                          type: string
+                        card_theme:
+                          type: string
+                        wallet_card_name:
+                          type: string
+                        usage_label:
+                          type: string
+                        usage_label_type:
+                          type: string
+                          enum:
+                          - personal
+                          - business
+                          - local
+                          - daily
+                          - installments
+                          - subscriptions
+                          - travel
+                          - emergency
+                          - store
+                          - person
+                        show_chip:
+                          type: boolean
+      responses:
+        '200':
+          description: account updated
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/AccountDetail"
+        '404':
+          description: account not found
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+    delete:
+      summary: Delete an account
+      tags:
+      - Accounts
+      security:
+      - apiKeyAuth: []
+      responses:
+        '200':
+          description: account scheduled for deletion
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
         '404':
           description: account not found
           content:
@@ -7195,6 +7683,340 @@ paths:
                 "$ref": "#/components/schemas/ErrorResponse"
         '404':
           description: purchase order not found
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+  "/api/v1/accounts/{account_id}/installment_plans":
+    parameters:
+    - name: account_id
+      in: path
+      required: true
+      description: Credit card Account ID
+      schema:
+        type: string
+        format: uuid
+    get:
+      summary: List installment plans for a credit card account
+      tags:
+      - Credit Card Installment Plans
+      security:
+      - apiKeyAuth: []
+      parameters:
+      - name: months
+        in: query
+        required: false
+        description: 'Projection horizon in months (default: 12, max: 24)'
+        schema:
+          type: integer
+      - name: include_completed
+        in: query
+        required: false
+        description: 'Include completed or cancelled plans (default: false)'
+        schema:
+          type: boolean
+      responses:
+        '200':
+          description: installment plans listed
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/InstallmentPlanCollection"
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '404':
+          description: credit card account not found
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+    post:
+      summary: Create an installment plan on a credit card account
+      tags:
+      - Credit Card Installment Plans
+      security:
+      - apiKeyAuth: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                installment_plan:
+                  type: object
+                  required:
+                  - merchant
+                  - total_amount
+                  - installments_count
+                  properties:
+                    merchant:
+                      type: string
+                    merchant_name:
+                      type: string
+                    description:
+                      type: string
+                      nullable: true
+                    total_amount:
+                      type: number
+                    currency:
+                      type: string
+                    installments_count:
+                      type: integer
+                      minimum: 1
+                    total_installments:
+                      type: integer
+                      minimum: 1
+                    paid_installments:
+                      type: integer
+                      minimum: 0
+                    installment_amount:
+                      type: number
+                    interest_rate:
+                      type: number
+                      minimum: 0
+                    start_date:
+                      type: string
+                      format: date
+      responses:
+        '201':
+          description: installment plan created
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/InstallmentPlanResponse"
+        '422':
+          description: validation failed
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+  "/api/v1/accounts/{account_id}/installment_plans/{id}":
+    parameters:
+    - name: account_id
+      in: path
+      required: true
+      description: Credit card Account ID
+      schema:
+        type: string
+        format: uuid
+    - name: id
+      in: path
+      required: true
+      description: Installment Plan ID
+      schema:
+        type: string
+        format: uuid
+    patch:
+      summary: Update an installment plan
+      tags:
+      - Credit Card Installment Plans
+      security:
+      - apiKeyAuth: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                installment_plan:
+                  type: object
+                  properties:
+                    merchant:
+                      type: string
+                    merchant_name:
+                      type: string
+                    description:
+                      type: string
+                      nullable: true
+                    total_amount:
+                      type: number
+                    currency:
+                      type: string
+                    installments_count:
+                      type: integer
+                      minimum: 1
+                    total_installments:
+                      type: integer
+                      minimum: 1
+                    paid_installments:
+                      type: integer
+                      minimum: 0
+                    installment_amount:
+                      type: number
+                    interest_rate:
+                      type: number
+                      minimum: 0
+                    start_date:
+                      type: string
+                      format: date
+                    status:
+                      type: string
+                      enum:
+                      - active
+                      - completed
+                      - cancelled
+      responses:
+        '200':
+          description: installment plan updated
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/InstallmentPlanResponse"
+        '404':
+          description: installment plan not found
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+    delete:
+      summary: Delete an installment plan
+      tags:
+      - Credit Card Installment Plans
+      security:
+      - apiKeyAuth: []
+      responses:
+        '200':
+          description: installment plan deleted
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/DeleteResponse"
+        '404':
+          description: installment plan not found
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+  "/api/v1/ios_shortcuts/metadata":
+    get:
+      summary: Retrieve categories and Apple Wallet card mappings for iOS Shortcuts
+      tags:
+      - iOS Shortcuts
+      security:
+      - apiKeyAuth: []
+      responses:
+        '200':
+          description: metadata retrieved
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/IosShortcutMetadataResponse"
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '403':
+          description: insufficient scope
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+  "/api/v1/ios_shortcuts/expenses":
+    post:
+      summary: Record an Apple Pay or iOS Shortcut purchase
+      tags:
+      - iOS Shortcuts
+      security:
+      - apiKeyAuth: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - amount
+              properties:
+                account_id:
+                  type: string
+                  format: uuid
+                  description: Optional explicit target account ID
+                wallet_card_name:
+                  type: string
+                  description: Apple Wallet card name (Shortcut Card or Name input)
+                card_identifier:
+                  type: string
+                  description: Optional 4-digit card ending
+                institution_name:
+                  type: string
+                  description: Optional institution fallback
+                amount:
+                  type: string
+                  description: Amount string or number (e.g. "Gs. 35.000", "$12.50")
+                currency:
+                  type: string
+                  description: Optional ISO currency code override
+                merchant:
+                  type: string
+                  description: Merchant name from Apple Pay
+                item:
+                  type: string
+                  nullable: true
+                category_id:
+                  type: string
+                  format: uuid
+                  nullable: true
+                category_name:
+                  type: string
+                  nullable: true
+                notes:
+                  type: string
+                  nullable: true
+                timestamp:
+                  type: string
+                  format: date-time
+                  nullable: true
+                installments:
+                  type: integer
+                  minimum: 1
+                  nullable: true
+                latitude:
+                  type: number
+                  nullable: true
+                longitude:
+                  type: number
+                  nullable: true
+                device:
+                  type: string
+                  nullable: true
+                ai_categorize:
+                  type: boolean
+                  nullable: true
+                external_id:
+                  type: string
+                  nullable: true
+      responses:
+        '201':
+          description: Apple Pay purchase recorded
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/IosShortcutExpenseResponse"
+        '200':
+          description: duplicate Apple Pay purchase ignored idempotently
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/IosShortcutExpenseResponse"
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '403':
+          description: insufficient scope
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '422':
+          description: unprocessable entity
           content:
             application/json:
               schema:

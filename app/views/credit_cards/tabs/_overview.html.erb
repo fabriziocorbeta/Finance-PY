@@ -1,0 +1,297 @@
+<%# locals: (account:) %>
+
+<%
+  cc = account.credit_card
+  read_attr = ->(obj, *keys) {
+    return nil if obj.nil?
+    keys.each do |k|
+      val = obj.is_a?(Hash) ? (obj[k.to_sym] || obj[k.to_s]) : (obj.respond_to?(k) ? obj.public_send(k) : nil)
+      return val unless val.nil?
+    end
+    nil
+  }
+
+  cycle_data = if defined?(CreditCard::StatementCycleCalculator) && cc
+                 begin
+                   calc = begin
+                     CreditCard::StatementCycleCalculator.new(account)
+                   rescue ArgumentError
+                     CreditCard::StatementCycleCalculator.new(credit_card: cc)
+                   end
+                   calc.respond_to?(:call) ? calc.call : calc
+                 rescue StandardError
+                   nil
+                 end
+               end
+
+  open_cycle_totals = read_attr.call(cycle_data, :current_cycle_totals, :open_cycle_totals, :open_totals) || {}
+  closed_statement = read_attr.call(cycle_data, :closed_statement, :last_statement, :closed_totals) || {}
+  current_cycle_start = read_attr.call(cycle_data, :current_cycle_start, :cycle_start)
+  current_cycle_end = read_attr.call(cycle_data, :current_cycle_end, :cycle_end, :closing_date)
+
+  payoff_sim = if defined?(CreditCard::PayoffSimulator) && cc
+                 begin
+                   sim = begin
+                     CreditCard::PayoffSimulator.new(account)
+                   rescue ArgumentError
+                     CreditCard::PayoffSimulator.new(credit_card: cc)
+                   end
+                   sim.respond_to?(:call) ? sim.call : sim
+                 rescue StandardError
+                   nil
+                 end
+               end
+
+  usage_history = if cc&.respond_to?(:usage_history)
+                    cc.usage_history
+                  elsif cc&.respond_to?(:credit_card_usage_histories)
+                    cc.credit_card_usage_histories.order(created_at: :desc)
+                  else
+                    []
+                  end
+%>
+
+<div class="space-y-6">
+  <%# Hero Card + Quick Actions + Cycle Metrics %>
+  <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+    <div class="lg:col-span-5 space-y-3">
+      <%= render "credit_cards/wallet_card", account: account, interactive: false, cycle_summary: cycle_data %>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <%= render DS::Link.new(
+          text: t("credit_cards.overview.pay_statement", default: "Pagar resumen"),
+          href: new_transfer_path(to_account_id: account.id),
+          variant: "primary",
+          icon: "arrow-right-left",
+          frame: :modal,
+          class: "flex-1 justify-center"
+        ) %>
+        <%= render DS::Link.new(
+          text: t("credit_cards.overview.edit_card", default: "Configurar tarjeta"),
+          href: edit_credit_card_path(account),
+          variant: "outline",
+          icon: "settings-2",
+          frame: :modal
+        ) %>
+      </div>
+    </div>
+
+    <div class="lg:col-span-7 space-y-4">
+      <%# Current Cycle Multi-Currency (PYG + USD) & Closed Statement %>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div class="rounded-xl bg-container shadow-border-xs p-4 space-y-2">
+          <div class="flex items-center justify-between">
+            <h4 class="text-xs font-medium uppercase tracking-wider text-secondary">
+              <%= t("credit_cards.overview.current_cycle", default: "Ciclo Actual (Abierto)") %>
+            </h4>
+            <%= render DS::Pill.new(label: t("credit_cards.overview.open_badge", default: "En curso"), tone: :info, marker: false) %>
+          </div>
+
+          <% if open_cycle_totals.is_a?(Hash) && open_cycle_totals.any? %>
+            <div class="space-y-1">
+              <% open_cycle_totals.each do |curr, amt| %>
+                <p class="text-lg font-semibold text-primary font-mono privacy-sensitive">
+                  <%= format_money(amt.is_a?(Money) ? amt : Money.new(amt.to_d, curr.to_s)) %>
+                </p>
+              <% end %>
+            </div>
+          <% else %>
+            <p class="text-xl font-semibold text-primary font-mono privacy-sensitive">
+              <%= format_money(account.balance_money) %>
+            </p>
+            <p class="text-xs text-secondary"><%= t("credit_cards.overview.multi_currency_hint", default: "Subtotales Gs. + USD se actualizan con tus consumos") %></p>
+          <% end %>
+
+          <% if current_cycle_start && current_cycle_end %>
+            <p class="text-xs text-secondary">
+              <%= l(current_cycle_start.to_date, format: :short) %> – <%= l(current_cycle_end.to_date, format: :short) %>
+            </p>
+          <% end %>
+        </div>
+
+        <div class="rounded-xl bg-container shadow-border-xs p-4 space-y-2">
+          <div class="flex items-center justify-between">
+            <h4 class="text-xs font-medium uppercase tracking-wider text-secondary">
+              <%= t("credit_cards.overview.closed_statement", default: "Resumen Cerrado") %>
+            </h4>
+            <%= render DS::Pill.new(label: t("credit_cards.overview.closed_badge", default: "A pagar"), tone: :warning, marker: false) %>
+          </div>
+
+          <% closed_total = read_attr.call(closed_statement, :total, :amount, :balance) %>
+          <% if closed_total.present? %>
+            <p class="text-xl font-semibold text-primary font-mono privacy-sensitive">
+              <%= format_money(closed_total.is_a?(Money) ? closed_total : Money.new(closed_total.to_d, account.currency)) %>
+            </p>
+            <% closed_due = read_attr.call(closed_statement, :due_date) %>
+            <% if closed_due %>
+              <p class="text-xs text-secondary">
+                <%= t("credit_cards.overview.due_on", date: l(closed_due.to_date, format: :short), default: "Vence el %{date}") %>
+              </p>
+            <% end %>
+          <% else %>
+            <p class="text-xl font-semibold text-primary font-mono privacy-sensitive">
+              <%= format_money(cc&.minimum_payment_money || Money.new(0, account.currency)) %>
+            </p>
+            <p class="text-xs text-secondary">
+              <%= t("credit_cards.overview.min_payment_label", default: "Pago mínimo configurado") %>
+            </p>
+          <% end %>
+        </div>
+      </div>
+
+      <%# Key Credit Card Attributes Grid %>
+      <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+        <%= summary_card title: t("credit_cards.overview.credit_limit", default: "Límite de Crédito") do %>
+          <%= cc&.try(:credit_limit).present? ? format_money(Money.new(cc.credit_limit, account.currency)) : t("credit_cards.overview.unknown", default: "Desconocido") %>
+        <% end %>
+
+        <%= summary_card title: t("credit_cards.overview.available_credit") do %>
+          <%= format_money(cc&.available_credit_money) || t("credit_cards.overview.unknown") %>
+        <% end %>
+
+        <%= summary_card title: t("credit_cards.overview.minimum_payment") do %>
+          <%= format_money(cc&.minimum_payment_money || Money.new(0, account.currency)) %>
+        <% end %>
+
+        <%= summary_card title: t("credit_cards.overview.apr") do %>
+          <%= cc&.apr ? number_to_percentage(cc.apr, precision: 2) : t("credit_cards.overview.unknown") %>
+        <% end %>
+
+        <%= summary_card title: t("credit_cards.overview.closing_and_due", default: "Cierre / Vto.") do %>
+          <% if cc&.try(:closing_day).present? || cc&.try(:due_day).present? %>
+            <%= t("credit_cards.overview.day_pair", closing: cc.try(:closing_day) || "-", due: cc.try(:due_day) || "-", default: "Día %{closing} / Día %{due}") %>
+          <% else %>
+            <%= t("credit_cards.overview.unknown") %>
+          <% end %>
+        <% end %>
+
+        <%= summary_card title: t("credit_cards.overview.annual_fee") do %>
+          <%= format_money(cc&.annual_fee_money || Money.new(0, account.currency)) %>
+        <% end %>
+      </div>
+    </div>
+  </div>
+
+  <%# Installment Plans Section %>
+  <%= render "credit_cards/installment_plans_section", account: account %>
+
+  <%# Payoff Simulator (Pago Total vs Pago Mínimo) & Usage History %>
+  <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+    <%# Payoff Simulator %>
+    <section class="rounded-2xl bg-container shadow-border-xs p-5 space-y-4">
+      <div class="flex items-center justify-between gap-2">
+        <div>
+          <h3 class="text-base font-medium text-primary"><%= t("credit_cards.overview.simulator_title", default: "Simulador: Pago Total vs. Pago Mínimo") %></h3>
+          <p class="text-xs text-secondary"><%= t("credit_cards.overview.simulator_subtitle", default: "Impacto financiero estimado con tu tasa anual (TEA/TAE) actual") %></p>
+        </div>
+        <%= icon "calculator", size: "md", class: "text-secondary" %>
+      </div>
+
+      <%
+        min_months = read_attr.call(payoff_sim, :minimum_months, :months_with_minimum)
+        min_interest = read_attr.call(payoff_sim, :minimum_interest, :total_interest_minimum)
+        min_total = read_attr.call(payoff_sim, :minimum_total_paid, :total_paid_minimum)
+        savings = read_attr.call(payoff_sim, :interest_savings, :savings) || min_interest
+        current_debt = account.balance.to_d.abs
+      %>
+
+      <% if current_debt.positive? && (payoff_sim.present? || cc&.apr.present?) %>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div class="rounded-xl bg-emerald-500/10 border border-emerald-500/25 p-4 space-y-1.5">
+            <p class="text-xs font-medium uppercase tracking-wider text-emerald-700 theme-dark:text-emerald-300">
+              <%= t("credit_cards.overview.full_payment_option", default: "Pago Total al Cierre") %>
+            </p>
+            <p class="text-xl font-semibold text-primary font-mono privacy-sensitive">
+              <%= format_money(Money.new(current_debt, account.currency)) %>
+            </p>
+            <p class="text-xs text-emerald-700 theme-dark:text-emerald-300">
+              <%= t("credit_cards.overview.zero_interest_hint", default: "0 intereses • Saldado en 1 mes") %>
+            </p>
+          </div>
+
+          <div class="rounded-xl bg-amber-500/10 border border-amber-500/25 p-4 space-y-1.5">
+            <p class="text-xs font-medium uppercase tracking-wider text-amber-700 theme-dark:text-amber-300">
+              <%= t("credit_cards.overview.minimum_payment_option", default: "Solo Pago Mínimo") %>
+            </p>
+            <p class="text-xl font-semibold text-primary font-mono privacy-sensitive">
+              <% if min_total.present? %>
+                <%= format_money(min_total.is_a?(Money) ? min_total : Money.new(min_total.to_d, account.currency)) %>
+              <% else %>
+                <%= t("credit_cards.overview.unknown") %>
+              <% end %>
+            </p>
+            <p class="text-xs text-amber-700 theme-dark:text-amber-300">
+              <% if min_months.present? %>
+                <%= t("credit_cards.overview.months_to_payoff", count: min_months, default: "%{count} meses estimados") %>
+              <% else %>
+                <%= t("credit_cards.overview.configure_apr_min", default: "Configurá TAE y pago mínimo") %>
+              <% end %>
+            </p>
+          </div>
+        </div>
+
+        <% if savings.present? && savings.to_d.positive? %>
+          <div class="rounded-xl bg-surface-inset p-3 flex items-center justify-between gap-3">
+            <div class="flex items-center gap-2 text-xs text-secondary">
+              <%= icon "piggy-bank", size: "sm", class: "text-emerald-500" %>
+              <span><%= t("credit_cards.overview.savings_label", default: "Ahorro pagando el total este mes:") %></span>
+            </div>
+            <span class="text-sm font-semibold font-mono text-emerald-600 theme-dark:text-emerald-400 privacy-sensitive">
+              <%= format_money(savings.is_a?(Money) ? savings : Money.new(savings.to_d, account.currency)) %>
+            </span>
+          </div>
+        <% end %>
+      <% else %>
+        <div class="rounded-xl bg-surface-inset p-4 text-xs text-secondary">
+          <%= t("credit_cards.overview.simulator_empty", default: "Registrá un saldo adeudado y la TAE/pago mínimo de tu tarjeta para simular el ahorro en intereses.") %>
+        </div>
+      <% end %>
+    </section>
+
+    <%# Usage History %>
+    <section class="rounded-2xl bg-container shadow-border-xs p-5 space-y-4">
+      <div class="flex items-center justify-between gap-2">
+        <div>
+          <h3 class="text-base font-medium text-primary"><%= t("credit_cards.overview.usage_history_title", default: "Historial de Uso de la Tarjeta") %></h3>
+          <p class="text-xs text-secondary"><%= t("credit_cards.overview.usage_history_subtitle", default: "Cambios en la etiqueta o propósito asignado") %></p>
+        </div>
+        <%= icon "history", size: "md", class: "text-secondary" %>
+      </div>
+
+      <% if usage_history.present? && usage_history.any? %>
+        <ul class="space-y-2.5">
+          <% usage_history.each do |entry| %>
+            <%
+              h_label = read_attr.call(entry, :usage_label, :label)
+              h_type = read_attr.call(entry, :usage_label_type, :label_type)
+              h_date = read_attr.call(entry, :changed_at, :created_at)
+              h_notes = read_attr.call(entry, :notes, :note)
+            %>
+            <li class="flex items-start justify-between gap-3 rounded-xl bg-surface-inset/60 border border-tertiary px-3.5 py-2.5">
+              <div class="space-y-0.5 min-w-0">
+                <div class="flex items-center gap-2">
+                  <span class="text-sm font-medium text-primary truncate"><%= h_label.presence || t("credit_cards.overview.unlabeled", default: "Sin etiqueta") %></span>
+                  <% if h_type.present? %>
+                    <%= render DS::Pill.new(label: h_type.to_s.humanize, tone: :neutral, marker: false) %>
+                  <% end %>
+                </div>
+                <% if h_notes.present? %>
+                  <p class="text-xs text-secondary"><%= h_notes %></p>
+                <% end %>
+              </div>
+              <% if h_date.present? %>
+                <span class="text-xs text-secondary whitespace-nowrap shrink-0">
+                  <%= l(h_date.to_date, format: :short) %>
+                </span>
+              <% end %>
+            </li>
+          <% end %>
+        </ul>
+      <% else %>
+        <div class="rounded-xl bg-surface-inset p-4 text-xs text-secondary">
+          <%= t("credit_cards.overview.usage_history_empty", default: "Aún no hay cambios registrados en la etiqueta de uso de esta tarjeta.") %>
+        </div>
+      <% end %>
+    </section>
+  </div>
+</div>

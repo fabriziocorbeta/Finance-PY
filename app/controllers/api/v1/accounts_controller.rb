@@ -16,13 +16,17 @@ class Api::V1::AccountsController < Api::V1::BaseController
     "Crypto" => [ :subtype, :tax_treatment ],
     "Vehicle" => [ :make, :model, :year, :mileage_value, :mileage_unit ],
     "OtherAsset" => [],
-    "CreditCard" => [ :available_credit, :minimum_payment, :apr, :annual_fee, :expiration_date ],
+    "CreditCard" => [
+      :available_credit, :credit_limit, :minimum_payment, :apr, :annual_fee, :expiration_date,
+      :closing_day, :due_day, :issuer_code, :card_network, :card_theme,
+      :wallet_card_name, :usage_label, :usage_label_type, :show_chip
+    ],
     "Loan" => [ :subtype, :rate_type, :interest_rate, :term_months, :initial_balance, :amortization_method, :payment_due_day, :reminder_days_before, :reminder_enabled ]
   }.freeze
 
   # Ensure proper scope authorization for read access
   before_action :ensure_read_scope, only: %i[index show balance_series]
-  before_action :ensure_write_scope, only: :create
+  before_action :ensure_write_scope, only: %i[create update destroy]
 
   def create
     accountable_type = params.dig(:account, :accountable_type).presence || params[:accountable_type].to_s
@@ -111,6 +115,83 @@ class Api::V1::AccountsController < Api::V1::BaseController
     }, status: :internal_server_error
   end
 
+  def update
+    unless valid_uuid?(params[:id])
+      return render json: { error: "not_found", message: "Account not found" }, status: :not_found
+    end
+
+    @account = current_family.accounts.writable_by(current_resource_owner).find(params[:id])
+    attrs = update_params(@account)
+
+    if attrs[:balance].present? && attrs[:balance].to_d != @account.balance
+      result = @account.set_current_balance(attrs[:balance].to_d)
+      unless result.success?
+        return render json: {
+          error: "validation_failed",
+          message: "Account balance could not be updated",
+          errors: [ result.error_message ]
+        }, status: :unprocessable_entity
+      end
+    end
+
+    remaining = attrs.except(:balance)
+    if remaining[:accountable_attributes].present? && @account.accountable.present?
+      remaining = remaining.merge(
+        accountable_attributes: remaining[:accountable_attributes].merge(id: @account.accountable_id)
+      )
+    end
+
+    if remaining.present? && !@account.update(remaining)
+      return render json: {
+        error: "validation_failed",
+        message: "Account could not be updated",
+        errors: @account.errors.full_messages
+      }, status: :unprocessable_entity
+    end
+
+    @account.lock_saved_attributes!
+    @account.reload
+    render :show
+  rescue ActiveRecord::RecordNotFound
+    render json: { error: "not_found", message: "Account not found" }, status: :not_found
+  rescue => e
+    Rails.logger.error "AccountsController#update error: #{e.message}"
+    Rails.logger.error e.backtrace.join("\n")
+
+    render json: {
+      error: "internal_server_error",
+      message: "An unexpected error occurred"
+    }, status: :internal_server_error
+  end
+
+  def destroy
+    unless valid_uuid?(params[:id])
+      return render json: { error: "not_found", message: "Account not found" }, status: :not_found
+    end
+
+    @account = current_family.accounts.writable_by(current_resource_owner).find(params[:id])
+
+    if @account.linked?
+      return render json: {
+        error: "cannot_delete_linked",
+        message: "Linked accounts cannot be deleted directly"
+      }, status: :unprocessable_entity
+    end
+
+    @account.destroy_later
+    render json: { message: "Account scheduled for deletion" }, status: :ok
+  rescue ActiveRecord::RecordNotFound
+    render json: { error: "not_found", message: "Account not found" }, status: :not_found
+  rescue => e
+    Rails.logger.error "AccountsController#destroy error: #{e.message}"
+    Rails.logger.error e.backtrace.join("\n")
+
+    render json: {
+      error: "internal_server_error",
+      message: "An unexpected error occurred"
+    }, status: :internal_server_error
+  end
+
   ALLOWED_PERIOD_KEYS = %w[last_30_days last_90_days last_365_days current_year all_time].freeze
 
   def balance_series
@@ -177,7 +258,18 @@ class Api::V1::AccountsController < Api::V1::BaseController
 
       raw.permit(
         :name, :balance, :subtype, :currency, :opening_balance_date,
-        :institution_name, :institution_domain, :notes,
+        :institution_name, :institution_domain, :notes, :card_identifier, :financial_scope,
+        accountable_attributes: permitted_extra
+      )
+    end
+
+    def update_params(account)
+      permitted_extra = PERMITTED_ACCOUNTABLE_ATTRS.fetch(account.accountable_type, [])
+      raw = params.key?(:account) ? params.require(:account) : params
+
+      raw.permit(
+        :name, :balance, :subtype, :currency,
+        :institution_name, :institution_domain, :notes, :is_active, :card_identifier, :financial_scope,
         accountable_attributes: permitted_extra
       )
     end
@@ -185,6 +277,7 @@ class Api::V1::AccountsController < Api::V1::BaseController
     def accounts_scope
       scope = current_family.accounts
                                     .accessible_by(current_resource_owner)
+                                    .for_financial_scope(Current.active_financial_scope)
                                     .includes(:accountable, account_providers: :provider)
       include_disabled_accounts? ? scope : scope.visible
     end

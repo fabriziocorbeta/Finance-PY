@@ -343,8 +343,197 @@ RSpec.configure do |config|
               status: { type: :string, enum: %w[active draft disabled pending_deletion] },
               institution_name: { type: :string, nullable: true },
               institution_domain: { type: :string, nullable: true },
+              card_identifier: { type: :string, nullable: true },
+              financial_scope: { type: :string, enum: %w[personal business] },
+              credit_card: { '$ref' => '#/components/schemas/CreditCardDetail', nullable: true },
               created_at: { type: :string, format: :'date-time' },
               updated_at: { type: :string, format: :'date-time' }
+            }
+          },
+          CreditCardUsageHistoryItem: {
+            type: :object,
+            required: %w[id label label_type started_at],
+            properties: {
+              id: { type: :string, format: :uuid },
+              label: { type: :string },
+              label_type: { type: :string, enum: %w[personal business local] },
+              started_at: { type: :string, format: :'date-time' },
+              ended_at: { type: :string, format: :'date-time', nullable: true },
+              changed_by: { type: :string, nullable: true }
+            }
+          },
+          InstallmentPlan: {
+            type: :object,
+            required: %w[id merchant total_amount currency installments_count paid_installments installment_amount start_date status],
+            properties: {
+              id: { type: :string, format: :uuid },
+              merchant: { type: :string },
+              description: { type: :string, nullable: true },
+              total_amount: { type: :number },
+              currency: { type: :string },
+              installments_count: { type: :integer, minimum: 1 },
+              paid_installments: { type: :integer, minimum: 0 },
+              installment_amount: { type: :number },
+              interest_rate: { type: :number, nullable: true },
+              start_date: { type: :string, format: :date },
+              status: { type: :string, enum: %w[active completed cancelled] },
+              created_at: { type: :string, format: :'date-time' },
+              updated_at: { type: :string, format: :'date-time' }
+            }
+          },
+          InstallmentPlanResponse: {
+            type: :object,
+            required: %w[data],
+            properties: {
+              data: { '$ref' => '#/components/schemas/InstallmentPlan' }
+            }
+          },
+          InstallmentPlanCollection: {
+            type: :object,
+            required: %w[data projection],
+            properties: {
+              data: {
+                type: :array,
+                items: { '$ref' => '#/components/schemas/InstallmentPlan' }
+              },
+              projection: {
+                type: :object,
+                required: %w[horizon_months active_plans_count totals_by_currency months],
+                properties: {
+                  horizon_months: { type: :integer },
+                  active_plans_count: { type: :integer },
+                  totals_by_currency: { type: :object, additionalProperties: { type: :number } },
+                  months: {
+                    type: :array,
+                    items: {
+                      type: :object,
+                      required: %w[month totals_by_currency items_count],
+                      properties: {
+                        month: { type: :string },
+                        totals_by_currency: { type: :object, additionalProperties: { type: :number } },
+                        items_count: { type: :integer }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          CreditCardDetail: {
+            type: :object,
+            properties: {
+              available_credit: { type: :number, nullable: true },
+              credit_limit: { type: :number, nullable: true },
+              calculated_available_credit: { type: :number, nullable: true },
+              used_credit: { type: :number, nullable: true },
+              utilization_percentage: { type: :number, nullable: true },
+              minimum_payment: { type: :number, nullable: true },
+              apr: { type: :number, nullable: true },
+              annual_fee: { type: :number, nullable: true },
+              expiration_date: { type: :string, format: :date, nullable: true },
+              closing_day: { type: :integer, nullable: true },
+              due_day: { type: :integer, nullable: true },
+              days_until_closing: { type: :integer, nullable: true },
+              next_due_date: { type: :string, format: :date, nullable: true },
+              days_until_due: { type: :integer, nullable: true },
+              issuer_code: { type: :string, nullable: true },
+              card_network: { type: :string, nullable: true },
+              card_theme: { type: :string, nullable: true },
+              wallet_card_name: { type: :string, nullable: true },
+              usage_label: { type: :string, nullable: true },
+              usage_label_type: { type: :string, nullable: true },
+              show_chip: { type: :boolean },
+              active_installment_plans_count: { type: :integer },
+              installment_plans: {
+                type: :array,
+                items: { '$ref' => '#/components/schemas/InstallmentPlan' }
+              },
+              usage_history: {
+                type: :array,
+                items: { '$ref' => '#/components/schemas/CreditCardUsageHistoryItem' }
+              }
+            }
+          },
+          IosShortcutMetadataResponse: {
+            type: :object,
+            required: %w[family categories accounts],
+            properties: {
+              family: {
+                type: :object,
+                required: %w[id currency],
+                properties: {
+                  id: { type: :string, format: :uuid },
+                  currency: { type: :string }
+                }
+              },
+              categories: {
+                type: :array,
+                items: {
+                  type: :object,
+                  required: %w[id name color icon],
+                  properties: {
+                    id: { type: :string, format: :uuid },
+                    name: { type: :string },
+                    color: { type: :string },
+                    icon: { type: :string },
+                    parent_id: { type: :string, format: :uuid, nullable: true }
+                  }
+                }
+              },
+              accounts: {
+                type: :array,
+                items: {
+                  type: :object,
+                  required: %w[id name currency is_default],
+                  properties: {
+                    id: { type: :string, format: :uuid },
+                    name: { type: :string },
+                    account_type: { type: :string, nullable: true },
+                    currency: { type: :string },
+                    institution_name: { type: :string, nullable: true },
+                    card_identifier: { type: :string, nullable: true },
+                    wallet_card_name: { type: :string, nullable: true },
+                    issuer_code: { type: :string, nullable: true },
+                    is_default: { type: :boolean }
+                  }
+                }
+              },
+              default_account_id: { type: :string, format: :uuid, nullable: true }
+            }
+          },
+          IosShortcutExpenseResponse: {
+            type: :object,
+            required: %w[received duplicate account notification_summary],
+            properties: {
+              received: { type: :boolean },
+              duplicate: { type: :boolean },
+              entry_id: { type: :string, format: :uuid, nullable: true },
+              transaction_id: { type: :string, format: :uuid, nullable: true },
+              account: {
+                type: :object,
+                required: %w[id name currency],
+                properties: {
+                  id: { type: :string, format: :uuid },
+                  name: { type: :string },
+                  currency: { type: :string },
+                  wallet_card_name: { type: :string, nullable: true },
+                  available_credit: { type: :number, nullable: true },
+                  available_credit_formatted: { type: :string, nullable: true }
+                }
+              },
+              amount_formatted: { type: :string, nullable: true },
+              merchant: { type: :string, nullable: true },
+              category: {
+                type: :object,
+                nullable: true,
+                properties: {
+                  id: { type: :string, format: :uuid },
+                  name: { type: :string }
+                }
+              },
+              categorization_level: { type: :string, nullable: true },
+              installment_plan_id: { type: :string, format: :uuid, nullable: true },
+              notification_summary: { type: :string }
             }
           },
           AccountCollection: {

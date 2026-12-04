@@ -87,6 +87,9 @@ RSpec.describe 'API V1 Accounts', type: :request do
                 description: 'Items per page (default: 25, max: 100)'
       parameter name: :include_disabled, in: :query, type: :boolean, required: false,
                 description: 'Include disabled accounts in the response. Defaults to false.'
+      parameter name: :financial_scope, in: :query, required: false,
+                schema: { type: :string, enum: %w[all personal business] },
+                description: 'Filter accounts by financial scope (all, personal, business). Defaults to all.'
 
       response '200', 'accounts listed' do
         schema '$ref' => '#/components/schemas/AccountCollection'
@@ -138,6 +141,90 @@ RSpec.describe 'API V1 Accounts', type: :request do
 
         let(:id) { checking_account.id }
         let(:'X-Api-Key') { api_key_without_read_scope.plain_key }
+
+        run_test!
+      end
+
+      response '404', 'account not found' do
+        schema '$ref' => '#/components/schemas/ErrorResponse'
+
+        let(:id) { SecureRandom.uuid }
+
+        run_test!
+      end
+    end
+
+    patch 'Update an account' do
+      tags 'Accounts'
+      security [ { apiKeyAuth: [] } ]
+      consumes 'application/json'
+      produces 'application/json'
+      parameter name: :account, in: :body, schema: {
+        type: :object,
+        properties: {
+          account: {
+            type: :object,
+            properties: {
+              name: { type: :string },
+              balance: { type: :number },
+              currency: { type: :string },
+              institution_name: { type: :string },
+              notes: { type: :string },
+              is_active: { type: :boolean },
+              card_identifier: { type: :string },
+              financial_scope: { type: :string, enum: %w[personal business] },
+              accountable_attributes: {
+                type: :object,
+                properties: {
+                  credit_limit: { type: :number },
+                  available_credit: { type: :number },
+                  minimum_payment: { type: :number },
+                  apr: { type: :number },
+                  annual_fee: { type: :number },
+                  expiration_date: { type: :string, format: :date },
+                  closing_day: { type: :integer },
+                  due_day: { type: :integer },
+                  issuer_code: { type: :string },
+                  card_network: { type: :string },
+                  card_theme: { type: :string },
+                  wallet_card_name: { type: :string },
+                  usage_label: { type: :string },
+                  usage_label_type: { type: :string, enum: %w[personal business local daily installments subscriptions travel emergency store person] },
+                  show_chip: { type: :boolean }
+                }
+              }
+            }
+          }
+        }
+      }
+
+      let(:id) { checking_account.id }
+      let(:account) { { account: { name: 'Updated Checking' } } }
+
+      response '200', 'account updated' do
+        schema '$ref' => '#/components/schemas/AccountDetail'
+
+        run_test!
+      end
+
+      response '404', 'account not found' do
+        schema '$ref' => '#/components/schemas/ErrorResponse'
+
+        let(:id) { SecureRandom.uuid }
+
+        run_test!
+      end
+    end
+
+    delete 'Delete an account' do
+      tags 'Accounts'
+      security [ { apiKeyAuth: [] } ]
+      produces 'application/json'
+
+      let(:id) { checking_account.id }
+
+      response '200', 'account scheduled for deletion' do
+        schema type: :object, properties: { message: { type: :string } }
 
         run_test!
       end

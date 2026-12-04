@@ -1,0 +1,43 @@
+<%
+  active_scope = (respond_to?(:current_financial_scope) ? current_financial_scope : "all").to_s
+  scopes = [
+    {
+      key: "all",
+      label: t("layouts.shared.financial_scope_switcher.all", default: "Consolidado"),
+      icon: "layers",
+      dot_class: "bg-emerald-500"
+    },
+    {
+      key: "personal",
+      label: t("layouts.shared.financial_scope_switcher.personal", default: "Personal"),
+      icon: "user",
+      dot_class: "bg-sky-500"
+    },
+    {
+      key: "business",
+      label: t("layouts.shared.financial_scope_switcher.business", default: "Negocio"),
+      icon: "briefcase",
+      dot_class: "bg-amber-500"
+    }
+  ]
+%>
+
+<div class="mb-3" role="group" aria-label="<%= t('layouts.shared.financial_scope_switcher.aria_label', default: 'Ámbito financiero') %>">
+  <div class="grid grid-cols-3 gap-1 rounded-xl bg-surface-inset p-1 border border-tertiary">
+    <% scopes.each do |scope_item| %>
+      <% is_active = active_scope == scope_item[:key] %>
+      <%= button_to financial_scope_path(scope: scope_item[:key]),
+          method: :patch,
+          form: { class: "w-full", data: { turbo_frame: "_top" } },
+          class: class_names(
+            "w-full inline-flex items-center justify-center gap-1 rounded-lg px-2 py-1.5 text-xs font-medium transition-all cursor-pointer truncate",
+            is_active ? "bg-container text-primary shadow-border-xs font-semibold" : "text-secondary hover:text-primary hover:bg-surface-hover/60"
+          ) do %>
+        <% if is_active %>
+          <span class="w-1.5 h-1.5 rounded-full shrink-0 <%= scope_item[:dot_class] %>"></span>
+        <% end %>
+        <span class="truncate"><%= scope_item[:label] %></span>
+      <% end %>
+    <% end %>
+  </div>
+</div>

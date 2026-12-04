@@ -33,6 +33,17 @@
             <%= t(".month_start_day_warning") %>
           </div>
         <% end %>
+        <% if Current.user.admin? %>
+          <label class="flex items-start justify-between gap-4 rounded-xl border border-secondary bg-container px-3.5 py-3 cursor-pointer hover:bg-surface-hover/40 transition-colors">
+            <div class="space-y-0.5">
+              <span class="block text-sm font-medium text-primary"><%= t(".business_mode_label", default: "Modo Personal + Negocio") %></span>
+              <span class="block text-xs text-secondary"><%= t(".business_mode_hint", default: "Habilita el selector Consolidado / Personal / Negocio y separa activos o tarjetas empresariales.") %></span>
+            </div>
+            <%= family_form.check_box :business_mode_enabled,
+                class: "checkbox checkbox--light mt-0.5 shrink-0",
+                data: { auto_submit_form_target: "auto", autosubmit_debounce_timeout: 0 } %>
+          </label>
+        <% end %>
         <p class="text-xs italic pl-2 text-secondary">Please note, we are still working on translations for various languages.</p>
       <% end %>
     <% end %>

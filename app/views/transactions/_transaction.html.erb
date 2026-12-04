@@ -95,6 +95,14 @@
                       </span>
                     <% end %>
 
+                    <%# Apple Pay indicator %>
+                    <% if entry.source == "apple_pay" || transaction.extra&.dig("apple_pay").present? %>
+                      <span class="inline-flex items-center gap-1 text-[11px] font-medium rounded-full px-2 py-0.5 border border-secondary bg-surface-inset text-primary" title="<%= t("transactions.transaction.apple_pay_tooltip", default: "Registrado automáticamente vía Apple Pay / iOS Shortcuts") %>">
+                        <%= icon "smartphone", size: "xs", color: "current" %>
+                        <%= t("transactions.transaction.apple_pay", default: "Apple Pay") %>
+                      </span>
+                    <% end %>
+
                     <%# Potential duplicate indicator - different styling for low vs medium confidence %>
                     <% if transaction.has_potential_duplicate? %>
                       <% if transaction.low_confidence_duplicate? %>

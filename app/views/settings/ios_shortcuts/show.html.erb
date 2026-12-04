@@ -1,0 +1,416 @@
+<%= content_for :page_title, t(".page_title", default: "Apple Pay (iPhone)") %>
+
+<%
+  endpoint_url = "#{request.base_url}/api/v1/ios_shortcuts/expenses"
+  metadata_url = "#{request.base_url}/api/v1/ios_shortcuts/metadata"
+  api_key_placeholder = @plain_ios_key.presence || "fpy_ios_xxxxxxxxxxxxxxxx"
+
+  mappable_accounts = @accounts || @mappable_accounts || Current.family.accounts.visible.alphabetically
+  sim_result = @simulation_result
+  read_attr = ->(obj, *keys) {
+    return nil if obj.nil?
+    keys.each do |k|
+      val = obj.is_a?(Hash) ? (obj[k.to_sym] || obj[k.to_s]) : (obj.respond_to?(k) ? obj.public_send(k) : nil)
+      return val unless val.nil?
+    end
+    nil
+  }
+%>
+
+<div class="space-y-6 pb-10">
+  <%# 1. Dedicated iOS Shortcut API Key %>
+  <%= settings_section title: t(".api_key.title", default: "Clave API para Atajos de iOS"),
+                       subtitle: t(".api_key.subtitle", default: "Token exclusivo para Apple Pay / iOS Shortcuts (solo puede registrar gastos y leer tus cuentas)") do %>
+
+    <% if @newly_created_ios_key && @plain_ios_key.present? %>
+      <div class="rounded-xl bg-emerald-500/10 border border-emerald-500/30 p-4 space-y-3">
+        <div class="flex items-start gap-3">
+          <%= render DS::FilledIcon.new(icon: "check-circle", rounded: true, size: "md", variant: :success) %>
+          <div class="space-y-1 flex-1 min-w-0">
+            <h4 class="text-sm font-semibold text-primary"><%= t(".api_key.created_title", default: "¡Clave generada! Copiala ahora") %></h4>
+            <p class="text-xs text-secondary"><%= t(".api_key.created_warning", default: "Por seguridad, esta clave se muestra una sola vez. Guardala directamente en la acción 'Texto' o 'Diccionario' de tu Atajo en iPhone.") %></p>
+          </div>
+        </div>
+
+        <div class="bg-container rounded-lg p-3 border border-primary flex items-center justify-between gap-3" data-controller="clipboard">
+          <code class="font-mono text-sm text-primary break-all" data-clipboard-target="source"><%= @plain_ios_key %></code>
+          <button type="button"
+                  data-action="clipboard#copy"
+                  class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-surface-inset hover:bg-surface-inset-hover text-xs font-medium text-primary shrink-0 cursor-pointer">
+            <span data-clipboard-target="iconDefault" class="inline-flex items-center gap-1">
+              <%= icon "copy", size: "xs" %>
+              <span><%= t(".api_key.copy", default: "Copiar") %></span>
+            </span>
+            <span data-clipboard-target="iconSuccess" class="hidden inline-flex items-center gap-1 text-emerald-600 theme-dark:text-emerald-400">
+              <%= icon "check", size: "xs" %>
+              <span><%= t(".api_key.copied", default: "Copiado") %></span>
+            </span>
+          </button>
+        </div>
+      </div>
+    <% end %>
+
+    <% if @current_ios_key.present? %>
+      <div class="rounded-xl bg-surface-inset p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 border border-tertiary">
+        <div class="flex items-center gap-3 min-w-0">
+          <%= render DS::FilledIcon.new(icon: "smartphone", rounded: true, size: "lg") %>
+          <div class="space-y-1 min-w-0">
+            <div class="flex items-center gap-2 flex-wrap">
+              <p class="text-sm font-medium text-primary truncate"><%= @current_ios_key.name.presence || "iOS Shortcuts / Apple Pay" %></p>
+              <%= render DS::Pill.new(label: t(".api_key.active_badge", default: "Activa"), tone: :success, marker: false, show_dot: true) %>
+            </div>
+            <p class="text-xs text-secondary">
+              <%= t(".api_key.created_ago", time: time_ago_in_words(@current_ios_key.created_at), default: "Creada hace %{time}") %>
+              <% if @current_ios_key.last_used_at.present? %>
+                • <%= t(".api_key.last_used_ago", time: time_ago_in_words(@current_ios_key.last_used_at), default: "Último uso hace %{time}") %>
+              <% else %>
+                • <%= t(".api_key.never_used", default: "Sin uso todavía") %>
+              <% end %>
+              <% if @current_ios_key.expires_at.present? %>
+                • <%= t(".api_key.expires_in", date: l(@current_ios_key.expires_at.to_date, format: :short), default: "Expira el %{date}") %>
+              <% end %>
+            </p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2 shrink-0">
+          <% if !@newly_created_ios_key && @plain_ios_key.present? %>
+            <div class="flex items-center" data-controller="clipboard">
+              <span class="hidden" data-clipboard-target="source"><%= @plain_ios_key %></span>
+              <button type="button"
+                      data-action="clipboard#copy"
+                      class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-secondary bg-container hover:bg-surface-hover text-xs font-medium text-primary cursor-pointer">
+                <span data-clipboard-target="iconDefault" class="inline-flex items-center gap-1">
+                  <%= icon "copy", size: "xs" %>
+                  <span><%= t(".api_key.copy", default: "Copiar") %></span>
+                </span>
+                <span data-clipboard-target="iconSuccess" class="hidden inline-flex items-center gap-1 text-emerald-600 theme-dark:text-emerald-400">
+                  <%= icon "check", size: "xs" %>
+                  <span><%= t(".api_key.copied", default: "Copiado") %></span>
+                </span>
+              </button>
+            </div>
+          <% end %>
+          <%= render DS::Button.new(
+            text: t(".api_key.regenerate", default: "Regenerar"),
+            href: settings_ios_shortcut_path,
+            method: :post,
+            variant: "secondary",
+            size: "sm",
+            icon: "refresh-cw",
+            confirm: t(".api_key.regenerate_confirm", default: "Esto invalidará la clave anterior en tu iPhone. ¿Continuar?")
+          ) %>
+          <%= render DS::Button.new(
+            text: t(".api_key.revoke", default: "Revocar"),
+            href: settings_ios_shortcut_path,
+            method: :delete,
+            variant: "outline_destructive",
+            size: "sm",
+            icon: "trash-2",
+            confirm: t(".api_key.revoke_confirm", default: "¿Revocar la clave API de Apple Pay?")
+          ) %>
+        </div>
+      </div>
+    <% else %>
+      <div class="rounded-xl bg-surface-inset p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 border border-tertiary">
+        <div class="flex items-start gap-3">
+          <%= render DS::FilledIcon.new(icon: "key", rounded: true, size: "lg") %>
+          <div class="space-y-1">
+            <h4 class="text-sm font-medium text-primary"><%= t(".api_key.empty_title", default: "Generá tu clave dedicada para iPhone") %></h4>
+            <p class="text-xs text-secondary"><%= t(".api_key.empty_description", default: "Al vincularla con la app Atajos de iOS, cada pago con Apple Pay se registra automáticamente en tu cuenta correcta.") %></p>
+          </div>
+        </div>
+
+        <%= render DS::Button.new(
+          text: t(".api_key.generate", default: "Generar clave Apple Pay"),
+          href: settings_ios_shortcut_path,
+          method: :post,
+          variant: "primary",
+          icon: "plus"
+        ) %>
+      </div>
+    <% end %>
+  <% end %>
+
+  <%# 2. Apple Wallet -> Finance-PY Card Mapping Table %>
+  <%= settings_section title: t(".mappings.title", default: "Mapeo de Tarjetas Apple Wallet → Finance-PY"),
+                       subtitle: t(".mappings.subtitle", default: "Asociá el nombre exacto de la tarjeta en Apple Wallet y sus últimos 4 dígitos para detección automática") do %>
+    <%= form_with url: update_mappings_settings_ios_shortcut_path, method: :patch, class: "space-y-4" do %>
+      <% if mappable_accounts.any? %>
+        <div class="overflow-x-auto rounded-xl border border-tertiary">
+          <table class="w-full text-sm text-left">
+            <thead class="bg-surface-inset text-xs uppercase text-secondary">
+              <tr>
+                <th class="px-4 py-2.5 font-medium"><%= t(".mappings.col_account", default: "Cuenta Finance-PY") %></th>
+                <th class="px-4 py-2.5 font-medium"><%= t(".mappings.col_wallet_name", default: "Nombre en Apple Wallet") %></th>
+                <th class="px-4 py-2.5 font-medium w-36"><%= t(".mappings.col_last_four", default: "Últimos 4 dígitos") %></th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-border/40">
+              <% mappable_accounts.each do |account| %>
+                <%
+                  current_wallet_name = account.try(:wallet_card_name) || account.credit_card&.try(:wallet_card_name)
+                %>
+                <tr class="hover:bg-surface-hover/40">
+                  <td class="px-4 py-3">
+                    <div class="flex items-center gap-2.5">
+                      <span class="font-medium text-primary"><%= account.name %></span>
+                      <%= render DS::Pill.new(label: account.currency, tone: :neutral, marker: false) %>
+                    </div>
+                    <p class="text-xs text-secondary"><%= account.accountable_type.titleize %></p>
+                  </td>
+                  <td class="px-4 py-3">
+                    <% if account.credit_card.present? %>
+                      <%= text_field_tag "mappings[#{account.id}][wallet_card_name]",
+                          current_wallet_name,
+                          placeholder: t(".mappings.wallet_name_placeholder", default: "Ej. Itaú Visa Infinite"),
+                          class: "w-full rounded-md border border-secondary bg-container px-3 py-1.5 text-sm text-primary focus:outline-hidden focus:ring-2 focus:ring-emerald-500/40" %>
+                    <% else %>
+                      <input type="text"
+                             disabled
+                             value=""
+                             placeholder="<%= t('.mappings.credit_card_only', default: 'Wallet name solo tarjetas') %>"
+                             class="w-full rounded-md border border-tertiary bg-surface-inset px-3 py-1.5 text-xs text-subdued cursor-not-allowed">
+                    <% end %>
+                  </td>
+                  <td class="px-4 py-3">
+                    <%= text_field_tag "mappings[#{account.id}][card_identifier]",
+                        account.card_identifier,
+                        placeholder: "0000",
+                        maxlength: 4,
+                        inputmode: "numeric",
+                        class: "w-full rounded-md border border-secondary bg-container px-3 py-1.5 text-sm font-mono text-primary focus:outline-hidden focus:ring-2 focus:ring-emerald-500/40" %>
+                  </td>
+                </tr>
+              <% end %>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="flex justify-end">
+          <%= render DS::Button.new(
+            text: t(".mappings.save", default: "Guardar mapeos"),
+            variant: "primary",
+            type: "submit",
+            icon: "save"
+          ) %>
+        </div>
+      <% else %>
+        <p class="text-sm text-secondary"><%= t(".mappings.no_accounts", default: "No tenés cuentas activas todavía.") %></p>
+      <% end %>
+    <% end %>
+  <% end %>
+
+  <%# 3. Interactive Guide (Silent 0-tap vs Confirmation / Installments) %>
+  <%= settings_section title: t(".guide.title", default: "Guía de Configuración en iPhone (Atajos)"),
+                       subtitle: t(".guide.subtitle", default: "Elegí entre registro automático silencioso o modo interactivo con cuotas") do %>
+    <div data-controller="ios-shortcut-guide"
+         data-ios-shortcut-guide-active-mode-value="silent"
+         data-ios-shortcut-guide-copied-label-value="<%= t('.guide.copied', default: 'Copiado') %>"
+         class="space-y-4">
+
+      <div class="flex bg-surface-inset p-1 rounded-lg max-w-md" role="tablist">
+        <button type="button"
+                role="tab"
+                data-ios-shortcut-guide-target="tab"
+                data-mode="silent"
+                data-action="ios-shortcut-guide#selectMode"
+                class="w-full inline-flex justify-center items-center text-sm font-medium px-3 py-1.5 rounded-md transition-colors cursor-pointer">
+          <%= t(".guide.tab_silent", default: "Modo Silencioso (0 taps)") %>
+        </button>
+        <button type="button"
+                role="tab"
+                data-ios-shortcut-guide-target="tab"
+                data-mode="interactive"
+                data-action="ios-shortcut-guide#selectMode"
+                class="w-full inline-flex justify-center items-center text-sm font-medium px-3 py-1.5 rounded-md transition-colors cursor-pointer">
+          <%= t(".guide.tab_interactive", default: "Confirmación / Cuotas") %>
+        </button>
+      </div>
+
+      <%# Endpoint & Auth Header Box %>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+        <div class="rounded-xl bg-surface-inset p-3.5 border border-tertiary space-y-1.5">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-medium uppercase tracking-wider text-secondary"><%= t(".guide.endpoint_label", default: "Endpoint POST") %></span>
+            <button type="button"
+                    data-action="ios-shortcut-guide#copySnippet"
+                    data-copy-target-id="ios-endpoint-url"
+                    class="text-xs font-medium text-link hover:underline cursor-pointer">
+              <span data-copy-label><%= t(".guide.copy", default: "Copiar") %></span>
+            </button>
+          </div>
+          <code id="ios-endpoint-url" class="block font-mono text-xs text-primary break-all"><%= endpoint_url %></code>
+        </div>
+
+        <div class="rounded-xl bg-surface-inset p-3.5 border border-tertiary space-y-1.5">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-medium uppercase tracking-wider text-secondary"><%= t(".guide.header_label", default: "Header requerido") %></span>
+            <button type="button"
+                    data-action="ios-shortcut-guide#copySnippet"
+                    data-copy-target-id="ios-header-val"
+                    class="text-xs font-medium text-link hover:underline cursor-pointer">
+              <span data-copy-label><%= t(".guide.copy", default: "Copiar") %></span>
+            </button>
+          </div>
+          <code id="ios-header-val" class="block font-mono text-xs text-primary break-all">X-Api-Key: <%= api_key_placeholder %></code>
+        </div>
+      </div>
+
+      <%# Panel: Silent Mode %>
+      <div data-ios-shortcut-guide-target="panel" data-mode="silent" class="space-y-4">
+        <ol class="space-y-2 text-sm text-secondary list-decimal list-inside">
+          <li><%= t(".guide.silent_step_1", default: "Abrí la app Atajos en iPhone → Automatización → + → Transacción (Apple Wallet).") %></li>
+          <li><%= t(".guide.silent_step_2", default: "Seleccioná 'Ejecutar de inmediato' y desactivá 'Notificar al ejecutar' para 0 taps.") %></li>
+          <li><%= t(".guide.silent_step_3", default: "Agregá la acción 'Obtener contenido de URL' con método POST, header X-Api-Key y el siguiente cuerpo JSON:") %></li>
+        </ol>
+
+        <div class="rounded-xl bg-gray-900 text-gray-100 p-4 border border-white/10 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-mono text-gray-400">JSON Body — Modo Silencioso</span>
+            <button type="button"
+                    data-action="ios-shortcut-guide#copySnippet"
+                    data-copy-target-id="ios-silent-json"
+                    class="text-xs font-medium text-emerald-400 hover:text-emerald-300 cursor-pointer">
+              <span data-copy-label><%= t(".guide.copy_json", default: "Copiar JSON") %></span>
+            </button>
+          </div>
+          <pre id="ios-silent-json" class="text-xs font-mono overflow-x-auto leading-relaxed">{
+  "merchant": "[Entrada del atajo: Comercio]",
+  "amount": "[Entrada del atajo: Monto]",
+  "currency": "PYG",
+  "card_name": "[Entrada del atajo: Tarjeta]",
+  "source": "apple_pay"
+}</pre>
+        </div>
+      </div>
+
+      <%# Panel: Interactive / Installments Mode %>
+      <div data-ios-shortcut-guide-target="panel" data-mode="interactive" class="hidden space-y-4">
+        <ol class="space-y-2 text-sm text-secondary list-decimal list-inside">
+          <li><%= t(".guide.interactive_step_1", default: "En tu Atajo, usá 'Obtener contenido de URL' (GET) hacia el endpoint de metadata para listar categorías y tarjetas si querés elegirlas.") %></li>
+          <li><%= t(".guide.interactive_step_2", default: "Agregá 'Elegir de la lista' para cuotas (1 = Contado, 3, 6, 10, 12) y opcionalmente una nota rápida.") %></li>
+          <li><%= t(".guide.interactive_step_3", default: "Enviá el POST con el campo installments y mostrale al usuario el resumen devuelto con 'Mostrar notificación':") %></li>
+        </ol>
+
+        <div class="rounded-xl bg-surface-inset p-3 border border-tertiary flex items-center justify-between gap-3">
+          <div>
+            <span class="text-[11px] uppercase tracking-wider text-secondary block">Metadata GET</span>
+            <code id="ios-metadata-url" class="font-mono text-xs text-primary break-all"><%= metadata_url %></code>
+          </div>
+          <button type="button"
+                  data-action="ios-shortcut-guide#copySnippet"
+                  data-copy-target-id="ios-metadata-url"
+                  class="text-xs font-medium text-link hover:underline shrink-0 cursor-pointer">
+            <span data-copy-label><%= t(".guide.copy", default: "Copiar") %></span>
+          </button>
+        </div>
+
+        <div class="rounded-xl bg-gray-900 text-gray-100 p-4 border border-white/10 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-mono text-gray-400">JSON Body — Con Confirmación / Cuotas</span>
+            <button type="button"
+                    data-action="ios-shortcut-guide#copySnippet"
+                    data-copy-target-id="ios-interactive-json"
+                    class="text-xs font-medium text-emerald-400 hover:text-emerald-300 cursor-pointer">
+              <span data-copy-label><%= t(".guide.copy_json", default: "Copiar JSON") %></span>
+            </button>
+          </div>
+          <pre id="ios-interactive-json" class="text-xs font-mono overflow-x-auto leading-relaxed">{
+  "merchant": "[Comercio]",
+  "amount": "[Monto]",
+  "currency": "PYG",
+  "card_name": "[Tarjeta]",
+  "installments": "[Cuotas elegidas: 1, 3, 6, 12]",
+  "notes": "[Nota opcional]",
+  "source": "apple_pay"
+}</pre>
+        </div>
+      </div>
+    </div>
+  <% end %>
+
+  <%# 4. Live Categorization & Account Match Simulator %>
+  <%= settings_section title: t(".simulator.title", default: "Simulador en Vivo"),
+                       subtitle: t(".simulator.subtitle", default: "Probá cómo Finance-PY resuelve la cuenta y categoriza un pago de Apple Pay sin crear una transacción real") do %>
+    <%= styled_form_with url: simulate_settings_ios_shortcut_path, method: :post, scope: :simulation, class: "space-y-4", data: { turbo: false } do |f| %>
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+        <%= f.text_field :merchant,
+            label: t(".simulator.merchant", default: "Comercio"),
+            placeholder: "Ej. Superseis / Petrobras / Spotify",
+            value: params.dig(:simulation, :merchant),
+            required: true %>
+
+        <%= f.number_field :amount,
+            label: t(".simulator.amount", default: "Monto"),
+            placeholder: "185000",
+            value: params.dig(:simulation, :amount),
+            min: 0,
+            step: "any",
+            required: true %>
+
+        <%= f.select :currency,
+            currency_picker_options_for_family,
+            { label: t(".simulator.currency", default: "Moneda"), selected: params.dig(:simulation, :currency) || Current.family.currency } %>
+
+        <%= f.text_field :card_name,
+            label: t(".simulator.card_name", default: "Tarjeta Apple Wallet"),
+            placeholder: "Ej. Itaú Visa Infinite",
+            value: params.dig(:simulation, :card_name) %>
+      </div>
+
+      <div class="flex justify-end">
+        <%= render DS::Button.new(
+          text: t(".simulator.run", default: "Simular pago Apple Pay"),
+          variant: "primary",
+          type: "submit",
+          icon: "play"
+        ) %>
+      </div>
+    <% end %>
+
+    <% if sim_result.present? %>
+      <%
+        sim_account = read_attr.call(sim_result, :account_name, :account)
+        sim_account_display = sim_account.respond_to?(:name) ? sim_account.name : sim_account
+        sim_category = read_attr.call(sim_result, :category_name, :category)
+        sim_category_display = sim_category.respond_to?(:name) ? sim_category.name : sim_category
+        sim_merchant = read_attr.call(sim_result, :merchant_name, :normalized_merchant, :merchant)
+        sim_source = read_attr.call(sim_result, :categorization_source, :matched_by, :cascade_level)
+        sim_amount = read_attr.call(sim_result, :formatted_amount, :amount)
+        sim_remaining = read_attr.call(sim_result, :remaining_credit, :available_credit)
+      %>
+      <div class="rounded-xl bg-surface-inset border border-emerald-500/30 p-4 space-y-3">
+        <div class="flex items-center gap-2">
+          <%= icon "sparkles", size: "sm", class: "text-emerald-500" %>
+          <h4 class="text-sm font-semibold text-primary"><%= t(".simulator.result_title", default: "Resultado de la simulación") %></h4>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-sm">
+          <div class="rounded-lg bg-container p-3 border border-tertiary">
+            <span class="text-xs text-secondary block"><%= t(".simulator.res_account", default: "Cuenta detectada") %></span>
+            <span class="font-medium text-primary"><%= sim_account_display.presence || t(".simulator.unmatched", default: "Cuenta predeterminada") %></span>
+          </div>
+          <div class="rounded-lg bg-container p-3 border border-tertiary">
+            <span class="text-xs text-secondary block"><%= t(".simulator.res_category", default: "Categoría asignada") %></span>
+            <span class="font-medium text-primary"><%= sim_category_display.presence || t(".simulator.uncategorized", default: "Sin categorizar") %></span>
+            <% if sim_source.present? %>
+              <span class="block text-[11px] text-secondary mt-0.5"><%= sim_source %></span>
+            <% end %>
+          </div>
+          <div class="rounded-lg bg-container p-3 border border-tertiary">
+            <span class="text-xs text-secondary block"><%= t(".simulator.res_merchant", default: "Comercio normalizado") %></span>
+            <span class="font-medium text-primary"><%= sim_merchant.presence || params.dig(:simulation, :merchant) %></span>
+          </div>
+          <div class="rounded-lg bg-container p-3 border border-tertiary">
+            <span class="text-xs text-secondary block"><%= t(".simulator.res_amount", default: "Monto procesado") %></span>
+            <span class="font-medium font-mono text-primary"><%= sim_amount.presence || "-" %></span>
+            <% if sim_remaining.present? %>
+              <span class="block text-[11px] text-secondary mt-0.5"><%= t(".simulator.remaining_credit", default: "Disponible:") %> <%= sim_remaining %></span>
+            <% end %>
+          </div>
+        </div>
+      </div>
+    <% end %>
+  <% end %>
+</div>

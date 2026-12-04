@@ -1,0 +1,81 @@
+---
+en:
+  settings:
+    ios_shortcuts:
+      show:
+        page_title: Apple Pay (iPhone)
+        api_key:
+          active_badge: Active
+          copied: Copied
+          copy: Copy
+          created_ago: Created %{time} ago
+          created_title: Key generated! Copy it now
+          created_warning: For security, this key is only shown once. Save it directly
+            in your iPhone Shortcut's 'Text' or 'Dictionary' action.
+          empty_description: By linking it with the iOS Shortcuts app, every Apple
+            Pay purchase is automatically logged into the right account.
+          empty_title: Generate your dedicated iPhone key
+          expires_in: Expires on %{date}
+          generate: Generate Apple Pay key
+          last_used_ago: Last used %{time} ago
+          never_used: Never used yet
+          regenerate: Regenerate
+          regenerate_confirm: This will invalidate the previous key on your iPhone.
+            Continue?
+          revoke: Revoke
+          revoke_confirm: Revoke the Apple Pay API key?
+          subtitle: Dedicated token for Apple Pay / iOS Shortcuts (can only log expenses
+            and list your accounts)
+          title: iOS Shortcuts API Key
+        guide:
+          copied: Copied
+          copy: Copy
+          copy_json: Copy JSON
+          endpoint_label: POST Endpoint
+          header_label: Required Header
+          interactive_step_1: In your Shortcut, use 'Get Contents of URL' (GET) on
+            the metadata endpoint to list categories and cards if you want to pick
+            them.
+          interactive_step_2: Add 'Choose from List' for installments (1 = Single payment,
+            3, 6, 10, 12) and optionally a quick note.
+          interactive_step_3: 'Send the POST with the installments field and show
+            the returned summary via ''Show Notification'':'
+          silent_step_1: Open the Shortcuts app on iPhone → Automation → + → Transaction
+            (Apple Wallet).
+          silent_step_2: Select 'Run Immediately' and turn off 'Notify When Run' for
+            0 taps.
+          silent_step_3: 'Add ''Get Contents of URL'' with method POST, header X-Api-Key,
+            and the following JSON body:'
+          subtitle: Choose between silent automatic logging or interactive mode with
+            installments
+          tab_interactive: Confirmation / Installments
+          tab_silent: Silent Mode (0 taps)
+          title: iPhone Setup Guide (Shortcuts)
+        mappings:
+          col_account: Finance-PY Account
+          col_last_four: Last 4 digits
+          col_wallet_name: Apple Wallet Name
+          credit_card_only: Wallet name for credit cards only
+          no_accounts: You don't have any active accounts yet.
+          save: Save mappings
+          subtitle: Map the exact Apple Wallet card name and last 4 digits for automatic
+            matching
+          title: Apple Wallet → Finance-PY Card Mapping
+          wallet_name_placeholder: e.g., Itaú Visa Infinite
+        simulator:
+          amount: Amount
+          card_name: Apple Wallet Card
+          currency: Currency
+          merchant: Merchant
+          remaining_credit: Available
+          res_account: Matched Account
+          res_amount: Processed Amount
+          res_category: Assigned Category
+          res_merchant: Normalized Merchant
+          result_title: Simulation Result
+          run: Simulate Apple Pay Purchase
+          subtitle: Test how Finance-PY resolves the account and categorizes an Apple
+            Pay purchase without creating a real transaction
+          title: Live Simulator
+          uncategorized: Uncategorized
+          unmatched: Default account

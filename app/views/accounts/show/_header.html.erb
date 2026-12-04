@@ -12,6 +12,14 @@
             <% if account.shared? %>
               <%= icon("users", class: "w-4 h-4 text-secondary", title: account.owned_by?(Current.user) ? nil : account.owner&.display_name) %>
             <% end %>
+            <% if account.respond_to?(:business_scope?) && account.business_scope? %>
+              <%= render DS::Pill.new(
+                label: t("accounts.scopes.business", default: "Negocio"),
+                tone: :warning,
+                icon: "briefcase",
+                marker: false
+              ) %>
+            <% end %>
             <% if account.tax_treatment.present? %>
               <%= render partial: "accounts/tax_treatment_badge", locals: { account: account } %>
             <% end %>

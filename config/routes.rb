@@ -155,6 +155,7 @@ Rails.application.routes.draw do
   patch "dashboard/preferences", to: "pages#update_preferences"
 
   resource :current_session, only: %i[update]
+  resource :financial_scope, only: [ :update ]
 
   post "csp_reports", to: "csp_reports#create"
 
@@ -204,6 +205,10 @@ Rails.application.routes.draw do
     end
     resources :sso_identities, only: :destroy
     resource :api_key, only: [ :show, :new, :create, :destroy ]
+    resource :ios_shortcut, only: %i[show create destroy] do
+      patch :update_mappings, on: :collection
+      post :simulate, on: :collection
+    end
     resource :ai_prompts, only: :show
     resource :llm_usage, only: :show
     resource :guides, only: :show
@@ -468,7 +473,9 @@ Rails.application.routes.draw do
     end
   end
   resources :vehicles, only: %i[new create edit update]
-  resources :credit_cards, only: %i[new create edit update]
+  resources :credit_cards, only: %i[index new create edit update] do
+    resources :installment_plans, only: %i[create update destroy], controller: "credit_card_installment_plans"
+  end
   resources :loans, only: %i[new create edit update] do
     member do
       post :recalculate
@@ -509,10 +516,15 @@ Rails.application.routes.draw do
       patch "auth/enable_ai", to: "auth#enable_ai"
 
       # Production API endpoints
-      resources :accounts, only: [ :index, :show, :create ] do
+      resources :accounts, only: [ :index, :show, :create, :update, :destroy ] do
         member do
           get :balance_series
         end
+        resources :installment_plans, only: %i[index create update destroy], controller: "credit_card_installment_plans"
+      end
+      namespace :ios_shortcuts do
+        get :metadata
+        post :expenses
       end
       get "loans/reminders", to: "loan_reminders#index"
       resources :categories, only: [ :index, :show ]
@@ -569,11 +581,11 @@ Rails.application.routes.draw do
       end
       resources :transfers, only: [ :create ]
       resources :trades, only: [ :index, :show, :create, :update, :destroy ]
-resources :holdings, only: [ :index, :show ]
-resource :market_tracker, only: [ :show ], controller: :market_tracker do
-  get :quote
-end
-resources :watchlist_items, only: [ :create, :destroy ]
+      resources :holdings, only: [ :index, :show ]
+      resource :market_tracker, only: [ :show ], controller: :market_tracker do
+        get :quote
+      end
+      resources :watchlist_items, only: [ :create, :destroy ]
       resources :valuations, only: [ :index, :create, :update, :show ]
       resources :recurring_transactions, only: [ :index, :show, :create, :update, :destroy ]
       resources :family_exports, only: [ :index, :show, :create ] do

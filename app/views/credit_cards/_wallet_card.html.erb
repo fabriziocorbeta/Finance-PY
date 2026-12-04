@@ -1,0 +1,305 @@
+<%# locals: (account:, interactive: true, compact: false, cycle_summary: nil, is_preview: false) %>
+
+<%
+  cc = account&.credit_card
+  valid_issuers = defined?(BankCatalog) ? BankCatalog::ISSUERS.keys : %w[itau_py sudameris ueno bnf interfisa continental familiar gnb basa atlas coomecipar bancop amex chase bofa citi mercury wise custom]
+  issuer_code = cc&.try(:issuer_code).presence || "custom"
+  issuer_slug = valid_issuers.include?(issuer_code.to_s) ? issuer_code.to_s : "custom"
+
+  bank_record = if defined?(BankCatalog) && BankCatalog.respond_to?(:find)
+    BankCatalog.find(issuer_code)
+  end
+
+  fallback_bank_names = {
+    "itau_py" => "Itaú Paraguay",
+    "sudameris" => "Sudameris Bank",
+    "ueno" => "ueno bank",
+    "bnf" => "Banco Nacional de Fomento",
+    "interfisa" => "Interfisa Banco",
+    "continental" => "Banco Continental",
+    "familiar" => "Banco Familiar",
+    "gnb" => "Banco GNB Paraguay",
+    "basa" => "Banco Basa",
+    "atlas" => "Banco Atlas",
+    "coomecipar" => "Coomecipar",
+    "bancop" => "Bancop",
+    "amex" => "American Express",
+    "chase" => "Chase",
+    "bofa" => "Bank of America",
+    "citi" => "Citibank",
+    "mercury" => "Mercury",
+    "wise" => "Wise",
+    "custom" => t("credit_cards.banks.custom", default: "Otra entidad")
+  }
+
+  fallback_bank_gradients = {
+    "itau_py" => "linear-gradient(135deg, #EC7000 0%, #A34700 100%)",
+    "sudameris" => "linear-gradient(135deg, #D90429 0%, #7F091A 100%)",
+    "ueno" => "linear-gradient(135deg, #00C16E 0%, #047857 100%)",
+    "bnf" => "linear-gradient(135deg, #004B87 0%, #00284D 100%)",
+    "interfisa" => "linear-gradient(135deg, #007A3E 0%, #004422 100%)",
+    "continental" => "linear-gradient(135deg, #0033A0 0%, #001A57 100%)",
+    "familiar" => "linear-gradient(135deg, #E63946 0%, #9E1B24 100%)",
+    "gnb" => "linear-gradient(135deg, #005EB8 0%, #00356B 100%)",
+    "basa" => "linear-gradient(135deg, #1E3A8A 0%, #111F4D 100%)",
+    "atlas" => "linear-gradient(135deg, #0F766E 0%, #0B4A45 100%)",
+    "coomecipar" => "linear-gradient(135deg, #16A34A 0%, #14532D 100%)",
+    "bancop" => "linear-gradient(135deg, #15803D 0%, #073B1C 100%)",
+    "amex" => "linear-gradient(135deg, #006FCF 0%, #003D75 100%)",
+    "chase" => "linear-gradient(135deg, #117ACA 0%, #0A4B80 100%)",
+    "bofa" => "linear-gradient(135deg, #E31837 0%, #8C0D20 100%)",
+    "citi" => "linear-gradient(135deg, #003B70 0%, #001C38 100%)",
+    "mercury" => "linear-gradient(135deg, #5856D6 0%, #2B297A 100%)",
+    "wise" => "linear-gradient(135deg, #163300 0%, #2C5E00 100%)",
+    "custom" => "linear-gradient(135deg, #334155 0%, #0F172A 100%)"
+  }
+
+  theme_gradients = if defined?(BankCatalog) && defined?(BankCatalog::THEME_META)
+    BankCatalog::THEME_META.transform_values { |meta| meta[:gradient] }.compact
+  else
+    {
+      "obsidian" => "linear-gradient(135deg, #09090B 0%, #18181B 55%, #27272A 100%)",
+      "midnight" => "linear-gradient(135deg, #0F172A 0%, #1E1B4B 55%, #1E3A8A 100%)",
+      "emerald" => "linear-gradient(135deg, #022C22 0%, #064E3B 55%, #065F46 100%)",
+      "crimson" => "linear-gradient(135deg, #2A0810 0%, #7F1D1D 55%, #9F1239 100%)",
+      "sapphire" => "linear-gradient(135deg, #1D4ED8 0%, #1E3A8A 100%)",
+      "amber" => "linear-gradient(135deg, #B45309 0%, #78350F 100%)",
+      "violet" => "linear-gradient(135deg, #6D28D9 0%, #4C1D95 100%)",
+      "gold" => "linear-gradient(135deg, #271E09 0%, #78350F 55%, #92400E 100%)",
+      "platinum" => "linear-gradient(135deg, #1F2937 0%, #374151 55%, #4B5563 100%)",
+      "slate" => "linear-gradient(135deg, #334155 0%, #0F172A 100%)"
+    }
+  end
+
+  read_attr = ->(obj, key) {
+    return nil if obj.nil?
+    if obj.is_a?(Hash)
+      obj[key.to_sym] || obj[key.to_s]
+    elsif obj.respond_to?(key)
+      obj.public_send(key)
+    end
+  }
+
+  card_theme = cc&.try(:card_theme).to_s
+  bank_name = read_attr.call(bank_record, :name).presence || fallback_bank_names[issuer_slug]
+  bank_gradient = read_attr.call(bank_record, :gradient).presence || fallback_bank_gradients[issuer_slug]
+  card_gradient = theme_gradients[card_theme].presence || bank_gradient
+
+  last_four = account&.card_identifier.presence || cc&.try(:last_four).presence || "0000"
+  network = (cc&.try(:card_network).presence || "visa").to_s
+  show_chip = cc&.respond_to?(:show_chip) ? (cc.show_chip.nil? ? true : cc.show_chip) : true
+  usage_label = cc&.try(:usage_label).presence
+  usage_type = cc&.try(:usage_label_type).to_s
+  wallet_card_name = cc&.try(:wallet_card_name).presence
+
+  usage_dot_class = case usage_type
+                    when "personal" then "bg-sky-400"
+                    when "local" then "bg-teal-400"
+                    when "daily" then "bg-emerald-400"
+                    when "installments" then "bg-amber-400"
+                    when "subscriptions" then "bg-indigo-400"
+                    when "travel" then "bg-sky-400"
+                    when "emergency" then "bg-rose-400"
+                    when "business" then "bg-violet-400"
+                    else "bg-emerald-400"
+                    end
+
+  used_amount = account ? account.balance.to_d.abs : 0.to_d
+  limit_amount = cc&.try(:credit_limit).to_d
+  if limit_amount <= 0 && cc&.available_credit.present?
+    limit_amount = used_amount + cc.available_credit.to_d
+  end
+  utilization_pct = limit_amount.positive? ? ((used_amount / limit_amount) * 100).round(1).clamp(0, 100) : 0
+  utilization_bar_class = if utilization_pct > 70
+                            "bg-rose-500"
+                          elsif utilization_pct >= 30
+                            "bg-amber-400"
+                          else
+                            "bg-emerald-400"
+                          end
+
+  cycle_data = if is_preview
+                 nil
+               elsif cycle_summary.present?
+                 cycle_summary
+               elsif account && cc && defined?(CreditCard::StatementCycleCalculator)
+                 begin
+                   calc = begin
+                     CreditCard::StatementCycleCalculator.new(account)
+                   rescue ArgumentError
+                     CreditCard::StatementCycleCalculator.new(credit_card: cc)
+                   end
+                   calc.respond_to?(:call) ? calc.call : calc
+                 rescue StandardError
+                   nil
+                 end
+               end
+
+  days_to_closing = read_attr.call(cycle_data, :days_to_closing) || read_attr.call(cycle_data, :days_until_closing)
+  days_to_due = read_attr.call(cycle_data, :days_to_due) || read_attr.call(cycle_data, :days_until_due)
+  best_day = read_attr.call(cycle_data, :best_day_to_buy) || read_attr.call(cycle_data, :best_day_to_buy?)
+
+  if !is_preview && days_to_closing.nil? && cc&.try(:closing_day).present?
+    cday = cc.closing_day.to_i.clamp(1, 28)
+    today = Date.current
+    next_close = today.day <= cday ? today.change(day: cday) : today.next_month.change(day: cday)
+    days_to_closing = (next_close - today).to_i
+    prev_close = today.day > cday ? today.change(day: cday) : today.prev_month.change(day: cday)
+    best_day = (today - prev_close).to_i.between?(1, 5) if best_day.nil?
+  end
+
+  if !is_preview && days_to_due.nil? && cc&.try(:due_day).present?
+    dday = cc.due_day.to_i.clamp(1, 28)
+    today = Date.current
+    next_due = today.day <= dday ? today.change(day: dday) : today.next_month.change(day: dday)
+    days_to_due = (next_due - today).to_i
+  end
+%>
+
+<div
+  class="relative overflow-hidden rounded-2xl p-5 text-white shadow-lg border border-white/10 flex flex-col justify-between <%= compact ? 'min-h-[200px]' : 'min-h-[236px]' %> transition-transform duration-200 <%= 'hover:-translate-y-0.5' if interactive && !is_preview %>"
+  style="background: <%= card_gradient %>;"
+  <%= 'data-credit-card-wallet-target="previewCard"' if is_preview %>>
+
+  <%# Subtle matte metallic sheen %>
+  <div class="pointer-events-none absolute inset-0 bg-gradient-to-tr from-black/20 via-white/0 to-white/15"></div>
+  <div class="pointer-events-none absolute -right-12 -top-12 w-40 h-40 rounded-full bg-white/5 blur-2xl"></div>
+
+  <div class="relative z-10 flex items-start justify-between gap-3">
+    <div class="flex items-center gap-3 min-w-0">
+      <%= image_tag "banks/#{issuer_slug}.svg",
+          alt: bank_name,
+          class: "w-10 h-10 rounded-xl shadow-xs bg-black/25 p-0.5 shrink-0",
+          data: (is_preview ? { credit_card_wallet_target: "previewBankLogo" } : {}) %>
+      <div class="min-w-0">
+        <p class="text-[11px] uppercase tracking-wider text-white/70 truncate"
+           <%= 'data-credit-card-wallet-target="previewBankName"' if is_preview %>>
+          <%= bank_name %>
+        </p>
+        <p class="text-base font-semibold text-white truncate"
+           <%= 'data-credit-card-wallet-target="previewCardName"' if is_preview %>>
+          <% if interactive && !is_preview && account&.persisted? %>
+            <%= link_to account.name, account_path(account, tab: "overview"), data: { turbo_frame: "_top" }, class: "hover:underline" %>
+          <% else %>
+            <%= account&.name.presence || t("credit_cards.wallet.default_name", default: "Tarjeta de Crédito") %>
+          <% end %>
+        </p>
+      </div>
+    </div>
+
+    <div class="flex items-center gap-1.5 shrink-0">
+      <% if !is_preview && account&.respond_to?(:business_scope?) && account.business_scope? %>
+        <span class="inline-flex items-center gap-1 px-2 py-1 rounded-full text-[11px] font-medium bg-amber-500/20 border border-amber-400/40 text-amber-200 backdrop-blur-xs">
+          <%= icon "briefcase", size: "xs", class: "text-amber-300" %>
+          <span><%= t("accounts.scopes.business", default: "Negocio") %></span>
+        </span>
+      <% end %>
+      <% if usage_label.present? || is_preview %>
+        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium bg-black/30 border border-white/15 text-white/95 backdrop-blur-xs <%= 'hidden' if is_preview && usage_label.blank? %>"
+              <%= 'data-credit-card-wallet-target="previewUsageBadge"' if is_preview %>>
+          <span class="w-1.5 h-1.5 rounded-full <%= usage_dot_class %>"></span>
+          <span <%= 'data-credit-card-wallet-target="previewUsageLabel"' if is_preview %>><%= usage_label %></span>
+        </span>
+      <% end %>
+    </div>
+  </div>
+
+  <div class="relative z-10 my-4 flex items-center justify-between gap-3">
+    <div class="flex items-center gap-3">
+      <div class="flex items-center gap-2 <%= 'hidden' unless show_chip %>"
+           <%= 'data-credit-card-wallet-target="previewChip"' if is_preview %>>
+        <%# Matte Gold EMV Chip SVG %>
+        <svg viewBox="0 0 36 26" class="w-9 h-6 rounded-sm shadow-xs" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <rect x="0.5" y="0.5" width="35" height="25" rx="4" fill="#D4AF37" fill-opacity="0.88" stroke="#FDE68A" stroke-opacity="0.5"/>
+          <path d="M12 1v24M24 1v24M1 9h11M24 9h11M1 17h11M24 17h11M12 13h12" stroke="#78350F" stroke-opacity="0.45" stroke-width="1.2"/>
+        </svg>
+        <%= icon "wifi", size: "sm", class: "text-white/60 rotate-90" %>
+      </div>
+
+      <p class="font-mono text-base sm:text-lg tracking-[0.18em] text-white/95 tabular-nums"
+         <%= 'data-credit-card-wallet-target="previewLastFour"' if is_preview %>>
+        •••• <%= last_four %>
+      </p>
+    </div>
+
+    <div class="text-right shrink-0">
+      <span class="inline-flex items-center px-2 py-0.5 rounded-md bg-white/10 border border-white/15 text-[11px] font-bold tracking-wider uppercase text-white"
+            <%= 'data-credit-card-wallet-target="previewNetwork"' if is_preview %>>
+        <%= network.upcase %>
+      </span>
+    </div>
+  </div>
+
+  <div class="relative z-10 space-y-2.5">
+    <% if is_preview %>
+      <div class="flex items-center justify-between text-xs text-white/75 pt-2 border-t border-white/10">
+        <span><%= t("credit_cards.wallet.live_preview", default: "Vista previa de tarjeta") %></span>
+        <span class="font-mono"><%= account&.currency || Current.family&.currency || "PYG" %></span>
+      </div>
+    <% else %>
+      <div class="space-y-1.5">
+        <div class="flex items-center justify-between text-xs">
+          <span class="text-white/75">
+            <%= t("credit_cards.wallet.utilized", default: "Utilizado") %>:
+            <strong class="text-white font-medium privacy-sensitive">
+              <%= format_money(Money.new(used_amount, account.currency)) %>
+            </strong>
+          </span>
+          <span class="text-white/80 font-mono tabular-nums">
+            <% if limit_amount.positive? %>
+              <span class="privacy-sensitive"><%= format_money(Money.new(limit_amount, account.currency)) %></span>
+              (<%= utilization_pct %>%)
+            <% else %>
+              <%= t("credit_cards.wallet.no_limit_set", default: "Sin límite") %>
+            <% end %>
+          </span>
+        </div>
+
+        <div class="h-1.5 w-full rounded-full bg-white/15 overflow-hidden">
+          <div class="h-full rounded-full <%= utilization_bar_class %> transition-all duration-300"
+               style="width: <%= limit_amount.positive? ? utilization_pct : 0 %>%;"></div>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-between gap-2 pt-1 text-[11px] text-white/80">
+        <div class="flex flex-wrap items-center gap-2">
+          <% if days_to_closing.present? %>
+            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-black/25 border border-white/10">
+              <%= icon "calendar", size: "xs", class: "text-white/75" %>
+              <% if days_to_closing.to_i == 0 %>
+                <%= t("credit_cards.wallet.closes_today", default: "Cierra hoy") %>
+              <% else %>
+                <%= t("credit_cards.wallet.closes_in", days: days_to_closing, default: "Cierra en %{days}d") %>
+              <% end %>
+            </span>
+          <% end %>
+
+          <% if days_to_due.present? %>
+            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-black/25 border border-white/10">
+              <%= icon "clock", size: "xs", class: "text-white/75" %>
+              <% if days_to_due.to_i == 0 %>
+                <%= t("credit_cards.wallet.due_today", default: "Vence hoy") %>
+              <% else %>
+                <%= t("credit_cards.wallet.due_in", days: days_to_due, default: "Vence en %{days}d") %>
+              <% end %>
+            </span>
+          <% end %>
+
+          <% if wallet_card_name.present? %>
+            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-black/25 border border-white/10">
+              <%= icon "smartphone", size: "xs", class: "text-white/75" %>
+              <%= wallet_card_name %>
+            </span>
+          <% end %>
+        </div>
+
+        <% if best_day %>
+          <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/25 border border-emerald-400/40 text-emerald-200 font-medium">
+            <%= icon "sparkles", size: "xs", class: "text-emerald-300" %>
+            <%= t("credit_cards.wallet.best_day_tip", default: "Mejor día para comprar") %>
+          </span>
+        <% end %>
+      </div>
+    <% end %>
+  </div>
+</div>

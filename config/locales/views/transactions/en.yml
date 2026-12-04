@@ -93,6 +93,8 @@ en:
     transaction:
       pending: Pending
       pending_tooltip: Pending transaction — may change when posted
+      apple_pay: Apple Pay
+      apple_pay_tooltip: Automatically logged via Apple Pay / iOS Shortcuts
       linked_with_provider: Linked with %{provider}
       activity_type_tooltip: Investment activity type
       possible_duplicate: Duplicate?

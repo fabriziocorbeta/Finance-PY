@@ -1,5 +1,5 @@
 class Current < ActiveSupport::CurrentAttributes
-  attribute :user_agent, :ip_address
+  attribute :user_agent, :ip_address, :financial_scope
 
   attribute :session
 
@@ -31,5 +31,9 @@ class Current < ActiveSupport::CurrentAttributes
   def accessible_entries
     return family&.entries unless user
     family.entries.joins(:account).merge(Account.accessible_by(user))
+  end
+
+  def active_financial_scope
+    %w[all personal business].include?(financial_scope.to_s) ? financial_scope.to_s : "all"
   end
 end

@@ -16,18 +16,18 @@ class Settings::ApiKeysController < ApplicationController
   def new
     # Allow regeneration by not redirecting if user explicitly wants to create a new key
     # Only redirect if user stumbles onto new page without explicit intent
-    redirect_to settings_api_key_path if Current.user.api_keys.active.visible.exists? && !params[:regenerate]
+    redirect_to settings_api_key_path if Current.user.api_keys.active.visible.where(source: "web").exists? && !params[:regenerate]
     @api_key = ApiKey.new
   end
 
   def create
     @plain_key = ApiKey.generate_secure_key
-    @api_key = Current.user.api_keys.build(api_key_params)
+    @api_key = Current.user.api_keys.build(api_key_params.merge(source: "web"))
     @api_key.key = @plain_key
 
-    # Temporarily revoke existing visible keys for validation to pass
-    # (demo monitoring key is excluded and remains active)
-    existing_keys = Current.user.api_keys.active.visible
+    # Temporarily revoke existing visible web keys for validation to pass
+    # (demo monitoring key and ios_shortcut keys remain active)
+    existing_keys = Current.user.api_keys.active.visible.where(source: "web")
     existing_keys.each { |key| key.update_column(:revoked_at, Time.current) }
 
     if @api_key.save
@@ -56,7 +56,7 @@ class Settings::ApiKeysController < ApplicationController
   private
 
     def set_api_key
-      @api_key = Current.user.api_keys.active.visible.first
+      @api_key = Current.user.api_keys.active.visible.where(source: "web").first
     end
 
     def api_key_params

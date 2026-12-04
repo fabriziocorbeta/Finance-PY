@@ -40,6 +40,9 @@ en:
         split_grouped_description: Show split transactions grouped under their parent in the transaction list. When off, split children appear as individual rows.
     preferences:
       show:
+        business_mode_label: Personal + Business Mode
+        business_mode_hint: Enables the Consolidated / Personal / Business switcher
+          and separates business assets or cards.
         country: Country
         currency: Currency
         date_format: Date format
@@ -154,18 +157,23 @@ en:
       payment_label: Payment
       categories_label: Categories
       feedback_label: Feedback
+      fleet_label: Fleet
       general_section_title: General
       imports_label: Imports
+      inventory_label: Inventory
       exports_label: Exports
       logout: Logout
       merchants_label: Merchants
       normalization_label: Normalization
       guides_label: Guides
+      ios_shortcuts_label: Apple Pay (iPhone)
       other_section_title: More
       preferences_label: Preferences
       profile_label: Profile Info
+      purchase_orders_label: Purchase Orders
       recurring_transactions_label: Recurring
       rules_label: Rules
+      sales_label: Sales
       security_label: Security
       self_hosting_label: Self-Hosting
       tags_label: Tags
