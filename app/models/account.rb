@@ -412,6 +412,10 @@ class Account < ApplicationRecord
     visible_linked_savings_accounts.any? && frozen_balance.positive?
   end
 
+  def has_linked_savings?
+    visible_linked_savings_accounts.any?
+  end
+
   def total_with_frozen_money
     Money.new(balance.to_d + frozen_balance, currency)
   end

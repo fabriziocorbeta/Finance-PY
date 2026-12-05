@@ -75,6 +75,24 @@ class BalanceSheetTest < ActiveSupport::TestCase
     assert_equal 3000 + 5000, liability_groups.find { |ag| ag.name == I18n.t("accounts.types.other_liability") }.total
   end
 
+  test "groups linked scheduled savings under parent depository group" do
+    bank = create_account(name: "Banco ITAU", balance: 1_200_000, currency: "PYG", accountable: Depository.new)
+    savings = create_account(
+      name: "Ahorro Programado",
+      balance: 300_000,
+      currency: "PYG",
+      linked_account: bank,
+      accountable: Investment.new(subtype: "scheduled_savings")
+    )
+
+    asset_groups = BalanceSheet.new(@family).assets.account_groups
+    depository_group = asset_groups.find { |ag| ag.key == "depository" }
+
+    assert_not_nil depository_group
+    assert_equal [ bank.id, savings.id ].sort, depository_group.accounts.map(&:id).sort
+    assert_nil asset_groups.find { |ag| ag.key == "investment" }
+  end
+
   private
     def create_account(attributes = {})
       account = @family.accounts.create! name: "Test", currency: "USD", **attributes

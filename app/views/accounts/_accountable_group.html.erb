@@ -30,8 +30,21 @@
       <% end %>
 
       <div class="space-y-1">
-        <% accounts_with_paths.each do |account, path| %>
-          <%= link_to path,
+        <%
+          sidebar_by_id = account_group.accounts.index_by(&:id)
+          sidebar_subs = Hash.new { |h, k| h[k] = [] }
+          sidebar_top = []
+          account_group.accounts.each do |acct|
+            pid = acct.respond_to?(:linked_account_id) ? acct.linked_account_id : nil
+            if pid.present? && sidebar_by_id.key?(pid)
+              sidebar_subs[pid] << acct
+            else
+              sidebar_top << acct
+            end
+          end
+        %>
+        <% sidebar_top.each do |account| %>
+          <%= link_to account_path(account),
                     class: "block flex items-center gap-2 px-3 py-2 rounded-lg hover:bg-surface-hover",
                     title: account.name do %>
             <%= render "accounts/logo", account: account, size: "sm", color: account_group.color %>
@@ -46,12 +59,17 @@
               <% if account.respond_to?(:linked_account) && account.linked_account.present? %>
                 <p class="text-xs text-amber-600 dark:text-amber-400 truncate flex items-center gap-1">
                   <%= icon("lock", size: "xs", class: "shrink-0") %>
-                  <span class="truncate">Congelado · <%= account.linked_account.name %></span>
+                  <span class="truncate">Subcuenta de <%= account.linked_account.name %> · Congelado</span>
                 </p>
               <% elsif account.respond_to?(:has_frozen_balance?) && account.has_frozen_balance? %>
                 <p class="text-xs text-amber-600 dark:text-amber-400 truncate flex items-center gap-1 privacy-sensitive">
                   <%= icon("lock", size: "xs", class: "shrink-0") %>
                   <span class="truncate">Congelado: <%= format_money(account.frozen_balance_money, precision: 0) %></span>
+                </p>
+              <% elsif sidebar_subs[account.id].any? %>
+                <p class="text-xs text-amber-600 dark:text-amber-400 truncate flex items-center gap-1">
+                  <%= icon("lock", size: "xs", class: "shrink-0") %>
+                  <span class="truncate">Con subcuenta congelada</span>
                 </p>
               <% else %>
                 <%= tag.p account.short_subtype_label, class: "text-sm text-secondary truncate" %>
@@ -66,6 +84,26 @@
                 </div>
               <% end %>
             </div>
+          <% end %>
+
+          <% sidebar_subs[account.id].each do |subaccount| %>
+            <%= link_to account_path(subaccount),
+                      class: "flex items-center gap-2 ml-6 pl-2.5 pr-3 py-1.5 border-l-2 border-amber-500/40 rounded-r-lg hover:bg-surface-hover",
+                      title: "#{subaccount.name} (Subcuenta de #{account.name})" do %>
+              <%= render "accounts/logo", account: subaccount, size: "xs", color: account_group.color %>
+
+              <div class="min-w-0 grow">
+                <p class="text-xs text-primary font-medium truncate"><%= subaccount.name %></p>
+                <p class="text-[11px] text-amber-600 dark:text-amber-400 truncate flex items-center gap-1">
+                  <%= icon("lock", size: "xs", class: "shrink-0") %>
+                  <span class="truncate">Subcuenta · <%= account.name %></span>
+                </p>
+              </div>
+
+              <div class="ml-auto text-right shrink-0">
+                <%= tag.p format_money(subaccount.balance_money, precision: 0), class: "text-xs font-medium text-amber-700 dark:text-amber-300 whitespace-nowrap privacy-sensitive" %>
+              </div>
+            <% end %>
           <% end %>
         <% end %>
       </div>

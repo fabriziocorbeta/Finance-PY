@@ -35,7 +35,7 @@
           <% if account.linked_account.present? %>
             <p class="text-xs text-amber-600 dark:text-amber-400 flex items-center gap-1 truncate">
               <%= icon("lock", size: "xs", class: "shrink-0") %>
-              <span>Congelado · Vinculado a <%= account.linked_account.name %></span>
+              <span>Subcuenta de <%= account.linked_account.name %> · Congelado</span>
             </p>
           <% elsif account.has_frozen_balance? %>
             <p class="text-xs text-amber-600 dark:text-amber-400 flex items-center gap-1 truncate privacy-sensitive">

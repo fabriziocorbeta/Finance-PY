@@ -28,9 +28,16 @@ class BalanceSheet::ClassificationGroup
     accounts.any?(&:syncing?)
   end
 
-  # For now, we group by accountable type. This can be extended in the future to support arbitrary user groupings.
+  # For now, we group by accountable type, keeping linked savings subaccounts alongside their parent bank account.
   def account_groups
-    groups = accounts.group_by(&:accountable_type)
+    accounts_by_id = accounts.index_by(&:id)
+    groups = accounts.group_by do |account|
+      if account.respond_to?(:linked_account_id) && account.linked_account_id.present? && accounts_by_id.key?(account.linked_account_id)
+        accounts_by_id[account.linked_account_id].accountable_type
+      else
+        account.accountable_type
+      end
+    end
                      .transform_keys { |at| Accountable.from_type(at) }
                      .map do |accountable, account_rows|
                        BalanceSheet::AccountGroup.new(
