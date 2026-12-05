@@ -50,13 +50,13 @@
 
           <div class="rounded-lg bg-container font-medium text-sm min-w-fit">
             <% classification_group.account_groups.each_with_index do |account_group, idx| %>
-              <details class="group open:bg-container
+              <details open class="group open:bg-container
                 <%= idx == 0 ? "rounded-t-lg" : "" %>
                 <%= idx == classification_group.account_groups.size - 1 ? "rounded-b-lg" : "" %>
               ">
                 <summary class="cursor-pointer p-4 group-open:bg-container rounded-lg flex items-center justify-between">
                   <div class="w-40 shrink-0 flex items-center gap-1">
-                    <%= icon("chevron-right", class: "group-open:rotate-90") %>
+                    <%= icon("chevron-right", class: "group-open:rotate-90 transition-transform") %>
 
                     <p><%= account_group.name %></p>
                   </div>
@@ -74,14 +74,27 @@
 
                 <div>
                   <% account_group.accounts.each_with_index do |account, idx| %>
-                    <div class="pl-7 pr-4 py-3 flex items-center justify-between text-sm font-medium">
-                      <div class="flex items-center gap-2">
-                        <%= render "accounts/logo", account: account, size: "sm", color: account_group.color %>
+                    <%
+                      institution_label = account.respond_to?(:display_institution_name) ? account.display_institution_name : account.institution_name
+                      subtitle = if institution_label.present? && institution_label.downcase != account.name.to_s.strip.downcase
+                                   institution_label
+                                 elsif account.short_subtype_label.present? && account.short_subtype_label.downcase != account_group.name.to_s.strip.downcase
+                                   account.short_subtype_label
+                                 end
+                    %>
+                    <div class="pl-7 pr-4 py-3 flex items-center justify-between gap-3 text-sm font-medium">
+                      <div class="flex items-center gap-3 min-w-0">
+                        <%= render "accounts/logo", account: account, size: "md", color: account_group.color %>
 
-                        <%= link_to account.name, account_path(account) %>
+                        <div class="min-w-0">
+                          <%= link_to account.name, account_path(account), class: "block truncate text-primary hover:underline" %>
+                          <% if subtitle.present? %>
+                            <p class="text-xs font-normal text-secondary truncate"><%= subtitle %></p>
+                          <% end %>
+                        </div>
                       </div>
 
-                      <div class="ml-auto flex items-center text-right gap-2">
+                      <div class="ml-auto flex items-center text-right gap-2 shrink-0">
                         <div class="w-14 shrink-0 flex items-center justify-end gap-2">
                           <%
                               # Calculate weight as percentage of classification total
@@ -98,13 +111,13 @@
                     </div>
 
                     <% if idx < account_group.accounts.size - 1 %>
-                      <%= render "shared/ruler", classes: "ml-21 mr-4" %>
+                      <%= render "shared/ruler", classes: "ml-19 mr-4" %>
                     <% end %>
                   <% end %>
                 </div>
               </details>
               <% unless idx == classification_group.account_groups.size - 1 %>
-                <%= render "shared/ruler", classes: "mx-4 group-ruler" %>
+                <%= render "shared/ruler", classes: "mx-4" %>
               <% end %>
             <% end %>
           </div>
@@ -128,10 +141,3 @@
     </div>
   <% end %>
 </div>
-
-<%# Custom style for hiding ruler when details are open %>
-<style>
-  details[open] + .group-ruler {
-    display: none;
-  }
-</style>

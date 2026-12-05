@@ -360,6 +360,24 @@ class Account < ApplicationRecord
     read_attribute(:institution_domain).presence || provider&.institution_domain
   end
 
+  def bank_catalog_entry
+    issuer_code = credit_card? ? credit_card&.issuer_code : nil
+    BankCatalog.match(
+      issuer_code: issuer_code,
+      institution_domain: institution_domain,
+      institution_name: institution_name,
+      name: name
+    )
+  end
+
+  def bank_logo_asset
+    bank_catalog_entry&.dig(:logo_asset)
+  end
+
+  def display_institution_name
+    institution_name.presence || bank_catalog_entry&.dig(:name)
+  end
+
   def logo_url
     if institution_domain.present? && Setting.brand_fetch_client_id.present?
       logo_size = Setting.brand_fetch_logo_size

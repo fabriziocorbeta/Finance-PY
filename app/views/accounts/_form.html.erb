@@ -49,7 +49,13 @@
       <div class="space-y-2 mt-2 pl-4 border-l border-primary">
         <%= form.text_field :institution_name,
             label: t(".institution_name_label"),
-            placeholder: account.provider&.institution_name || t(".institution_name_placeholder") %>
+            placeholder: account.provider&.institution_name || t(".institution_name_placeholder"),
+            list: "bank-catalog-institutions" %>
+        <datalist id="bank-catalog-institutions">
+          <% BankCatalog.institution_names_for_datalist.each do |entity_name| %>
+            <option value="<%= entity_name %>"></option>
+          <% end %>
+        </datalist>
 
         <%= form.text_field :institution_domain,
             label: t(".institution_domain_label"),

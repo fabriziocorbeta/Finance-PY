@@ -337,4 +337,44 @@ class AccountTest < ActiveSupport::TestCase
     syncing_ids = Account.syncing_account_ids_for(@family)
     assert_includes syncing_ids, @account.id
   end
+
+  test "bank_logo_asset resolves local SVG for known Paraguayan entities and returns nil for generic accounts" do
+    itau_account = @family.accounts.create!(
+      owner: @admin,
+      name: "ITAÚ Caja de Ahorro",
+      balance: 1_000_000,
+      currency: "PYG",
+      accountable: Depository.new
+    )
+    assert_equal "banks/itau_py.svg", itau_account.bank_logo_asset
+    assert_equal "Itaú Paraguay", itau_account.display_institution_name
+
+    basa_cap = @family.accounts.create!(
+      owner: @admin,
+      name: "Basa Capital",
+      balance: 5_000_000,
+      currency: "PYG",
+      accountable: Investment.new
+    )
+    assert_equal "banks/basa_capital.svg", basa_cap.bank_logo_asset
+
+    cc_account = @family.accounts.create!(
+      owner: @admin,
+      name: "Mi Tarjeta Principal",
+      balance: 500_000,
+      currency: "PYG",
+      accountable: CreditCard.new(issuer_code: "ueno")
+    )
+    assert_equal "banks/ueno.svg", cc_account.bank_logo_asset
+
+    generic_account = @family.accounts.create!(
+      owner: @admin,
+      name: "Activos - Relojes",
+      balance: 2_175_000,
+      currency: "PYG",
+      accountable: OtherAsset.new
+    )
+    assert_nil generic_account.bank_logo_asset
+    assert_nil generic_account.display_institution_name
+  end
 end
