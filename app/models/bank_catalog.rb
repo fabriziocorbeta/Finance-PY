@@ -32,7 +32,7 @@ class BankCatalog
   }.freeze
 
   ISSUERS = {
-    # Paraguay
+    # Paraguay — Bancos, Financieras, Casas de Bolsa y Billeteras
     "itau_py" => {
       code: "itau_py",
       name: "Itaú Paraguay",
@@ -41,7 +41,10 @@ class BankCatalog
       color: "#EC7000",
       gradient: "linear-gradient(135deg, #EC7000 0%, #A34700 100%)",
       text_color: "#FFFFFF",
-      logo_asset: "banks/itau_py.svg"
+      logo_asset: "banks/itau_py.svg",
+      card_issuer: true,
+      domains: %w[itau.com.py itau.com.br itau.com],
+      aliases: [ "itau paraguay", "banco itau", "itau" ]
     },
     "sudameris" => {
       code: "sudameris",
@@ -51,7 +54,10 @@ class BankCatalog
       color: "#D90429",
       gradient: "linear-gradient(135deg, #D90429 0%, #7F091A 100%)",
       text_color: "#FFFFFF",
-      logo_asset: "banks/sudameris.svg"
+      logo_asset: "banks/sudameris.svg",
+      card_issuer: true,
+      domains: %w[sudameris.com.py],
+      aliases: [ "sudameris bank", "banco sudameris", "sudameris" ]
     },
     "ueno" => {
       code: "ueno",
@@ -61,7 +67,10 @@ class BankCatalog
       color: "#00D67D",
       gradient: "linear-gradient(135deg, #00C16E 0%, #047857 100%)",
       text_color: "#FFFFFF",
-      logo_asset: "banks/ueno.svg"
+      logo_asset: "banks/ueno.svg",
+      card_issuer: true,
+      domains: %w[ueno.com.py uenobank.com.py],
+      aliases: [ "ueno bank", "banco ueno", "ueno" ]
     },
     "bnf" => {
       code: "bnf",
@@ -71,7 +80,10 @@ class BankCatalog
       color: "#004B87",
       gradient: "linear-gradient(135deg, #004B87 0%, #00284D 100%)",
       text_color: "#FFFFFF",
-      logo_asset: "banks/bnf.svg"
+      logo_asset: "banks/bnf.svg",
+      card_issuer: true,
+      domains: %w[bnf.gov.py],
+      aliases: [ "banco nacional de fomento", "bnf" ]
     },
     "interfisa" => {
       code: "interfisa",
@@ -81,7 +93,10 @@ class BankCatalog
       color: "#007A3E",
       gradient: "linear-gradient(135deg, #007A3E 0%, #004422 100%)",
       text_color: "#FFFFFF",
-      logo_asset: "banks/interfisa.svg"
+      logo_asset: "banks/interfisa.svg",
+      card_issuer: true,
+      domains: %w[interfisa.com.py],
+      aliases: [ "interfisa banco", "banco interfisa", "interfisa" ]
     },
     "continental" => {
       code: "continental",
@@ -91,7 +106,10 @@ class BankCatalog
       color: "#0033A0",
       gradient: "linear-gradient(135deg, #0033A0 0%, #001A57 100%)",
       text_color: "#FFFFFF",
-      logo_asset: "banks/continental.svg"
+      logo_asset: "banks/continental.svg",
+      card_issuer: true,
+      domains: %w[bancontinental.com.py continental.com.py],
+      aliases: [ "banco continental", "bancontinental", "continental" ]
     },
     "familiar" => {
       code: "familiar",
@@ -101,7 +119,10 @@ class BankCatalog
       color: "#E63946",
       gradient: "linear-gradient(135deg, #E63946 0%, #9E1B24 100%)",
       text_color: "#FFFFFF",
-      logo_asset: "banks/familiar.svg"
+      logo_asset: "banks/familiar.svg",
+      card_issuer: true,
+      domains: %w[familiar.com.py],
+      aliases: [ "banco familiar", "familiar" ]
     },
     "gnb" => {
       code: "gnb",
@@ -111,7 +132,23 @@ class BankCatalog
       color: "#005EB8",
       gradient: "linear-gradient(135deg, #005EB8 0%, #00356B 100%)",
       text_color: "#FFFFFF",
-      logo_asset: "banks/gnb.svg"
+      logo_asset: "banks/gnb.svg",
+      card_issuer: true,
+      domains: %w[bancognb.com.py gnb.com.py],
+      aliases: [ "banco gnb paraguay", "banco gnb", "gnb paraguay", "gnb" ]
+    },
+    "basa_capital" => {
+      code: "basa_capital",
+      name: "Basa Capital",
+      short_name: "Basa Capital",
+      country: "PY",
+      color: "#0077C8",
+      gradient: "linear-gradient(135deg, #0077C8 0%, #004E8A 100%)",
+      text_color: "#FFFFFF",
+      logo_asset: "banks/basa_capital.svg",
+      card_issuer: false,
+      domains: %w[basacapital.com.py],
+      aliases: [ "basa capital", "basacapital" ]
     },
     "basa" => {
       code: "basa",
@@ -121,7 +158,10 @@ class BankCatalog
       color: "#1E3A8A",
       gradient: "linear-gradient(135deg, #1E3A8A 0%, #111F4D 100%)",
       text_color: "#FFFFFF",
-      logo_asset: "banks/basa.svg"
+      logo_asset: "banks/basa.svg",
+      card_issuer: true,
+      domains: %w[bancobasa.com.py basa.com.py],
+      aliases: [ "banco basa", "basa" ]
     },
     "atlas" => {
       code: "atlas",
@@ -131,7 +171,10 @@ class BankCatalog
       color: "#0F766E",
       gradient: "linear-gradient(135deg, #0F766E 0%, #0B4A45 100%)",
       text_color: "#FFFFFF",
-      logo_asset: "banks/atlas.svg"
+      logo_asset: "banks/atlas.svg",
+      card_issuer: true,
+      domains: %w[bancoatlas.com.py atlas.com.py],
+      aliases: [ "banco atlas", "atlas" ]
     },
     "coomecipar" => {
       code: "coomecipar",
@@ -141,7 +184,10 @@ class BankCatalog
       color: "#16A34A",
       gradient: "linear-gradient(135deg, #16A34A 0%, #14532D 100%)",
       text_color: "#FFFFFF",
-      logo_asset: "banks/coomecipar.svg"
+      logo_asset: "banks/coomecipar.svg",
+      card_issuer: true,
+      domains: %w[coomecipar.coop.py],
+      aliases: [ "cooperativa coomecipar", "coomecipar" ]
     },
     "bancop" => {
       code: "bancop",
@@ -151,7 +197,140 @@ class BankCatalog
       color: "#15803D",
       gradient: "linear-gradient(135deg, #15803D 0%, #073B1C 100%)",
       text_color: "#FFFFFF",
-      logo_asset: "banks/bancop.svg"
+      logo_asset: "banks/bancop.svg",
+      card_issuer: true,
+      domains: %w[bancop.com.py],
+      aliases: [ "bancop" ]
+    },
+    "mango" => {
+      code: "mango",
+      name: "Mango",
+      short_name: "Mango",
+      country: "PY",
+      color: "#6D28D9",
+      gradient: "linear-gradient(135deg, #6D28D9 0%, #4C1D95 100%)",
+      text_color: "#FFFFFF",
+      logo_asset: "banks/mango.svg",
+      card_issuer: false,
+      domains: %w[mango.com.py],
+      aliases: [ "billetera mango", "mango" ]
+    },
+    "eko" => {
+      code: "eko",
+      name: "Eko",
+      short_name: "Eko",
+      country: "PY",
+      color: "#0284C7",
+      gradient: "linear-gradient(135deg, #0284C7 0%, #0369A1 100%)",
+      text_color: "#FFFFFF",
+      logo_asset: "banks/eko.svg",
+      card_issuer: true,
+      domains: %w[eko.com.py],
+      aliases: [ "tarjeta eko", "cuenta eko", "eko" ]
+    },
+    "vision" => {
+      code: "vision",
+      name: "Visión Banco",
+      short_name: "Visión",
+      country: "PY",
+      color: "#0055A5",
+      gradient: "linear-gradient(135deg, #0055A5 0%, #003366 100%)",
+      text_color: "#FFFFFF",
+      logo_asset: "banks/vision.svg",
+      card_issuer: true,
+      domains: %w[visionbanco.com],
+      aliases: [ "vision banco", "banco vision", "vision" ]
+    },
+    "solar" => {
+      code: "solar",
+      name: "Solar Banco",
+      short_name: "Solar",
+      country: "PY",
+      color: "#EA580C",
+      gradient: "linear-gradient(135deg, #EA580C 0%, #9A3412 100%)",
+      text_color: "#FFFFFF",
+      logo_asset: "banks/solar.svg",
+      card_issuer: true,
+      domains: %w[solar.com.py],
+      aliases: [ "solar banco", "banco solar", "solar" ]
+    },
+    "rio" => {
+      code: "rio",
+      name: "Banco Río",
+      short_name: "Banco Río",
+      country: "PY",
+      color: "#1D4ED8",
+      gradient: "linear-gradient(135deg, #1D4ED8 0%, #1E3A8A 100%)",
+      text_color: "#FFFFFF",
+      logo_asset: "banks/rio.svg",
+      card_issuer: true,
+      domains: %w[bancorio.com.py],
+      aliases: [ "banco rio", "bco rio" ]
+    },
+    "tigo_money" => {
+      code: "tigo_money",
+      name: "Tigo Money",
+      short_name: "Tigo Money",
+      country: "PY",
+      color: "#00377B",
+      gradient: "linear-gradient(135deg, #00377B 0%, #001F47 100%)",
+      text_color: "#FFFFFF",
+      logo_asset: "banks/tigo_money.svg",
+      card_issuer: false,
+      domains: %w[tigomoney.com.py tigo.com.py],
+      aliases: [ "tigo money", "tigomoney" ]
+    },
+    "personal_pay" => {
+      code: "personal_pay",
+      name: "Personal Pay",
+      short_name: "Personal Pay",
+      country: "PY",
+      color: "#009FE3",
+      gradient: "linear-gradient(135deg, #009FE3 0%, #006B9E 100%)",
+      text_color: "#FFFFFF",
+      logo_asset: "banks/personal_pay.svg",
+      card_issuer: false,
+      domains: %w[personalpay.com.py personal.com.py],
+      aliases: [ "personal pay", "billetera personal" ]
+    },
+    "zimple" => {
+      code: "zimple",
+      name: "Zimple",
+      short_name: "Zimple",
+      country: "PY",
+      color: "#00A859",
+      gradient: "linear-gradient(135deg, #00A859 0%, #006B38 100%)",
+      text_color: "#FFFFFF",
+      logo_asset: "banks/zimple.svg",
+      card_issuer: false,
+      domains: %w[zimple.com.py],
+      aliases: [ "zimple" ]
+    },
+    "cadiem" => {
+      code: "cadiem",
+      name: "CADIEM",
+      short_name: "CADIEM",
+      country: "PY",
+      color: "#0F3D6E",
+      gradient: "linear-gradient(135deg, #0F3D6E 0%, #082340 100%)",
+      text_color: "#FFFFFF",
+      logo_asset: "banks/cadiem.svg",
+      card_issuer: false,
+      domains: %w[cadiem.com.py],
+      aliases: [ "cadiem", "fondo mutuo cadiem" ]
+    },
+    "investor" => {
+      code: "investor",
+      name: "Investor Casa de Bolsa",
+      short_name: "Investor",
+      country: "PY",
+      color: "#0F172A",
+      gradient: "linear-gradient(135deg, #0F172A 0%, #1E293B 100%)",
+      text_color: "#FFFFFF",
+      logo_asset: "banks/investor.svg",
+      card_issuer: false,
+      domains: %w[investor.com.py],
+      aliases: [ "investor casa de bolsa", "investor" ]
     },
 
     # International
@@ -163,7 +342,10 @@ class BankCatalog
       color: "#006FCF",
       gradient: "linear-gradient(135deg, #006FCF 0%, #003D75 100%)",
       text_color: "#FFFFFF",
-      logo_asset: "banks/amex.svg"
+      logo_asset: "banks/amex.svg",
+      card_issuer: true,
+      domains: %w[americanexpress.com amex.com],
+      aliases: [ "american express", "amex" ]
     },
     "chase" => {
       code: "chase",
@@ -173,7 +355,10 @@ class BankCatalog
       color: "#117ACA",
       gradient: "linear-gradient(135deg, #117ACA 0%, #0A4B80 100%)",
       text_color: "#FFFFFF",
-      logo_asset: "banks/chase.svg"
+      logo_asset: "banks/chase.svg",
+      card_issuer: true,
+      domains: %w[chase.com],
+      aliases: [ "jpmorgan chase", "chase" ]
     },
     "bofa" => {
       code: "bofa",
@@ -183,7 +368,10 @@ class BankCatalog
       color: "#E31837",
       gradient: "linear-gradient(135deg, #E31837 0%, #8C0D20 100%)",
       text_color: "#FFFFFF",
-      logo_asset: "banks/bofa.svg"
+      logo_asset: "banks/bofa.svg",
+      card_issuer: true,
+      domains: %w[bankofamerica.com],
+      aliases: [ "bank of america", "bofa" ]
     },
     "citi" => {
       code: "citi",
@@ -193,7 +381,10 @@ class BankCatalog
       color: "#003B70",
       gradient: "linear-gradient(135deg, #003B70 0%, #001C38 100%)",
       text_color: "#FFFFFF",
-      logo_asset: "banks/citi.svg"
+      logo_asset: "banks/citi.svg",
+      card_issuer: true,
+      domains: %w[citi.com citibank.com],
+      aliases: [ "citibank", "citi" ]
     },
     "mercury" => {
       code: "mercury",
@@ -203,7 +394,10 @@ class BankCatalog
       color: "#5856D6",
       gradient: "linear-gradient(135deg, #5856D6 0%, #2B297A 100%)",
       text_color: "#FFFFFF",
-      logo_asset: "banks/mercury.svg"
+      logo_asset: "banks/mercury.svg",
+      card_issuer: true,
+      domains: %w[mercury.com],
+      aliases: [ "mercury" ]
     },
     "wise" => {
       code: "wise",
@@ -213,7 +407,23 @@ class BankCatalog
       color: "#163300",
       gradient: "linear-gradient(135deg, #163300 0%, #2C5E00 100%)",
       text_color: "#9FE870",
-      logo_asset: "banks/wise.svg"
+      logo_asset: "banks/wise.svg",
+      card_issuer: true,
+      domains: %w[wise.com transferwise.com],
+      aliases: [ "transferwise", "wise" ]
+    },
+    "binance" => {
+      code: "binance",
+      name: "Binance",
+      short_name: "Binance",
+      country: "INTL",
+      color: "#F0B90B",
+      gradient: "linear-gradient(135deg, #181A20 0%, #2B3139 100%)",
+      text_color: "#F0B90B",
+      logo_asset: "banks/binance.svg",
+      card_issuer: false,
+      domains: %w[binance.com],
+      aliases: [ "binance" ]
     },
     "custom" => {
       code: "custom",
@@ -223,7 +433,10 @@ class BankCatalog
       color: "#334155",
       gradient: "linear-gradient(135deg, #334155 0%, #0F172A 100%)",
       text_color: "#FFFFFF",
-      logo_asset: "banks/custom.svg"
+      logo_asset: "banks/custom.svg",
+      card_issuer: true,
+      domains: [],
+      aliases: []
     }
   }.freeze
 
@@ -256,7 +469,47 @@ class BankCatalog
     end
 
     def options_for_select
+      ISSUERS.values
+             .select { |issuer| issuer[:card_issuer] != false }
+             .map { |issuer| [ issuer[:name], issuer[:code] ] }
+    end
+
+    def all_options_for_select
       ISSUERS.values.map { |issuer| [ issuer[:name], issuer[:code] ] }
+    end
+
+    def institution_names_for_datalist
+      ISSUERS.values
+             .reject { |issuer| issuer[:code] == "custom" }
+             .map { |issuer| issuer[:name] }
+    end
+
+    # Resolves the best matching BankCatalog entry for an account based on
+    # explicit issuer_code, institution_domain, institution_name, or account name.
+    # Returns nil when no known financial entity matches (so generic accounts fall
+    # back cleanly to a monogram/color badge).
+    def match(issuer_code: nil, institution_domain: nil, institution_name: nil, name: nil)
+      if issuer_code.present?
+        code = issuer_code.to_s.strip.downcase
+        if code != "custom"
+          found = find(code)
+          return found if found
+        end
+      end
+
+      if institution_domain.present?
+        found = match_by_domain(institution_domain)
+        return found if found
+      end
+
+      [ institution_name, name ].each do |candidate|
+        next if candidate.blank?
+
+        found = match_by_text(candidate)
+        return found if found
+      end
+
+      nil
     end
 
     def network_label(network)
@@ -278,5 +531,58 @@ class BankCatalog
     def theme_options_for_select
       THEME_META.values.map { |t| [ t[:label], t[:code] ] }
     end
+
+    private
+
+      def match_by_domain(raw_domain)
+        normalized = raw_domain.to_s.strip.downcase
+                               .sub(%r{\Ahttps?://}, "")
+                               .sub(/\Awww\./, "")
+                               .split("/").first.to_s
+        return nil if normalized.blank?
+
+        searchable_entries.find do |entry|
+          Array(entry[:domains]).any? do |domain|
+            normalized == domain || normalized.end_with?(".#{domain}")
+          end
+        end
+      end
+
+      def match_by_text(raw_text)
+        normalized = normalize_text(raw_text)
+        return nil if normalized.blank?
+
+        alias_pairs.each do |alias_str, entry|
+          return entry if normalized.match?(/(?:^|\b)#{Regexp.escape(alias_str)}(?:\b|$)/)
+        end
+
+        nil
+      end
+
+      def normalize_text(value)
+        ActiveSupport::Inflector.transliterate(value.to_s)
+                                .downcase
+                                .gsub(/[^a-z0-9]+/, " ")
+                                .strip
+      end
+
+      def searchable_entries
+        @searchable_entries ||= ISSUERS.values.reject { |entry| entry[:code] == "custom" }
+      end
+
+      def alias_pairs
+        @alias_pairs ||= begin
+          pairs = []
+          searchable_entries.each do |entry|
+            candidates = Array(entry[:aliases]) + [ entry[:name], entry[:short_name] ]
+            candidates.uniq.each do |candidate|
+              norm = normalize_text(candidate)
+              pairs << [ norm, entry ] if norm.present?
+            end
+          end
+          # Match longest/most specific phrases first (e.g. "basa capital" before "basa").
+          pairs.sort_by { |norm, _| -norm.length }
+        end
+      end
   end
 end

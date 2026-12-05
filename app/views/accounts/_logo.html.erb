@@ -7,9 +7,30 @@
   "full" => "w-full h-full"
 } %>
 
-<% if account.logo_url.present? %>
+<% radius_classes = {
+  "sm" => "rounded-md",
+  "md" => "rounded-lg",
+  "lg" => "rounded-xl",
+  "full" => "rounded-xl"
+} %>
+
+<% logo_size_class = size_classes[size] || size_classes["md"] %>
+<% logo_radius_class = radius_classes[size] || radius_classes["md"] %>
+
+<% if account.respond_to?(:logo) && account.logo.attached? %>
+  <%= image_tag Rails.application.routes.url_helpers.rails_blob_path(account.logo, only_path: true),
+        alt: account.name,
+        class: "shrink-0 object-cover #{logo_radius_class} #{logo_size_class}",
+        loading: "lazy" %>
+<% elsif account.respond_to?(:bank_logo_asset) && account.bank_logo_asset.present? %>
+  <%= image_tag account.bank_logo_asset,
+        alt: account.display_institution_name || account.name,
+        class: "shrink-0 #{logo_radius_class} #{logo_size_class}",
+        loading: "lazy" %>
+<% elsif account.logo_url.present? %>
   <%= image_tag account.logo_url,
-        class: "shrink-0 rounded-full #{size_classes[size]}",
+        alt: account.name,
+        class: "shrink-0 rounded-full #{logo_size_class}",
         loading: "lazy" %>
 <% else %>
   <%= render DS::FilledIcon.new(
@@ -17,6 +38,6 @@
         hex_color: color || account.accountable&.color,
         text: account.name,
         size: size,
-        rounded: true
+        rounded: false
       ) %>
 <% end %>

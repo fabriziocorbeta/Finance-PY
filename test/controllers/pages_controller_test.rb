@@ -48,6 +48,29 @@ class PagesControllerTest < ActionDispatch::IntegrationTest
     assert_select "[data-controller='sankey-chart']"
   end
 
+  test "dashboard renders bank entity logos in open balance sheet groups" do
+    @family.accounts.create!(
+      owner: @user,
+      name: "ITAÚ",
+      balance: 3_381_037,
+      currency: @family.currency,
+      accountable: Depository.new
+    )
+    @family.accounts.create!(
+      owner: @user,
+      name: "Basa Capital",
+      balance: 8_381_062,
+      currency: @family.currency,
+      accountable: Investment.new
+    )
+
+    get root_path
+    assert_response :ok
+    assert_select "#balance-sheet details[open]", minimum: 1
+    assert_select "#balance-sheet img[src*='itau_py']"
+    assert_select "#balance-sheet img[src*='basa_capital']"
+  end
+
   test "changelog" do
     VCR.use_cassette("git_repository_provider/fetch_latest_release_notes") do
       get changelog_path

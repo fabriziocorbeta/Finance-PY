@@ -18,11 +18,44 @@ class BankCatalogTest < ActiveSupport::TestCase
     assert_includes paraguay_codes, "atlas"
     assert_includes paraguay_codes, "coomecipar"
     assert_includes paraguay_codes, "bancop"
+    assert_includes paraguay_codes, "basa_capital"
+    assert_includes paraguay_codes, "mango"
+    assert_includes paraguay_codes, "eko"
+    assert_includes paraguay_codes, "vision"
+    assert_includes paraguay_codes, "solar"
+    assert_includes paraguay_codes, "rio"
+    assert_includes paraguay_codes, "tigo_money"
+    assert_includes paraguay_codes, "personal_pay"
+    assert_includes paraguay_codes, "zimple"
+    assert_includes paraguay_codes, "cadiem"
+    assert_includes paraguay_codes, "investor"
 
     assert_includes intl_codes, "amex"
     assert_includes intl_codes, "chase"
+    assert_includes intl_codes, "binance"
     assert_includes intl_codes, "custom"
     assert_equal BankCatalog.all.size, BankCatalog.paraguay.size + BankCatalog.international.size
+  end
+
+  test "every catalog entry references an existing svg asset" do
+    BankCatalog.all.each do |entry|
+      asset_path = Rails.root.join("app/assets/images", entry[:logo_asset])
+      assert File.exist?(asset_path), "Expected #{entry[:logo_asset]} to exist for #{entry[:code]}"
+    end
+  end
+
+  test "match resolves entity by issuer_code, domain, institution_name, or account name" do
+    assert_equal "itau_py", BankCatalog.match(issuer_code: "itau_py", name: "Cuenta")[:code]
+    assert_equal "itau_py", BankCatalog.match(issuer_code: "custom", name: "Tarjeta ITAÚ")[:code]
+    assert_equal "continental", BankCatalog.match(institution_domain: "https://www.bancontinental.com.py/empresas")[:code]
+    assert_equal "basa_capital", BankCatalog.match(name: "Basa Capital")[:code]
+    assert_equal "basa", BankCatalog.match(name: "Banco Basa")[:code]
+    assert_equal "ueno", BankCatalog.match(institution_name: "ueno bank")[:code]
+    assert_equal "mango", BankCatalog.match(name: "Mango")[:code]
+    assert_equal "rio", BankCatalog.match(institution_name: "Banco Río")[:code]
+
+    assert_nil BankCatalog.match(name: "Salario Mensual")
+    assert_nil BankCatalog.match(name: "Activos - Relojes")
   end
 
   test "find normalizes code case and whitespace" do
