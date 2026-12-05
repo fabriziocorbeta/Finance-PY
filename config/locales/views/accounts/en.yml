@@ -44,6 +44,9 @@ en:
       additional_details: Additional details
       institution_name_label: Institution name
       institution_name_placeholder: e.g., Chase Bank
+      linked_account_label: Linked bank account (Scheduled Savings)
+      linked_account_blank: None (standalone account)
+      linked_account_hint: If this is scheduled savings, link it to its bank account so its balance shows there as frozen.
       institution_domain_label: Institution domain
       institution_domain_placeholder: e.g., chase.com
       card_identifier_label: Card last 4 digits

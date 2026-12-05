@@ -71,6 +71,29 @@ class PagesControllerTest < ActionDispatch::IntegrationTest
     assert_select "#balance-sheet img[src*='basa_capital']"
   end
 
+  test "dashboard shows frozen balance on linked bank account and bank logo on Ahorro Programado" do
+    bank = @family.accounts.create!(
+      owner: @user,
+      name: "Banco ITAU",
+      balance: 1_500_000,
+      currency: @family.currency,
+      accountable: Depository.new
+    )
+    @family.accounts.create!(
+      owner: @user,
+      name: "Ahorro Programado",
+      balance: 400_000,
+      currency: @family.currency,
+      linked_account: bank,
+      accountable: Investment.new(subtype: "scheduled_savings")
+    )
+
+    get root_path
+    assert_response :ok
+    assert_select "#balance-sheet", text: /Congelado:/
+    assert_select "#balance-sheet", text: /Congelado · Banco ITAU/
+  end
+
   test "changelog" do
     VCR.use_cassette("git_repository_provider/fetch_latest_release_notes") do
       get changelog_path

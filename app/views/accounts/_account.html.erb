@@ -32,6 +32,17 @@
           <% if account.long_subtype_label %>
             <p class="text-sm text-secondary truncate"><%= account.long_subtype_label %></p>
           <% end %>
+          <% if account.linked_account.present? %>
+            <p class="text-xs text-amber-600 dark:text-amber-400 flex items-center gap-1 truncate">
+              <%= icon("lock", size: "xs", class: "shrink-0") %>
+              <span>Congelado · Vinculado a <%= account.linked_account.name %></span>
+            </p>
+          <% elsif account.has_frozen_balance? %>
+            <p class="text-xs text-amber-600 dark:text-amber-400 flex items-center gap-1 truncate privacy-sensitive">
+              <%= icon("lock", size: "xs", class: "shrink-0") %>
+              <span>Congelado: <%= format_money(account.frozen_balance_money) %> · Total: <%= format_money(account.total_with_frozen_money) %></span>
+            </p>
+          <% end %>
           <% if account.supports_default? && is_default %>
             <p class="text-xs text-secondary opacity-50"><%= t("accounts.account.default_label") %></p>
           <% end %>

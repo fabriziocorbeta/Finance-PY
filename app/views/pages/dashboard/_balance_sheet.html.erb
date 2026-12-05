@@ -76,7 +76,14 @@
                   <% account_group.accounts.each_with_index do |account, idx| %>
                     <%
                       institution_label = account.respond_to?(:display_institution_name) ? account.display_institution_name : account.institution_name
-                      subtitle = if institution_label.present? && institution_label.downcase != account.name.to_s.strip.downcase
+                      linked_bank = account.respond_to?(:linked_account) ? account.linked_account : nil
+                      is_frozen_saving = account.respond_to?(:scheduled_savings?) && account.scheduled_savings?
+                      has_frozen = account.respond_to?(:has_frozen_balance?) && account.has_frozen_balance?
+                      subtitle = if linked_bank.present?
+                                   "Congelado · #{linked_bank.name}"
+                                 elsif is_frozen_saving
+                                   "Congelado · Ahorro Programado"
+                                 elsif institution_label.present? && institution_label.downcase != account.name.to_s.strip.downcase
                                    institution_label
                                  elsif account.short_subtype_label.present? && account.short_subtype_label.downcase != account_group.name.to_s.strip.downcase
                                    account.short_subtype_label
@@ -87,9 +94,23 @@
                         <%= render "accounts/logo", account: account, size: "md", color: account_group.color %>
 
                         <div class="min-w-0">
-                          <%= link_to account.name, account_path(account), class: "block truncate text-primary hover:underline" %>
+                          <div class="flex items-center gap-1.5 min-w-0">
+                            <%= link_to account.name, account_path(account), class: "block truncate text-primary hover:underline" %>
+                            <% if is_frozen_saving %>
+                              <span class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-medium bg-amber-500/15 text-amber-600 dark:text-amber-400 shrink-0">
+                                <%= icon("lock", size: "xs") %>
+                                <span>Congelado</span>
+                              </span>
+                            <% end %>
+                          </div>
                           <% if subtitle.present? %>
                             <p class="text-xs font-normal text-secondary truncate"><%= subtitle %></p>
+                          <% end %>
+                          <% if has_frozen %>
+                            <p class="text-xs font-normal text-amber-600 dark:text-amber-400 flex items-center gap-1 truncate privacy-sensitive">
+                              <%= icon("lock", size: "xs", class: "shrink-0") %>
+                              <span>Congelado: <%= format_money(account.frozen_balance_money, precision: 0) %> · Total: <%= format_money(account.total_with_frozen_money, precision: 0) %></span>
+                            </p>
                           <% end %>
                         </div>
                       </div>

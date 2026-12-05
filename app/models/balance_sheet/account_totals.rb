@@ -27,7 +27,7 @@ class BalanceSheet::AccountTotals
 
     def visible_accounts
       @visible_accounts ||= begin
-        scope = family.accounts.visible.for_financial_scope(Current.active_financial_scope).with_attached_logo.includes(:account_shares, :accountable, :account_providers)
+        scope = family.accounts.visible.for_financial_scope(Current.active_financial_scope).with_attached_logo.includes(:account_shares, :accountable, :account_providers, :linked_account, :linked_savings_accounts)
         scope = scope.accessible_by(user) if user
         scope
       end

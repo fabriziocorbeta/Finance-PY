@@ -386,4 +386,42 @@ class AccountTest < ActiveSupport::TestCase
     assert_nil generic_account.bank_logo_asset
     assert_nil generic_account.display_institution_name
   end
+
+  test "scheduled savings linked to bank account exposes frozen balance and inherits bank logo" do
+    bank = @family.accounts.create!(
+      owner: @admin,
+      name: "Banco ITAU",
+      balance: 1_200_000,
+      currency: "PYG",
+      accountable: Depository.new
+    )
+
+    savings = @family.accounts.create!(
+      owner: @admin,
+      name: "Ahorro Programado",
+      balance: 500_000,
+      currency: "PYG",
+      linked_account: bank,
+      accountable: Investment.new(subtype: "scheduled_savings")
+    )
+
+    assert savings.scheduled_savings?
+    assert_equal "banks/itau_py.svg", savings.bank_logo_asset
+    assert bank.has_frozen_balance?
+    assert_equal 500_000.to_d, bank.frozen_balance
+    assert_equal Money.new(500_000, "PYG"), bank.frozen_balance_money
+    assert_equal Money.new(1_700_000, "PYG"), bank.total_with_frozen_money
+
+    # Cannot link to non-depository or self
+    invalid = @family.accounts.build(
+      owner: @admin,
+      name: "Invalid",
+      balance: 100,
+      currency: "PYG",
+      linked_account: savings,
+      accountable: Depository.new
+    )
+    assert_not invalid.valid?
+    assert_includes invalid.errors.attribute_names, :linked_account
+  end
 end

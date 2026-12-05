@@ -242,6 +242,9 @@ es:
       rrsp:
         long: Plan registrado de ahorro para la jubilación (RRSP)
         short: RRSP
+      scheduled_savings:
+        long: Ahorro Programado
+        short: Ahorro Programado
       scss:
         long: Plan de Ahorro para Adultos Mayores
         short: SCSS

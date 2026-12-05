@@ -28,10 +28,14 @@ class Account < ApplicationRecord
   validates :name, :balance, :currency, presence: true
   validates :card_identifier, format: { with: /\A\d{4}\z/ }, allow_nil: true
   validate :owner_belongs_to_family, if: -> { owner_id.present? && family_id.present? }
+  validate :linked_account_is_valid, if: -> { linked_account_id.present? }
 
   belongs_to :family
   belongs_to :owner, class_name: "User", optional: true
   belongs_to :import, optional: true
+  belongs_to :linked_account, class_name: "Account", optional: true, inverse_of: :linked_savings_accounts
+
+  has_many :linked_savings_accounts, class_name: "Account", foreign_key: :linked_account_id, dependent: :nullify, inverse_of: :linked_account
 
   has_many :account_shares, dependent: :destroy
   has_many :shared_users, through: :account_shares, source: :user
@@ -353,21 +357,63 @@ class Account < ApplicationRecord
   end
 
   def institution_name
-    read_attribute(:institution_name).presence || provider&.institution_name
+    read_attribute(:institution_name).presence || provider&.institution_name || linked_account&.institution_name
   end
 
   def institution_domain
-    read_attribute(:institution_domain).presence || provider&.institution_domain
+    read_attribute(:institution_domain).presence || provider&.institution_domain || linked_account&.institution_domain
   end
 
   def bank_catalog_entry
     issuer_code = credit_card? ? credit_card&.issuer_code : nil
-    BankCatalog.match(
+    direct_match = BankCatalog.match(
       issuer_code: issuer_code,
-      institution_domain: institution_domain,
-      institution_name: institution_name,
+      institution_domain: read_attribute(:institution_domain).presence || provider&.institution_domain,
+      institution_name: read_attribute(:institution_name).presence || provider&.institution_name,
       name: name
     )
+    direct_match || linked_account&.bank_catalog_entry
+  end
+
+  def scheduled_savings?
+    subtype == "scheduled_savings" || linked_account_id.present?
+  end
+
+  def visible_linked_savings_accounts
+    if linked_savings_accounts.loaded?
+      linked_savings_accounts.select { |a| %w[draft active].include?(a.status) }
+    else
+      linked_savings_accounts.visible.to_a
+    end
+  end
+
+  def frozen_balance
+    visible_linked_savings_accounts.sum(0.to_d) do |saving|
+      amt = saving.balance.to_d
+      next 0.to_d if amt <= 0
+
+      if saving.currency == currency
+        amt
+      else
+        begin
+          Money.new(amt, saving.currency).exchange_to(currency).amount
+        rescue Money::Currency::UnknownCurrency, ExchangeRate::MissingRateError
+          amt
+        end
+      end
+    end
+  end
+
+  def frozen_balance_money
+    Money.new(frozen_balance, currency)
+  end
+
+  def has_frozen_balance?
+    visible_linked_savings_accounts.any? && frozen_balance.positive?
+  end
+
+  def total_with_frozen_money
+    Money.new(balance.to_d + frozen_balance, currency)
   end
 
   def bank_logo_asset
@@ -557,5 +603,26 @@ class Account < ApplicationRecord
     def owner_belongs_to_family
       return if User.where(id: owner_id, family_id: family_id).exists?
       errors.add(:owner, :invalid, message: "must belong to the same family as the account")
+    end
+
+    def linked_account_is_valid
+      if id.present? && linked_account_id == id
+        errors.add(:linked_account, :invalid, message: "cannot link an account to itself")
+        return
+      end
+
+      if linked_account.nil? || (family_id.present? && linked_account.family_id != family_id)
+        errors.add(:linked_account, :invalid, message: "must belong to the same family")
+        return
+      end
+
+      unless linked_account.depository?
+        errors.add(:linked_account, :invalid, message: "must be a bank or cash account")
+        return
+      end
+
+      if linked_account.scheduled_savings?
+        errors.add(:linked_account, :invalid, message: "cannot link to another scheduled savings account")
+      end
     end
 end

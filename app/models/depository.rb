@@ -7,6 +7,7 @@ class Depository < ApplicationRecord
   SUBTYPES = {
     "checking" => { short: "Checking", long: "Checking" },
     "savings" => { short: "Savings", long: "Savings" },
+    "scheduled_savings" => { short: "Ahorro Programado", long: "Ahorro Programado" },
     "hsa" => { short: "HSA", long: "Health Savings Account" },
     "cd" => { short: "CD", long: "Certificate of Deposit" },
     "money_market" => { short: "MM", long: "Money Market" }

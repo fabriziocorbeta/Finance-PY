@@ -345,6 +345,10 @@ RSpec.configure do |config|
               institution_domain: { type: :string, nullable: true },
               card_identifier: { type: :string, nullable: true },
               financial_scope: { type: :string, enum: %w[personal business] },
+              linked_account_id: { type: :string, format: :uuid, nullable: true },
+              is_scheduled_savings: { type: :boolean },
+              frozen_balance: { type: :string },
+              frozen_balance_cents: { type: :integer },
               credit_card: { '$ref' => '#/components/schemas/CreditCardDetail', nullable: true },
               created_at: { type: :string, format: :'date-time' },
               updated_at: { type: :string, format: :'date-time' }

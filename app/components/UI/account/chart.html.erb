@@ -15,6 +15,30 @@
           <%= tag.p converted_balance_money.format, class: "text-sm font-medium text-secondary privacy-sensitive" %>
         <% end %>
       </div>
+
+      <% if account.has_frozen_balance? %>
+        <div class="mt-2 flex flex-wrap items-center gap-2 pt-2 border-t border-tertiary text-xs">
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-surface-inset text-primary privacy-sensitive">
+            <span class="text-secondary">Disponible:</span>
+            <span class="font-semibold"><%= account.balance_money.format(precision: 0) %></span>
+          </span>
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-500/10 text-amber-700 dark:text-amber-300 border border-amber-500/25 privacy-sensitive">
+            <%= helpers.icon("lock", size: "xs") %>
+            <span>Congelado:</span>
+            <span class="font-semibold"><%= account.frozen_balance_money.format(precision: 0) %></span>
+          </span>
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-surface-inset text-primary privacy-sensitive">
+            <span class="text-secondary">Total en entidad:</span>
+            <span class="font-semibold"><%= account.total_with_frozen_money.format(precision: 0) %></span>
+          </span>
+          <% account.visible_linked_savings_accounts.each do |saving| %>
+            <%= link_to account_path(saving), class: "inline-flex items-center gap-1 px-2 py-1 rounded-lg text-secondary hover:text-primary hover:bg-surface-hover transition-colors" do %>
+              <span><%= saving.name %> (<%= saving.balance_money.format(precision: 0) %>)</span>
+              <%= helpers.icon("arrow-up-right", size: "xs") %>
+            <% end %>
+          <% end %>
+        </div>
+      <% end %>
     </div>
 
     <%= form_with url: account_path(account), method: :get, data: { controller: "auto-submit-form" } do |form| %>
