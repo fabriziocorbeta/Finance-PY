@@ -63,8 +63,11 @@
     [ t("credit_cards.usage_types.emergency", default: "Emergencias"), "emergency" ]
   ]
 
-  issuer_codes = defined?(BankCatalog) ? BankCatalog::ISSUERS.keys : %w[itau_py sudameris ueno bnf interfisa continental familiar gnb basa atlas coomecipar bancop amex chase bofa citi mercury wise custom]
-  bank_logos_map = issuer_codes.index_with { |code| asset_path("banks/#{code}.svg") }
+  issuer_codes = defined?(BankCatalog) ? BankCatalog::ISSUERS.keys : %w[itau_py sudameris ueno bnf interfisa continental familiar gnb basa_capital basa atlas coomecipar bancop mango eko vision solar rio tigo_money personal_pay zimple cadiem investor takenos amex chase bofa citi mercury wise binance custom]
+  bank_logos_map = issuer_codes.index_with do |code|
+    asset = defined?(BankCatalog) ? BankCatalog.meta_for(code)[:logo_asset] : "banks/#{code}.svg"
+    asset_path(asset)
+  end
   bank_names_map = bank_options.each_with_object({}) { |(label, code), h| h[code.to_s] = label }
   bank_gradients_map = if defined?(BankCatalog)
     BankCatalog::ISSUERS.transform_values { |meta| meta[:gradient] }

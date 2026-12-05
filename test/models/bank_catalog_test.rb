@@ -30,6 +30,7 @@ class BankCatalogTest < ActiveSupport::TestCase
     assert_includes paraguay_codes, "cadiem"
     assert_includes paraguay_codes, "investor"
 
+    assert_includes intl_codes, "takenos"
     assert_includes intl_codes, "amex"
     assert_includes intl_codes, "chase"
     assert_includes intl_codes, "binance"
@@ -37,7 +38,7 @@ class BankCatalogTest < ActiveSupport::TestCase
     assert_equal BankCatalog.all.size, BankCatalog.paraguay.size + BankCatalog.international.size
   end
 
-  test "every catalog entry references an existing svg asset" do
+  test "every catalog entry references an existing svg or png asset" do
     BankCatalog.all.each do |entry|
       asset_path = Rails.root.join("app/assets/images", entry[:logo_asset])
       assert File.exist?(asset_path), "Expected #{entry[:logo_asset]} to exist for #{entry[:code]}"
@@ -52,6 +53,7 @@ class BankCatalogTest < ActiveSupport::TestCase
     assert_equal "basa", BankCatalog.match(name: "Banco Basa")[:code]
     assert_equal "ueno", BankCatalog.match(institution_name: "ueno bank")[:code]
     assert_equal "mango", BankCatalog.match(name: "Mango")[:code]
+    assert_equal "takenos", BankCatalog.match(name: "Takenos")[:code]
     assert_equal "rio", BankCatalog.match(institution_name: "Banco Río")[:code]
 
     assert_nil BankCatalog.match(name: "Salario Mensual")
