@@ -1,21 +1,48 @@
 <%# locals: (accounts:) %>
 
-<% ActiveRecord::Associations::Preloader.new(records: accounts, associations: :account_shares).call if accounts.any? %>
-<% accounts.group_by(&:accountable_type).sort_by { |group, _| group }.each do |group, accounts| %>
+<% ActiveRecord::Associations::Preloader.new(records: accounts, associations: [ :account_shares, :linked_account, :linked_savings_accounts ]).call if accounts.any? %>
+<%
+  all_by_id = accounts.index_by(&:id)
+  grouped = accounts.group_by do |acct|
+    if acct.linked_account_id.present? && all_by_id.key?(acct.linked_account_id)
+      all_by_id[acct.linked_account_id].accountable_type
+    else
+      acct.accountable_type
+    end
+  end
+%>
+<% grouped.sort_by { |group, _| group }.each do |group, group_accounts| %>
+  <%
+    group_by_id = group_accounts.index_by(&:id)
+    subs_by_parent = Hash.new { |h, k| h[k] = [] }
+    top_accounts = []
+    group_accounts.each do |acct|
+      if acct.linked_account_id.present? && group_by_id.key?(acct.linked_account_id)
+        subs_by_parent[acct.linked_account_id] << acct
+      else
+        top_accounts << acct
+      end
+    end
+  %>
   <div class="bg-container-inset p-1 rounded-xl">
     <div class="flex items-center px-4 py-2 text-xs font-medium text-secondary">
       <p><%= Accountable.from_type(group).display_name %></p>
       <span class="text-subdued mx-2">&middot;</span>
-      <p><%= accounts.count %></p>
+      <p><%= group_accounts.count %></p>
 
-      <% unless accounts.any?(&:syncing?) %>
-        <p class="ml-auto privacy-sensitive"><%= totals_by_currency(collection: accounts, money_method: :balance_money) %></p>
+      <% unless group_accounts.any?(&:syncing?) %>
+        <p class="ml-auto privacy-sensitive"><%= totals_by_currency(collection: group_accounts, money_method: :balance_money) %></p>
       <% end %>
     </div>
     <div class="bg-container rounded-lg shadow-border-xs overflow-hidden">
-      <% accounts.each_with_index do |account, index| %>
+      <% top_accounts.each_with_index do |account, index| %>
         <%= render "accounts/account", account: account %>
-        <% unless index == accounts.count - 1 %>
+        <% subs_by_parent[account.id].each do |subaccount| %>
+          <div class="pl-8 border-l-2 border-amber-500/40 bg-container-inset/30">
+            <%= render "accounts/account", account: subaccount %>
+          </div>
+        <% end %>
+        <% unless index == top_accounts.count - 1 %>
           <%= render "shared/ruler" %>
         <% end %>
       <% end %>

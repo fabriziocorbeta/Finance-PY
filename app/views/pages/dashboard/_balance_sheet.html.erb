@@ -73,14 +73,29 @@
                 </summary>
 
                 <div>
-                  <% account_group.accounts.each_with_index do |account, idx| %>
+                  <%
+                    group_accounts_by_id = account_group.accounts.index_by(&:id)
+                    nested_subs_by_parent = Hash.new { |h, k| h[k] = [] }
+                    top_level_accounts = []
+                    account_group.accounts.each do |acct|
+                      pid = acct.respond_to?(:linked_account_id) ? acct.linked_account_id : nil
+                      if pid.present? && group_accounts_by_id.key?(pid)
+                        nested_subs_by_parent[pid] << acct
+                      else
+                        top_level_accounts << acct
+                      end
+                    end
+                    classification_total = classification_group.total_money.amount
+                  %>
+                  <% top_level_accounts.each_with_index do |account, idx| %>
                     <%
                       institution_label = account.respond_to?(:display_institution_name) ? account.display_institution_name : account.institution_name
                       linked_bank = account.respond_to?(:linked_account) ? account.linked_account : nil
                       is_frozen_saving = account.respond_to?(:scheduled_savings?) && account.scheduled_savings?
                       has_frozen = account.respond_to?(:has_frozen_balance?) && account.has_frozen_balance?
+                      has_linked_subs = nested_subs_by_parent[account.id].any? || (account.respond_to?(:has_linked_savings?) && account.has_linked_savings?)
                       subtitle = if linked_bank.present?
-                                   "Congelado · #{linked_bank.name}"
+                                   "Subcuenta de #{linked_bank.name} · Congelado"
                                  elsif is_frozen_saving
                                    "Congelado · Ahorro Programado"
                                  elsif institution_label.present? && institution_label.downcase != account.name.to_s.strip.downcase
@@ -88,6 +103,7 @@
                                  elsif account.short_subtype_label.present? && account.short_subtype_label.downcase != account_group.name.to_s.strip.downcase
                                    account.short_subtype_label
                                  end
+                      account_weight = classification_total.zero? ? 0 : account.converted_balance / classification_total * 100
                     %>
                     <div class="pl-7 pr-4 py-3 flex items-center justify-between gap-3 text-sm font-medium">
                       <div class="flex items-center gap-3 min-w-0">
@@ -111,17 +127,17 @@
                               <%= icon("lock", size: "xs", class: "shrink-0") %>
                               <span>Congelado: <%= format_money(account.frozen_balance_money, precision: 0) %> · Total: <%= format_money(account.total_with_frozen_money, precision: 0) %></span>
                             </p>
+                          <% elsif has_linked_subs %>
+                            <p class="text-xs font-normal text-amber-600 dark:text-amber-400 flex items-center gap-1 truncate privacy-sensitive">
+                              <%= icon("lock", size: "xs", class: "shrink-0") %>
+                              <span>Subcuenta congelada · Total: <%= format_money(account.total_with_frozen_money, precision: 0) %></span>
+                            </p>
                           <% end %>
                         </div>
                       </div>
 
                       <div class="ml-auto flex items-center text-right gap-2 shrink-0">
                         <div class="w-14 shrink-0 flex items-center justify-end gap-2">
-                          <%
-                              # Calculate weight as percentage of classification total
-                              classification_total = classification_group.total_money.amount
-                              account_weight = classification_total.zero? ? 0 : account.converted_balance / classification_total * 100
-                          %>
                           <%= render "pages/dashboard/group_weight", weight: account_weight, color: account_group.color %>
                         </div>
 
@@ -131,7 +147,37 @@
                       </div>
                     </div>
 
-                    <% if idx < account_group.accounts.size - 1 %>
+                    <% nested_subs_by_parent[account.id].each do |subaccount| %>
+                      <% sub_weight = classification_total.zero? ? 0 : subaccount.converted_balance / classification_total * 100 %>
+                      <div class="ml-11 mr-4 pl-3 py-2.5 border-l-2 border-amber-500/40 bg-container-inset/35 rounded-r-lg flex items-center justify-between gap-3 text-sm font-medium">
+                        <div class="flex items-center gap-2.5 min-w-0">
+                          <%= render "accounts/logo", account: subaccount, size: "sm", color: account_group.color %>
+
+                          <div class="min-w-0">
+                            <div class="flex items-center gap-1.5 min-w-0">
+                              <%= link_to subaccount.name, account_path(subaccount), class: "block truncate text-primary hover:underline" %>
+                              <span class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-medium bg-amber-500/15 text-amber-600 dark:text-amber-400 shrink-0">
+                                <%= icon("lock", size: "xs") %>
+                                <span>Congelado</span>
+                              </span>
+                            </div>
+                            <p class="text-xs font-normal text-secondary truncate">Subcuenta de <%= account.name %></p>
+                          </div>
+                        </div>
+
+                        <div class="ml-auto flex items-center text-right gap-2 shrink-0">
+                          <div class="w-14 shrink-0 flex items-center justify-end gap-2">
+                            <%= render "pages/dashboard/group_weight", weight: sub_weight, color: account_group.color %>
+                          </div>
+
+                          <div class="w-24 shrink-0">
+                            <p class="privacy-sensitive text-amber-700 dark:text-amber-300"><%= format_money(subaccount.balance_money, precision: 0) %></p>
+                          </div>
+                        </div>
+                      </div>
+                    <% end %>
+
+                    <% if idx < top_level_accounts.size - 1 %>
                       <%= render "shared/ruler", classes: "ml-19 mr-4" %>
                     <% end %>
                   <% end %>
