@@ -6,6 +6,19 @@ class BankCatalog
   NETWORK_META = {
     "visa" => { code: "visa", label: "Visa" },
     "mastercard" => { code: "mastercard", label: "Mastercard" },
+    "takenos" => {
+      code: "takenos",
+      name: "Takenos",
+      short_name: "Takenos",
+      country: "INTL",
+      color: "#6D28D9",
+      gradient: "linear-gradient(135deg, #6D28D9 0%, #4C1D95 100%)",
+      text_color: "#FFFFFF",
+      logo_asset: "banks/takenos.png",
+      card_issuer: true,
+      domains: %w[takenos.com],
+      aliases: [ "takenos" ]
+    },
     "amex" => { code: "amex", label: "American Express" },
     "cabal" => { code: "cabal", label: "Cabal" },
     "dinelco" => { code: "dinelco", label: "Dinelco" },
@@ -54,7 +67,7 @@ class BankCatalog
       color: "#D90429",
       gradient: "linear-gradient(135deg, #D90429 0%, #7F091A 100%)",
       text_color: "#FFFFFF",
-      logo_asset: "banks/sudameris.svg",
+      logo_asset: "banks/sudameris.png",
       card_issuer: true,
       domains: %w[sudameris.com.py],
       aliases: [ "sudameris bank", "banco sudameris", "sudameris" ]
@@ -80,7 +93,7 @@ class BankCatalog
       color: "#004B87",
       gradient: "linear-gradient(135deg, #004B87 0%, #00284D 100%)",
       text_color: "#FFFFFF",
-      logo_asset: "banks/bnf.svg",
+      logo_asset: "banks/bnf.png",
       card_issuer: true,
       domains: %w[bnf.gov.py],
       aliases: [ "banco nacional de fomento", "bnf" ]
@@ -93,7 +106,7 @@ class BankCatalog
       color: "#007A3E",
       gradient: "linear-gradient(135deg, #007A3E 0%, #004422 100%)",
       text_color: "#FFFFFF",
-      logo_asset: "banks/interfisa.svg",
+      logo_asset: "banks/interfisa.png",
       card_issuer: true,
       domains: %w[interfisa.com.py],
       aliases: [ "interfisa banco", "banco interfisa", "interfisa" ]
@@ -106,7 +119,7 @@ class BankCatalog
       color: "#0033A0",
       gradient: "linear-gradient(135deg, #0033A0 0%, #001A57 100%)",
       text_color: "#FFFFFF",
-      logo_asset: "banks/continental.svg",
+      logo_asset: "banks/continental.png",
       card_issuer: true,
       domains: %w[bancontinental.com.py continental.com.py],
       aliases: [ "banco continental", "bancontinental", "continental" ]
@@ -119,7 +132,7 @@ class BankCatalog
       color: "#E63946",
       gradient: "linear-gradient(135deg, #E63946 0%, #9E1B24 100%)",
       text_color: "#FFFFFF",
-      logo_asset: "banks/familiar.svg",
+      logo_asset: "banks/familiar.png",
       card_issuer: true,
       domains: %w[familiar.com.py],
       aliases: [ "banco familiar", "familiar" ]
@@ -132,7 +145,7 @@ class BankCatalog
       color: "#005EB8",
       gradient: "linear-gradient(135deg, #005EB8 0%, #00356B 100%)",
       text_color: "#FFFFFF",
-      logo_asset: "banks/gnb.svg",
+      logo_asset: "banks/gnb.png",
       card_issuer: true,
       domains: %w[bancognb.com.py gnb.com.py],
       aliases: [ "banco gnb paraguay", "banco gnb", "gnb paraguay", "gnb" ]
@@ -145,7 +158,7 @@ class BankCatalog
       color: "#0077C8",
       gradient: "linear-gradient(135deg, #0077C8 0%, #004E8A 100%)",
       text_color: "#FFFFFF",
-      logo_asset: "banks/basa_capital.svg",
+      logo_asset: "banks/basa_capital.png",
       card_issuer: false,
       domains: %w[basacapital.com.py],
       aliases: [ "basa capital", "basacapital" ]
@@ -171,7 +184,7 @@ class BankCatalog
       color: "#0F766E",
       gradient: "linear-gradient(135deg, #0F766E 0%, #0B4A45 100%)",
       text_color: "#FFFFFF",
-      logo_asset: "banks/atlas.svg",
+      logo_asset: "banks/atlas.png",
       card_issuer: true,
       domains: %w[bancoatlas.com.py atlas.com.py],
       aliases: [ "banco atlas", "atlas" ]
@@ -184,7 +197,7 @@ class BankCatalog
       color: "#16A34A",
       gradient: "linear-gradient(135deg, #16A34A 0%, #14532D 100%)",
       text_color: "#FFFFFF",
-      logo_asset: "banks/coomecipar.svg",
+      logo_asset: "banks/coomecipar.png",
       card_issuer: true,
       domains: %w[coomecipar.coop.py],
       aliases: [ "cooperativa coomecipar", "coomecipar" ]
@@ -197,7 +210,7 @@ class BankCatalog
       color: "#15803D",
       gradient: "linear-gradient(135deg, #15803D 0%, #073B1C 100%)",
       text_color: "#FFFFFF",
-      logo_asset: "banks/bancop.svg",
+      logo_asset: "banks/bancop.png",
       card_issuer: true,
       domains: %w[bancop.com.py],
       aliases: [ "bancop" ]
@@ -210,7 +223,7 @@ class BankCatalog
       color: "#6D28D9",
       gradient: "linear-gradient(135deg, #6D28D9 0%, #4C1D95 100%)",
       text_color: "#FFFFFF",
-      logo_asset: "banks/mango.svg",
+      logo_asset: "banks/mango.png",
       card_issuer: false,
       domains: %w[mango.com.py],
       aliases: [ "billetera mango", "mango" ]
@@ -223,7 +236,7 @@ class BankCatalog
       color: "#0284C7",
       gradient: "linear-gradient(135deg, #0284C7 0%, #0369A1 100%)",
       text_color: "#FFFFFF",
-      logo_asset: "banks/eko.svg",
+      logo_asset: "banks/eko.png",
       card_issuer: true,
       domains: %w[eko.com.py],
       aliases: [ "tarjeta eko", "cuenta eko", "eko" ]
@@ -249,7 +262,7 @@ class BankCatalog
       color: "#EA580C",
       gradient: "linear-gradient(135deg, #EA580C 0%, #9A3412 100%)",
       text_color: "#FFFFFF",
-      logo_asset: "banks/solar.svg",
+      logo_asset: "banks/solar.png",
       card_issuer: true,
       domains: %w[solar.com.py],
       aliases: [ "solar banco", "banco solar", "solar" ]
@@ -275,7 +288,7 @@ class BankCatalog
       color: "#00377B",
       gradient: "linear-gradient(135deg, #00377B 0%, #001F47 100%)",
       text_color: "#FFFFFF",
-      logo_asset: "banks/tigo_money.svg",
+      logo_asset: "banks/tigo_money.png",
       card_issuer: false,
       domains: %w[tigomoney.com.py tigo.com.py],
       aliases: [ "tigo money", "tigomoney" ]
@@ -288,7 +301,7 @@ class BankCatalog
       color: "#009FE3",
       gradient: "linear-gradient(135deg, #009FE3 0%, #006B9E 100%)",
       text_color: "#FFFFFF",
-      logo_asset: "banks/personal_pay.svg",
+      logo_asset: "banks/personal_pay.png",
       card_issuer: false,
       domains: %w[personalpay.com.py personal.com.py],
       aliases: [ "personal pay", "billetera personal" ]
@@ -301,7 +314,7 @@ class BankCatalog
       color: "#00A859",
       gradient: "linear-gradient(135deg, #00A859 0%, #006B38 100%)",
       text_color: "#FFFFFF",
-      logo_asset: "banks/zimple.svg",
+      logo_asset: "banks/zimple.png",
       card_issuer: false,
       domains: %w[zimple.com.py],
       aliases: [ "zimple" ]
@@ -314,7 +327,7 @@ class BankCatalog
       color: "#0F3D6E",
       gradient: "linear-gradient(135deg, #0F3D6E 0%, #082340 100%)",
       text_color: "#FFFFFF",
-      logo_asset: "banks/cadiem.svg",
+      logo_asset: "banks/cadiem.png",
       card_issuer: false,
       domains: %w[cadiem.com.py],
       aliases: [ "cadiem", "fondo mutuo cadiem" ]
@@ -327,13 +340,26 @@ class BankCatalog
       color: "#0F172A",
       gradient: "linear-gradient(135deg, #0F172A 0%, #1E293B 100%)",
       text_color: "#FFFFFF",
-      logo_asset: "banks/investor.svg",
+      logo_asset: "banks/investor.png",
       card_issuer: false,
       domains: %w[investor.com.py],
       aliases: [ "investor casa de bolsa", "investor" ]
     },
 
     # International
+    "takenos" => {
+      code: "takenos",
+      name: "Takenos",
+      short_name: "Takenos",
+      country: "INTL",
+      color: "#6D28D9",
+      gradient: "linear-gradient(135deg, #6D28D9 0%, #4C1D95 100%)",
+      text_color: "#FFFFFF",
+      logo_asset: "banks/takenos.png",
+      card_issuer: true,
+      domains: %w[takenos.com],
+      aliases: [ "takenos" ]
+    },
     "amex" => {
       code: "amex",
       name: "American Express",
@@ -342,7 +368,7 @@ class BankCatalog
       color: "#006FCF",
       gradient: "linear-gradient(135deg, #006FCF 0%, #003D75 100%)",
       text_color: "#FFFFFF",
-      logo_asset: "banks/amex.svg",
+      logo_asset: "banks/amex.png",
       card_issuer: true,
       domains: %w[americanexpress.com amex.com],
       aliases: [ "american express", "amex" ]
@@ -355,7 +381,7 @@ class BankCatalog
       color: "#117ACA",
       gradient: "linear-gradient(135deg, #117ACA 0%, #0A4B80 100%)",
       text_color: "#FFFFFF",
-      logo_asset: "banks/chase.svg",
+      logo_asset: "banks/chase.png",
       card_issuer: true,
       domains: %w[chase.com],
       aliases: [ "jpmorgan chase", "chase" ]
@@ -368,7 +394,7 @@ class BankCatalog
       color: "#E31837",
       gradient: "linear-gradient(135deg, #E31837 0%, #8C0D20 100%)",
       text_color: "#FFFFFF",
-      logo_asset: "banks/bofa.svg",
+      logo_asset: "banks/bofa.png",
       card_issuer: true,
       domains: %w[bankofamerica.com],
       aliases: [ "bank of america", "bofa" ]
@@ -381,7 +407,7 @@ class BankCatalog
       color: "#003B70",
       gradient: "linear-gradient(135deg, #003B70 0%, #001C38 100%)",
       text_color: "#FFFFFF",
-      logo_asset: "banks/citi.svg",
+      logo_asset: "banks/citi.png",
       card_issuer: true,
       domains: %w[citi.com citibank.com],
       aliases: [ "citibank", "citi" ]
@@ -407,7 +433,7 @@ class BankCatalog
       color: "#163300",
       gradient: "linear-gradient(135deg, #163300 0%, #2C5E00 100%)",
       text_color: "#9FE870",
-      logo_asset: "banks/wise.svg",
+      logo_asset: "banks/wise.png",
       card_issuer: true,
       domains: %w[wise.com transferwise.com],
       aliases: [ "transferwise", "wise" ]
@@ -420,7 +446,7 @@ class BankCatalog
       color: "#F0B90B",
       gradient: "linear-gradient(135deg, #181A20 0%, #2B3139 100%)",
       text_color: "#F0B90B",
-      logo_asset: "banks/binance.svg",
+      logo_asset: "banks/binance.png",
       card_issuer: false,
       domains: %w[binance.com],
       aliases: [ "binance" ]

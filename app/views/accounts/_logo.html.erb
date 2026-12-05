@@ -25,7 +25,7 @@
 <% elsif account.respond_to?(:bank_logo_asset) && account.bank_logo_asset.present? %>
   <%= image_tag account.bank_logo_asset,
         alt: account.display_institution_name || account.name,
-        class: "shrink-0 #{logo_radius_class} #{logo_size_class}",
+        class: "shrink-0 object-cover ring-1 ring-black/5 dark:ring-white/10 #{logo_radius_class} #{logo_size_class}",
         loading: "lazy" %>
 <% elsif account.logo_url.present? %>
   <%= image_tag account.logo_url,

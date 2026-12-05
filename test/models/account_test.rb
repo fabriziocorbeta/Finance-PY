@@ -356,7 +356,16 @@ class AccountTest < ActiveSupport::TestCase
       currency: "PYG",
       accountable: Investment.new
     )
-    assert_equal "banks/basa_capital.svg", basa_cap.bank_logo_asset
+    assert_equal "banks/basa_capital.png", basa_cap.bank_logo_asset
+
+    takenos = @family.accounts.create!(
+      owner: @admin,
+      name: "Takenos",
+      balance: 500,
+      currency: "USD",
+      accountable: Investment.new
+    )
+    assert_equal "banks/takenos.png", takenos.bank_logo_asset
 
     cc_account = @family.accounts.create!(
       owner: @admin,
