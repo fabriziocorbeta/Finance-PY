@@ -11,7 +11,36 @@
 
     <%= tabs.with_panel(tab_id: "convert") do %>
       <div class="space-y-2 mb-3">
-        <%= convert_input %>
+        <div class="flex items-center justify-between gap-2 text-xs">
+          <span class="font-medium text-secondary" data-<%= controller_id %>-target="rateDirectionLabel"></span>
+          <button
+            type="button"
+            class="text-xs font-medium text-primary hover:underline cursor-pointer"
+            data-action="click-><%= controller_id %>#toggleRateDirection">
+            ⇄ Invertir tasa
+          </button>
+        </div>
+
+        <div data-<%= controller_id %>-target="directRateWrapper">
+          <%= convert_input %>
+        </div>
+
+        <div class="hidden" data-<%= controller_id %>-target="inverseRateWrapper">
+          <div class="form-field">
+            <div class="form-field__body">
+              <label class="form-field__label" for="<%= "#{controller_key}_inverse_rate" %>"><%= exchange_rate_label %></label>
+              <input
+                type="number"
+                id="<%= "#{controller_key}_inverse_rate" %>"
+                class="form-field__input"
+                min="0.00000001"
+                step="any"
+                placeholder="6400"
+                data-<%= controller_id %>-target="inverseRateField"
+                data-action="input-><%= controller_id %>#onInverseRateChange" />
+            </div>
+          </div>
+        </div>
 
         <p class="hidden text-xs text-subdued" data-<%= controller_id %>-target="rateSourceHint"></p>
 

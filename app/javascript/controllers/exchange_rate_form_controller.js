@@ -1,4 +1,10 @@
 import { Controller } from "@hotwired/stimulus";
+import {
+  computeDestinationAmount,
+  formatInverseQuote,
+  shouldDefaultInverseRate,
+  toCanonicalMultiplier
+} from "utils/fx_conversion";
 
 export default class extends Controller {
   static targets = [
@@ -7,6 +13,10 @@ export default class extends Controller {
     "date",
     "exchangeRateContainer",
     "exchangeRateField",
+    "directRateWrapper",
+    "inverseRateWrapper",
+    "inverseRateField",
+    "rateDirectionLabel",
     "convertDestinationDisplay",
     "calculateRateDisplay",
     "rateSourceHint"
@@ -21,6 +31,7 @@ export default class extends Controller {
     this.sourceCurrency = null;
     this.destinationCurrency = null;
     this.activeTab = "convert";
+    this.isInverseRate = false;
 
     if (!this.hasRequiredExchangeRateTargets()) {
       return;
@@ -80,6 +91,25 @@ export default class extends Controller {
     }
   }
 
+  toggleRateDirection() {
+    const currentCanonical = this.hasExchangeRateFieldTarget
+      ? Number.parseFloat(this.exchangeRateFieldTarget.value)
+      : null;
+
+    this.isInverseRate = !this.isInverseRate;
+    this.syncDirectionUI();
+
+    if (Number.isFinite(currentCanonical) && currentCanonical > 0) {
+      if (this.isInverseRate && this.hasInverseRateFieldTarget) {
+        this.inverseRateFieldTarget.value = formatInverseQuote(currentCanonical);
+      } else if (!this.isInverseRate && this.hasExchangeRateFieldTarget) {
+        this.exchangeRateFieldTarget.value = this.formatExchangeRate(currentCanonical);
+      }
+    }
+
+    this.calculateConvertDestination();
+  }
+
   onAmountChange() {
     this.onAmountInputChange();
   }
@@ -108,16 +138,29 @@ export default class extends Controller {
     this.calculateConvertDestination();
   }
 
-  calculateConvertDestination() {
-    if (!this.hasAmountTarget || !this.hasExchangeRateFieldTarget || !this.hasConvertDestinationDisplayTarget) {
+  onInverseRateChange() {
+    if (!this.hasInverseRateFieldTarget || !this.hasExchangeRateFieldTarget) {
       return;
     }
 
-    const amount = Number.parseFloat(this.amountTarget.value);
-    const rate = Number.parseFloat(this.exchangeRateFieldTarget.value);
+    const canonical = toCanonicalMultiplier(this.inverseRateFieldTarget.value, true);
+    this.exchangeRateFieldTarget.value = canonical ? canonical.toFixed(14) : "";
+    this.calculateConvertDestination();
+  }
 
-    if (amount && rate && rate !== 0) {
-      const destAmount = (amount * rate).toFixed(2);
+  calculateConvertDestination() {
+    if (!this.hasAmountTarget || !this.hasConvertDestinationDisplayTarget) {
+      return;
+    }
+
+    const visibleRate = this.isInverseRate && this.hasInverseRateFieldTarget
+      ? this.inverseRateFieldTarget.value
+      : (this.hasExchangeRateFieldTarget ? this.exchangeRateFieldTarget.value : null);
+
+    const dest = computeDestinationAmount(this.amountTarget.value, visibleRate, this.isInverseRate);
+
+    if (dest !== null) {
+      const destAmount = dest.toFixed(2);
       this.convertDestinationDisplayTarget.textContent = this.destinationCurrency ? `${destAmount} ${this.destinationCurrency}` : destAmount;
     } else {
       this.convertDestinationDisplayTarget.textContent = "-";
@@ -140,11 +183,17 @@ export default class extends Controller {
     const amount = Number.parseFloat(this.amountTarget.value);
     const destAmount = Number.parseFloat(this.destinationAmountTarget.value);
 
-    if (amount && destAmount && amount !== 0) {
-      const rate = destAmount / amount;
-      const formattedRate = this.formatExchangeRate(rate);
-      this.calculateRateDisplayTarget.textContent = formattedRate;
-      this.exchangeRateFieldTarget.value = rate.toFixed(14);
+    if (amount && destAmount && amount !== 0 && destAmount !== 0) {
+      const canonicalRate = destAmount / amount;
+      this.exchangeRateFieldTarget.value = canonicalRate.toFixed(14);
+
+      if (shouldDefaultInverseRate(this.sourceCurrency, this.destinationCurrency, canonicalRate)) {
+        const quote = (amount / destAmount).toFixed(2);
+        this.calculateRateDisplayTarget.textContent =
+          `1 ${this.destinationCurrency} = ${quote} ${this.sourceCurrency}`;
+      } else {
+        this.calculateRateDisplayTarget.textContent = this.formatExchangeRate(canonicalRate);
+      }
     } else {
       this.calculateRateDisplayTarget.textContent = "-";
       this.exchangeRateFieldTarget.value = "";
@@ -158,9 +207,6 @@ export default class extends Controller {
     return this.padMinDecimals(formattedRate);
   }
 
-  // Pads a decimal string to at least `minDecimals` digits using plain
-  // string manipulation -- never Number/toFixed, which would reintroduce
-  // the binary-float rounding this feature exists to avoid.
   padMinDecimals(decimalString, minDecimals = 2) {
     const [integerPart, decimalPart = ""] = String(decimalString).split(".");
     return `${integerPart}.${decimalPart.padEnd(minDecimals, "0")}`;
@@ -169,6 +215,9 @@ export default class extends Controller {
   clearConvertFields() {
     if (this.hasExchangeRateFieldTarget) {
       this.exchangeRateFieldTarget.value = "";
+    }
+    if (this.hasInverseRateFieldTarget) {
+      this.inverseRateFieldTarget.value = "";
     }
     if (this.hasConvertDestinationDisplayTarget) {
       this.convertDestinationDisplayTarget.textContent = "-";
@@ -185,6 +234,9 @@ export default class extends Controller {
     }
     if (this.hasExchangeRateFieldTarget) {
       this.exchangeRateFieldTarget.value = "";
+    }
+    if (this.hasInverseRateFieldTarget) {
+      this.inverseRateFieldTarget.value = "";
     }
   }
 
@@ -238,13 +290,14 @@ export default class extends Controller {
   }
 
   showExchangeRateField(rate, hint = null) {
+    this.isInverseRate = shouldDefaultInverseRate(this.sourceCurrency, this.destinationCurrency, rate);
+    this.syncDirectionUI();
+
     if (this.hasExchangeRateFieldTarget) {
-      // Pad as a string, never re-parse through a JS Number: the server
-      // already sends the exact decimal digits (BigDecimal#to_s("F")), and
-      // routing that through toFixed()/parseFloat() is exactly what risked
-      // losing precision for rates with many significant digits (e.g. small
-      // inverse rates like PYG -> USD).
       this.exchangeRateFieldTarget.value = this.padMinDecimals(rate);
+    }
+    if (this.isInverseRate && this.hasInverseRateFieldTarget) {
+      this.inverseRateFieldTarget.value = formatInverseQuote(rate);
     }
     if (this.hasExchangeRateContainerTarget) {
       this.exchangeRateContainerTarget.classList.remove("hidden");
@@ -258,9 +311,14 @@ export default class extends Controller {
     const context = this.getExchangeRateContext();
     this.sourceCurrency = context?.fromCurrency || null;
     this.destinationCurrency = context?.toCurrency || null;
+    this.isInverseRate = shouldDefaultInverseRate(this.sourceCurrency, this.destinationCurrency, null);
+    this.syncDirectionUI();
 
     if (this.hasExchangeRateFieldTarget) {
       this.exchangeRateFieldTarget.value = "";
+    }
+    if (this.hasInverseRateFieldTarget) {
+      this.inverseRateFieldTarget.value = "";
     }
     if (this.hasExchangeRateContainerTarget) {
       this.exchangeRateContainerTarget.classList.remove("hidden");
@@ -270,9 +328,24 @@ export default class extends Controller {
     this.calculateConvertDestination();
   }
 
-  // Tells the user exactly which rate the system is about to use (and its
-  // date) before they save -- e.g. the lookup can silently fall back to a
-  // weekend/holiday's last available rate, which is otherwise invisible.
+  syncDirectionUI() {
+    if (this.hasDirectRateWrapperTarget) {
+      this.directRateWrapperTarget.classList.toggle("hidden", this.isInverseRate);
+    }
+    if (this.hasInverseRateWrapperTarget) {
+      this.inverseRateWrapperTarget.classList.toggle("hidden", !this.isInverseRate);
+    }
+    if (this.hasRateDirectionLabelTarget && this.sourceCurrency && this.destinationCurrency) {
+      if (this.isInverseRate) {
+        this.rateDirectionLabelTarget.textContent =
+          `Cotización: 1 ${this.destinationCurrency} = ? ${this.sourceCurrency} (divide)`;
+      } else {
+        this.rateDirectionLabelTarget.textContent =
+          `Cotización: 1 ${this.sourceCurrency} = ? ${this.destinationCurrency} (multiplica)`;
+      }
+    }
+  }
+
   updateRateSourceHint(hint) {
     if (!this.hasRateSourceHintTarget) {
       return;
@@ -302,6 +375,9 @@ export default class extends Controller {
     if (this.hasExchangeRateFieldTarget) {
       this.exchangeRateFieldTarget.value = "";
     }
+    if (this.hasInverseRateFieldTarget) {
+      this.inverseRateFieldTarget.value = "";
+    }
     if (this.hasConvertDestinationDisplayTarget) {
       this.convertDestinationDisplayTarget.textContent = "-";
     }
@@ -315,6 +391,7 @@ export default class extends Controller {
 
     this.sourceCurrency = null;
     this.destinationCurrency = null;
+    this.isInverseRate = false;
   }
 
   getExchangeRateContext() {
