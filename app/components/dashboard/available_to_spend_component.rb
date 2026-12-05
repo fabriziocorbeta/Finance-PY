@@ -31,7 +31,10 @@ module Dashboard
     private
 
       def liquid_accounts
-        @liquid_accounts ||= @accounts.visible.where(accountable_type: "Depository").to_a
+        @liquid_accounts ||= @accounts.visible
+          .where(accountable_type: "Depository", linked_account_id: nil)
+          .includes(:accountable)
+          .reject(&:scheduled_savings?)
       end
 
       def credit_accounts

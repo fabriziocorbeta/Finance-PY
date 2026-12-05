@@ -10,7 +10,7 @@ class AccountsController < ApplicationController
     @manual_accounts = family.accounts
           .listable_manual
           .where(id: @accessible_account_ids)
-          .includes(:visible_syncs, :account_providers, :accountable, :owner, :account_shares)
+          .includes(:visible_syncs, :account_providers, :accountable, :owner, :account_shares, :linked_account, :linked_savings_accounts)
           .with_attached_logo
           .order(:name)
     if family_has_linked_provider_items?

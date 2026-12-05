@@ -31,6 +31,26 @@ module Dashboard
       assert_text "Saludable"
     end
 
+    test "AvailableToSpendComponent excludes Depository scheduled savings from liquid cash" do
+      bank = @family.accounts.create!(
+        name: "Banco Itaú",
+        balance: 2_000_000,
+        currency: "PYG",
+        accountable: Depository.new
+      )
+      @family.accounts.create!(
+        name: "Ahorro Programado",
+        balance: 800_000,
+        currency: "PYG",
+        linked_account: bank,
+        accountable: Depository.new(subtype: "scheduled_savings")
+      )
+
+      component = Dashboard::AvailableToSpendComponent.new(family: @family)
+      assert_equal Money.new(2_000_000, "PYG"), component.available_money
+      assert_equal 1, component.liquid_accounts_count
+    end
+
     test "RecentExpensesComponent renders empty state when no expenses" do
       component = Dashboard::RecentExpensesComponent.new(family: @family)
       assert_equal Money.new(0, "PYG"), component.total_recent_money

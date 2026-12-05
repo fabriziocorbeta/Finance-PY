@@ -276,6 +276,9 @@ en:
         short: Tax-Free Bond
         long: Tax-Free Bond
       # Generic
+      scheduled_savings:
+        short: Scheduled Savings
+        long: Scheduled Savings
       pension:
         short: Pension
         long: Pension

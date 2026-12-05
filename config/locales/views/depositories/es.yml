@@ -8,3 +8,7 @@ es:
       subtype_prompt: Seleccionar tipo de cuenta
     new:
       title: Introducir saldo de la cuenta
+    subtypes:
+      scheduled_savings:
+        long: Ahorro Programado
+        short: Ahorro Programado

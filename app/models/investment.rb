@@ -88,6 +88,7 @@ class Investment < ApplicationRecord
     "sgb" => { short: "SGB", long: "Sovereign Gold Bond", region: "in", tax_treatment: :tax_advantaged },
 
     # === Generic (available everywhere) ===
+    "scheduled_savings" => { short: "Ahorro Programado", long: "Ahorro Programado", region: nil, tax_treatment: :taxable },
     "pension" => { short: "Pension", long: "Pension", region: nil, tax_treatment: :tax_deferred },
     "retirement" => { short: "Retirement", long: "Retirement Account", region: nil, tax_treatment: :tax_deferred },
     "mutual_fund" => { short: "Mutual Fund", long: "Mutual Fund", region: nil, tax_treatment: :taxable },

@@ -102,6 +102,7 @@ module AccountableResource
         :name, :balance, :subtype, :currency, :accountable_type, :return_to,
         :opening_balance_date,
         :institution_name, :institution_domain, :notes, :card_identifier, :financial_scope,
+        :linked_account_id,
         accountable_attributes: self.class.permitted_accountable_attributes
       )
     end

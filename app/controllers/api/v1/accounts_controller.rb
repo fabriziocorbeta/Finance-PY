@@ -258,7 +258,7 @@ class Api::V1::AccountsController < Api::V1::BaseController
 
       raw.permit(
         :name, :balance, :subtype, :currency, :opening_balance_date,
-        :institution_name, :institution_domain, :notes, :card_identifier, :financial_scope,
+        :institution_name, :institution_domain, :notes, :card_identifier, :financial_scope, :linked_account_id,
         accountable_attributes: permitted_extra
       )
     end
@@ -269,7 +269,7 @@ class Api::V1::AccountsController < Api::V1::BaseController
 
       raw.permit(
         :name, :balance, :subtype, :currency,
-        :institution_name, :institution_domain, :notes, :is_active, :card_identifier, :financial_scope,
+        :institution_name, :institution_domain, :notes, :is_active, :card_identifier, :financial_scope, :linked_account_id,
         accountable_attributes: permitted_extra
       )
     end
@@ -278,7 +278,7 @@ class Api::V1::AccountsController < Api::V1::BaseController
       scope = current_family.accounts
                                     .accessible_by(current_resource_owner)
                                     .for_financial_scope(Current.active_financial_scope)
-                                    .includes(:accountable, account_providers: :provider)
+                                    .includes(:accountable, :linked_account, :linked_savings_accounts, account_providers: :provider)
       include_disabled_accounts? ? scope : scope.visible
     end
 

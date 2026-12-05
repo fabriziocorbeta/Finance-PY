@@ -43,7 +43,19 @@
                   <%= icon("users", class: "w-3 h-3 text-secondary shrink-0") %>
                 <% end %>
               </div>
-              <%= tag.p account.short_subtype_label, class: "text-sm text-secondary truncate" %>
+              <% if account.respond_to?(:linked_account) && account.linked_account.present? %>
+                <p class="text-xs text-amber-600 dark:text-amber-400 truncate flex items-center gap-1">
+                  <%= icon("lock", size: "xs", class: "shrink-0") %>
+                  <span class="truncate">Congelado · <%= account.linked_account.name %></span>
+                </p>
+              <% elsif account.respond_to?(:has_frozen_balance?) && account.has_frozen_balance? %>
+                <p class="text-xs text-amber-600 dark:text-amber-400 truncate flex items-center gap-1 privacy-sensitive">
+                  <%= icon("lock", size: "xs", class: "shrink-0") %>
+                  <span class="truncate">Congelado: <%= format_money(account.frozen_balance_money, precision: 0) %></span>
+                </p>
+              <% else %>
+                <%= tag.p account.short_subtype_label, class: "text-sm text-secondary truncate" %>
+              <% end %>
             </div>
 
             <div class="ml-auto text-right grow h-10">

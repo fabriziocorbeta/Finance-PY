@@ -55,6 +55,10 @@ es:
       institution_domain_placeholder: ej. chase.com
       institution_name_label: Nombre de la institución
       institution_name_placeholder: ej. Chase Bank
+      linked_account_blank: Ninguna (cuenta independiente)
+      linked_account_hint: Si es un ahorro programado, vinculalo a su cuenta bancaria
+        para que su saldo figure allí como congelado.
+      linked_account_label: Cuenta bancaria vinculada (Ahorro Programado)
       name_label: Nombre de la cuenta
       name_placeholder: Ejemplo de nombre de cuenta
       notes_label: Notas

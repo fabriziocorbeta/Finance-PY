@@ -8,3 +8,7 @@ en:
       subtype_prompt: Select account type
     new:
       title: Enter account balance
+    subtypes:
+      scheduled_savings:
+        long: Scheduled Savings
+        short: Scheduled Savings

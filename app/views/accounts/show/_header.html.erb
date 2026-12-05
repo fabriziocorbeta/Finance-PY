@@ -23,6 +23,16 @@
             <% if account.tax_treatment.present? %>
               <%= render partial: "accounts/tax_treatment_badge", locals: { account: account } %>
             <% end %>
+            <% if account.scheduled_savings? %>
+              <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30">
+                <%= icon("lock", size: "xs") %>
+                <span>Congelado</span>
+                <% if account.linked_account.present? %>
+                  <span>·</span>
+                  <%= link_to account.linked_account.name, account_path(account.linked_account), class: "underline hover:no-underline" %>
+                <% end %>
+              </span>
+            <% end %>
             <% if account.draft? %>
               <%= render DS::Link.new(
                   text: "Complete setup",

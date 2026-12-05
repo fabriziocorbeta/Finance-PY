@@ -18,6 +18,11 @@ json.institution_name account.institution_name
 json.institution_domain account.institution_domain
 json.card_identifier account.card_identifier
 json.financial_scope account.financial_scope
+json.linked_account_id account.linked_account_id
+json.is_scheduled_savings account.scheduled_savings?
+frozen_money = account.frozen_balance_money
+json.frozen_balance frozen_money.format
+json.frozen_balance_cents((frozen_money.amount * frozen_money.currency.minor_unit_conversion).round(0).to_i)
 json.created_at account.created_at.iso8601
 json.updated_at account.updated_at.iso8601
 
