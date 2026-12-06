@@ -682,4 +682,14 @@ end
     assert_equal 297881.0, fuel_log.cost.to_f
     assert_includes response.body, dom_id(@entry, :fuel_log_section)
   end
+
+  test "new transaction currency select preserves both money-field and transaction-form actions" do
+    get new_transaction_url
+    assert_response :success
+    assert_select "select[name='entry[currency]']" do |selects|
+      data_action = selects.first["data-action"]
+      assert_includes data_action, "change->money-field#handleCurrencyChange"
+      assert_includes data_action, "change->transaction-form#onCurrencyChange"
+    end
+  end
 end

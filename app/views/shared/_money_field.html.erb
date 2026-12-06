@@ -69,13 +69,13 @@
 
       <% unless options[:hide_currency] %>
         <div>
-          <% currency_data = (options[:currency_data] || {}).merge({
+          <% currency_data = (options[:currency_data] || {}).with_indifferent_access.merge({
                "money-field-target": "currency",
                "auto-submit-form-target": ("auto" if options[:auto_submit])
              }.compact)
              # Preserve any existing action and append money-field handler
-             existing_action = currency_data.delete("action")
-             currency_data["action"] = ["change->money-field#handleCurrencyChange", existing_action].compact.join(" ")
+             existing_action = currency_data.delete(:action)
+             currency_data[:action] = [ "change->money-field#handleCurrencyChange", existing_action ].compact.join(" ")
           %>
           <%= form.select currency_method,
                         currency_picker_options_for_family(extra: currency.iso_code),
