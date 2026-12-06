@@ -1,6 +1,6 @@
-const CACHE_VERSION = 'v7';
+const CACHE_VERSION = 'v8';
 const RUNTIME_CACHE = 'runtime-v1';
-const SWR_CACHE = 'swr-v1';
+const SWR_CACHE = 'swr-v2';
 const SWR_REVALIDATE_COOLDOWN_MS = 10000;
 const swrLastRevalidatedAt = new Map();
 const OFFLINE_ASSETS = [
@@ -32,6 +32,11 @@ function isCacheableAsset(pathname) {
 function isTurboVisit(request) {
   const accept = request.headers.get('Accept') || '';
   return accept.includes('text/html') || accept.includes('text/vnd.turbo-stream.html');
+}
+
+function isUncacheableFormRequest(request, url) {
+  if (request.headers.has('Turbo-Frame')) return true;
+  return /\/(new|edit)$/.test(url.pathname);
 }
 
 // Install event - cache the offline page and assets
@@ -159,6 +164,7 @@ self.addEventListener('fetch', (event) => {
       url.origin === self.location.origin &&
       event.request.mode !== 'navigate' &&
       !isCacheableAsset(url.pathname) &&
+      !isUncacheableFormRequest(event.request, url) &&
       isTurboVisit(event.request)) {
     event.respondWith(
       caches.open(SWR_CACHE).then((cache) =>

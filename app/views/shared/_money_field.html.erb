@@ -5,10 +5,18 @@
                    elsif form.object && form.object.respond_to?(currency_method)
                      form.object.public_send(currency_method)
                    end
-   currency = Money::Currency.new(currency_value || options[:default_currency] || "USD") %>
+   currency = Money::Currency.new(currency_value || options[:default_currency] || "USD")
+   currency_options = options[:hide_currency] ? [] : currency_picker_options_for_family(extra: currency.iso_code)
+   currency_metadata = currency_options.each_with_object({}) do |iso_code, map|
+     item = Money::Currency.new(iso_code)
+     map[iso_code] = { symbol: item.symbol, step: item.step, default_precision: item.default_precision }
+   rescue Money::Currency::UnknownCurrencyError
+     next
+   end %>
 
 <div class="form-field <%= options[:container_class] %>"
      data-controller="money-field"
+     <% unless options[:hide_currency] %> data-money-field-currencies-value="<%= currency_metadata.to_json %>"<% end %>
      <% if options[:precision].present? %> data-money-field-precision-value="<%= options[:precision] %>"<% end %>
      <% if options[:step].present? %> data-money-field-step-value="<%= options[:step] %>"<% end %>>
   <% if options[:label_tooltip] %>
@@ -78,7 +86,7 @@
              currency_data[:action] = [ "change->money-field#handleCurrencyChange", existing_action ].compact.join(" ")
           %>
           <%= form.select currency_method,
-                        currency_picker_options_for_family(extra: currency.iso_code),
+                        currency_options,
                         { inline: true, selected: currency.iso_code },
                         {
                           class: "w-fit pr-5 disabled:text-subdued form-field__input",
