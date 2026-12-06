@@ -15,6 +15,7 @@ import py.com.cdco.financespy.api.dto.TagDto
 import py.com.cdco.financespy.api.dto.TransactionFuelLogLineRequestDto
 import py.com.cdco.financespy.api.dto.TransactionFuelLogRequestDto
 import py.com.cdco.financespy.api.dto.TransactionLocationDto
+import py.com.cdco.financespy.api.dto.TransferInfoDto
 import py.com.cdco.financespy.api.dto.UpdateTransactionBody
 import py.com.cdco.financespy.db.EntryDao
 import py.com.cdco.financespy.db.TransactionDao
@@ -63,7 +64,9 @@ data class TransactionFormState(
     val invoicePhotoContentType: String? = null,
     val existingInvoicePhoto: InvoicePhotoDto? = null,
     val hasNewInvoicePhoto: Boolean = false,
-    val removeExistingInvoicePhoto: Boolean = false
+    val removeExistingInvoicePhoto: Boolean = false,
+    val transfer: TransferInfoDto? = null,
+    val accountName: String = ""
 )
 
 class TransactionFormViewModel(
@@ -151,7 +154,9 @@ class TransactionFormViewModel(
                             fuelLogLines = mappedLines,
                             existingInvoicePhoto = detail.invoice_photo,
                             invoicePhotoName = detail.invoice_photo?.filename,
-                            invoicePhotoContentType = detail.invoice_photo?.content_type
+                            invoicePhotoContentType = detail.invoice_photo?.content_type,
+                            transfer = detail.transfer,
+                            accountName = detail.account.name
                         )
                         val existingPhoto = detail.invoice_photo
                         if ((detail.has_invoice_photo || existingPhoto != null) &&

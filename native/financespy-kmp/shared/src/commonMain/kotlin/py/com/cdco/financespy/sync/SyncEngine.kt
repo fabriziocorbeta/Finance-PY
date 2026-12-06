@@ -96,14 +96,18 @@ class SyncEngine(
         entryDao.upsertAll(remote.map { it.toEntryEntity() })
         transactionDao.upsertAll(remote.map { it.toTransactionEntity() })
         entryDao.deleteStaleWithinWindow(remote.map { it.id }, startDate)
+        val seenTransferIds = HashSet<String>()
         val recentMovements = remote
             .filter {
-                it.transfer == null && (
+                it.transfer != null ||
                     it.classification.lowercase() in setOf("expense", "income") ||
-                        it.signed_amount_cents != 0L
-                    )
+                    it.signed_amount_cents != 0L
             }
             .sortedByDescending { it.created_at.ifBlank { it.date } }
+            .filter { tx ->
+                val transferId = tx.transfer?.id
+                transferId.isNullOrBlank() || seenTransferIds.add(transferId)
+            }
             .take(10)
         cache.putList(OfflineCacheKeys.RECENT_TRANSACTIONS, TransactionListItemDto.serializer(), recentMovements)
     }
@@ -181,22 +185,25 @@ class SyncEngine(
     }
 }
 
-private fun AccountDto.toEntity() = AccountEntity(
+internal fun AccountDto.toEntity() = AccountEntity(
     id = id, name = name, balanceCents = balance_cents, cashBalanceCents = cash_balance_cents,
     currency = currency, classification = classification, accountType = account_type,
     subtype = subtype, status = status, updatedAt = updated_at,
-    cardIdentifier = card_identifier, institutionName = institution_name
+    cardIdentifier = card_identifier, institutionName = institution_name,
+    institutionDomain = institution_domain, linkedAccountId = linked_account_id,
+    isScheduledSavings = is_scheduled_savings, frozenBalanceCents = frozen_balance_cents
 )
 
 private fun TransactionListItemDto.toEntryEntity() = EntryEntity(
     id = id, accountId = account.id, date = date, name = name, amountCents = signed_amount_cents,
     currency = currency, entryableType = "Transaction", entryableId = id,
-    parentEntryId = null, transferId = null, updatedAt = updated_at
+    parentEntryId = null, transferId = transfer?.id, updatedAt = updated_at
 )
 
 private fun TransactionListItemDto.toTransactionEntity() = TransactionEntity(
     id = id, categoryId = category?.id, categoryName = category?.name,
-    merchantId = merchant?.id, merchantName = merchant?.name, kind = "standard"
+    merchantId = merchant?.id, merchantName = merchant?.name,
+    kind = if (transfer != null) "transfer" else "standard"
 )
 
 private fun GoalDto.toEntity() = GoalEntity(

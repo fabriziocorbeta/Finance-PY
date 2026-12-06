@@ -30,7 +30,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -219,6 +221,8 @@ fun BudgetAllocationEditorScreen(
                                 value = inputVal,
                                 onValueChange = { viewModel.onInputChanged(category.id, it) },
                                 label = if (category.isSubcategory && category.inheritsParentBudget) "Compartido" else uiState.currency,
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                singleLine = true,
                                 modifier = Modifier.width(130.dp)
                             )
                         }

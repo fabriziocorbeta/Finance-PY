@@ -13,6 +13,7 @@ import py.com.cdco.financespy.api.FinancePyApi
 import py.com.cdco.financespy.api.dto.DashboardDto
 import py.com.cdco.financespy.cache.DashboardCache
 import py.com.cdco.financespy.db.AccountDao
+import py.com.cdco.financespy.db.AccountEntity
 import py.com.cdco.financespy.db.EntryDao
 import py.com.cdco.financespy.sync.SyncEngine
 import py.com.cdco.financespy.utils.describeForUser
@@ -20,6 +21,7 @@ import kotlinx.coroutines.withTimeout
 
 data class DashboardState(
     val dashboard: DashboardDto? = null,
+    val accountsById: Map<String, AccountEntity> = emptyMap(),
     val selectedPeriod: String? = null,
     val isSyncing: Boolean = false,
     val syncError: String? = null,
@@ -40,6 +42,13 @@ class DashboardViewModel(
     val state: StateFlow<DashboardState> = _state.asStateFlow()
 
     init {
+        accountDao?.let { dao ->
+            scope.launch {
+                dao.observeAll().collect { list ->
+                    _state.update { it.copy(accountsById = list.associateBy { acc -> acc.id }) }
+                }
+            }
+        }
         loadFromCache()
         refresh()
     }

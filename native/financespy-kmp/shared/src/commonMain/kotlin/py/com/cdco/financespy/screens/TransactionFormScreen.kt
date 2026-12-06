@@ -51,7 +51,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
@@ -128,6 +130,46 @@ fun TransactionFormScreen(
                     .padding(horizontal = 16.dp, vertical = 4.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
+                state.transfer?.let { transfer ->
+                    val currentAccountName = state.accountName.ifBlank {
+                        state.accounts.firstOrNull { it.id == state.accountId }?.name.orEmpty()
+                    }
+                    val otherAccountName = transfer.other_account?.name.orEmpty()
+                    val isOutflow = state.nature != "income"
+                    val fromAcc = if (isOutflow) currentAccountName else otherAccountName
+                    val toAcc = if (isOutflow) otherAccountName else currentAccountName
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = CardDefaults.cardColors(containerColor = FinancePyColors.container())
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(
+                                text = "⇄ Transferencia relacionada",
+                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                color = Color(0xFF6366F1)
+                            )
+                            if (fromAcc.isNotBlank()) {
+                                Text(
+                                    text = "Salió de: $fromAcc",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = FinancePyColors.textPrimary()
+                                )
+                            }
+                            if (toAcc.isNotBlank()) {
+                                Text(
+                                    text = "Entró en: $toAcc",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = FinancePyColors.textPrimary()
+                                )
+                            }
+                        }
+                    }
+                }
+
                 AccountDropdown(
                     accounts = state.accounts,
                     selectedId = state.accountId,
@@ -149,6 +191,8 @@ fun TransactionFormScreen(
                         value = state.amountText,
                         onValueChange = viewModel::updateAmountText,
                         label = "Importe",
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        singleLine = true,
                         modifier = Modifier.weight(1f)
                     )
 
@@ -575,6 +619,8 @@ private fun FuelLogSectionCard(
                     value = odometer,
                     onValueChange = onOdometerChange,
                     label = "Odómetro (km)",
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
 
@@ -686,12 +732,16 @@ private fun FuelLogSectionCard(
                                 value = line.litersText,
                                 onValueChange = { onUpdateLine(index, null, null, it, null) },
                                 label = "Litros",
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                singleLine = true,
                                 modifier = Modifier.weight(1f)
                             )
                             AppTextField(
                                 value = line.costText,
                                 onValueChange = { onUpdateLine(index, null, null, null, it) },
                                 label = "Monto",
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                singleLine = true,
                                 modifier = Modifier.weight(1f)
                             )
                         }

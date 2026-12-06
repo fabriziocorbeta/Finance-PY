@@ -2,28 +2,39 @@ package py.com.cdco.financespy.screens
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -32,9 +43,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import py.com.cdco.financespy.api.dto.BalanceSeriesPointDto
+import py.com.cdco.financespy.screens.components.BankLogoBadge
+import py.com.cdco.financespy.screens.components.BankLogoCatalog
 import py.com.cdco.financespy.screens.components.parseColorString
+import py.com.cdco.financespy.sync.centsToAmountText
+import py.com.cdco.financespy.sync.currentIsoDate
 import py.com.cdco.financespy.theme.FinancePyColors
 import py.com.cdco.financespy.theme.components.AppCard
 import py.com.cdco.financespy.utils.formatMoney
@@ -43,9 +59,120 @@ import py.com.cdco.financespy.theme.components.AppBottomNavOverlayClearance
 @Composable
 fun AccountDetailScreen(
     viewModel: AccountDetailViewModel,
-    onImportStatement: ((String) -> Unit)? = null
+    onImportStatement: ((String) -> Unit)? = null,
+    onEditAccount: ((String) -> Unit)? = null,
+    onAccountDeleted: (() -> Unit)? = null,
+    onAccountClick: ((String) -> Unit)? = null
 ) {
     val state by viewModel.state.collectAsState()
+    var showAdjustDialog by remember { mutableStateOf(false) }
+    var showDeleteConfirm by remember { mutableStateOf(false) }
+    var adjustAmountText by remember { mutableStateOf("") }
+    var adjustDateText by remember { mutableStateOf(currentIsoDate()) }
+    var adjustNotesText by remember { mutableStateOf("") }
+
+    if (showAdjustDialog) {
+        val currentAcc = state.account
+        AlertDialog(
+            onDismissRequest = { if (!state.isAdjusting) showAdjustDialog = false },
+            title = { Text("Ajustar saldo") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    state.actionError?.let { err ->
+                        Text(
+                            text = err,
+                            color = FinancePyColors.destructive(),
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                    OutlinedTextField(
+                        value = adjustAmountText,
+                        onValueChange = { adjustAmountText = it },
+                        label = { Text("Saldo real (${currentAcc?.currency ?: "PYG"})") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = adjustDateText,
+                        onValueChange = { adjustDateText = it },
+                        label = { Text("Fecha (AAAA-MM-DD)") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = adjustNotesText,
+                        onValueChange = { adjustNotesText = it },
+                        label = { Text("Notas (opcional)") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    enabled = !state.isAdjusting && adjustAmountText.toDoubleOrNull() != null,
+                    onClick = {
+                        val amt = adjustAmountText.toDoubleOrNull() ?: return@Button
+                        viewModel.adjustBalance(amt, adjustDateText, adjustNotesText) {
+                            showAdjustDialog = false
+                        }
+                    }
+                ) {
+                    Text(if (state.isAdjusting) "Guardando..." else "Guardar")
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    enabled = !state.isAdjusting,
+                    onClick = { showAdjustDialog = false }
+                ) {
+                    Text("Cancelar")
+                }
+            }
+        )
+    }
+
+    if (showDeleteConfirm) {
+        AlertDialog(
+            onDismissRequest = { if (!state.isDeleting) showDeleteConfirm = false },
+            title = { Text("Eliminar cuenta") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("¿Estás seguro de eliminar \"${state.account?.name ?: ""}\"? Se programará su eliminación.")
+                    state.actionError?.let { err ->
+                        Text(
+                            text = err,
+                            color = FinancePyColors.destructive(),
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    enabled = !state.isDeleting,
+                    colors = ButtonDefaults.buttonColors(containerColor = FinancePyColors.destructive()),
+                    onClick = {
+                        viewModel.deleteAccount {
+                            showDeleteConfirm = false
+                            onAccountDeleted?.invoke()
+                        }
+                    }
+                ) {
+                    Text(if (state.isDeleting) "Eliminando..." else "Eliminar")
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    enabled = !state.isDeleting,
+                    onClick = { showDeleteConfirm = false }
+                ) {
+                    Text("Cancelar")
+                }
+            }
+        )
+    }
 
     LazyColumn(
         modifier = Modifier
@@ -61,27 +188,150 @@ fun AccountDetailScreen(
                         modifier = Modifier.padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Text(
-                            text = account.name,
-                            style = MaterialTheme.typography.titleLarge,
-                            color = FinancePyColors.textPrimary()
-                        )
+                        val bankEntry = BankLogoCatalog.resolveForAccount(account, state.accountsById)
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            BankLogoBadge(
+                                label = account.name,
+                                bankEntry = bankEntry,
+                                fallbackColor = bankEntry?.accentColor ?: FinancePyColors.buttonBgPrimary(),
+                                size = 40.dp,
+                                cornerRadius = 10.dp
+                            )
+                            Column {
+                                Text(
+                                    text = account.name,
+                                    style = MaterialTheme.typography.titleLarge,
+                                    color = FinancePyColors.textPrimary()
+                                )
+                                val subtypeLabel = when (account.subtype) {
+                                    "scheduled_savings" -> "Ahorro Programado"
+                                    else -> account.subtype
+                                }
+                                Text(
+                                    text = "Tipo: ${account.accountType}${subtypeLabel?.let { " ($it)" } ?: ""}",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = FinancePyColors.textSubdued()
+                                )
+                            }
+                        }
+
                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(
-                                text = "Saldo: ${formatMoney(account.balanceCents, account.currency)}",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = FinancePyColors.textSecondary()
-                            )
-                            Text(
-                                text = "Saldo efectivo: ${formatMoney(account.cashBalanceCents, account.currency)}",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = FinancePyColors.textSecondary()
-                            )
-                            Text(
-                                text = "Tipo: ${account.accountType}${account.subtype?.let { " ($it)" } ?: ""}",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = FinancePyColors.textSubdued()
-                            )
+                            if (account.frozenBalanceCents > 0L) {
+                                Text(
+                                    text = "Disponible: ${formatMoney(account.balanceCents, account.currency)}",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = FinancePyColors.textSecondary()
+                                )
+                                Text(
+                                    text = "Congelado (Ahorro Programado): ${formatMoney(account.frozenBalanceCents, account.currency)}",
+                                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                                    color = Color(0xFFF59E0B)
+                                )
+                                Text(
+                                    text = "Total en entidad: ${formatMoney(account.balanceCents + account.frozenBalanceCents, account.currency)}",
+                                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                                    color = FinancePyColors.textPrimary()
+                                )
+                            } else {
+                                Text(
+                                    text = "Saldo: ${formatMoney(account.balanceCents, account.currency)}",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = FinancePyColors.textSecondary()
+                                )
+                                Text(
+                                    text = "Saldo efectivo: ${formatMoney(account.cashBalanceCents, account.currency)}",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = FinancePyColors.textSecondary()
+                                )
+                            }
+
+                            if (account.isScheduledSavings) {
+                                val linkedName = state.linkedAccount?.name
+                                Text(
+                                    text = if (linkedName != null) {
+                                        "Saldo congelado · Vinculado a $linkedName"
+                                    } else {
+                                        "Saldo congelado (excluido de disponible)"
+                                    },
+                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                                    color = Color(0xFFF59E0B),
+                                    modifier = Modifier.then(
+                                        if (state.linkedAccount != null && onAccountClick != null) {
+                                            Modifier.clickable { onAccountClick(state.linkedAccount!!.id) }
+                                        } else {
+                                            Modifier
+                                        }
+                                    )
+                                )
+                            }
+
+                            if (state.linkedSavingsAccounts.isNotEmpty()) {
+                                Spacer(modifier = Modifier.height(4.dp))
+                                state.linkedSavingsAccounts.forEach { saving ->
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .then(
+                                                if (onAccountClick != null) {
+                                                    Modifier.clickable { onAccountClick(saving.id) }
+                                                } else {
+                                                    Modifier
+                                                }
+                                            )
+                                            .padding(vertical = 2.dp),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = "🔒 ${saving.name}",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = Color(0xFFF59E0B)
+                                        )
+                                        Text(
+                                            text = formatMoney(saving.balanceCents, saving.currency),
+                                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Medium),
+                                            color = FinancePyColors.textSecondary()
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            OutlinedButton(
+                                onClick = {
+                                    viewModel.clearActionError()
+                                    adjustAmountText = centsToAmountText(account.balanceCents, account.currency)
+                                    adjustDateText = currentIsoDate()
+                                    adjustNotesText = ""
+                                    showAdjustDialog = true
+                                },
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Text("Ajustar saldo")
+                            }
+                            if (onEditAccount != null) {
+                                OutlinedButton(
+                                    onClick = { onEditAccount(account.id) }
+                                ) {
+                                    Text("Editar")
+                                }
+                            }
+                            if (onAccountDeleted != null) {
+                                OutlinedButton(
+                                    onClick = {
+                                        viewModel.clearActionError()
+                                        showDeleteConfirm = true
+                                    }
+                                ) {
+                                    Text("Eliminar", color = FinancePyColors.destructive())
+                                }
+                            }
                         }
                     }
                 }

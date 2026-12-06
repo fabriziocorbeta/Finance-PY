@@ -18,6 +18,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
+import py.com.cdco.financespy.screens.components.BankLogoBadge
+import py.com.cdco.financespy.screens.components.BankLogoCatalog
 import py.com.cdco.financespy.theme.FinancePyColors
 import py.com.cdco.financespy.theme.components.AppCard
 import py.com.cdco.financespy.utils.formatMoney
@@ -91,17 +95,30 @@ fun DebtsListScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Column {
-                                Text(
-                                    text = debt.name,
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = FinancePyColors.textPrimary()
-                                )
-                                Text(
-                                    text = formatDebtAccountType(debt.accountType),
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = FinancePyColors.textSecondary()
-                                )
+                            Column(modifier = Modifier.weight(1f)) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    val bankEntry = BankLogoCatalog.resolveForAccount(debt)
+                                    BankLogoBadge(
+                                        label = debt.name,
+                                        bankEntry = bankEntry,
+                                        fallbackColor = bankEntry?.accentColor ?: FinancePyColors.destructive(),
+                                        size = 30.dp,
+                                        cornerRadius = 8.dp
+                                    )
+                                    Spacer(modifier = Modifier.width(10.dp))
+                                    Column {
+                                        Text(
+                                            text = debt.name,
+                                            style = MaterialTheme.typography.titleMedium,
+                                            color = FinancePyColors.textPrimary()
+                                        )
+                                        Text(
+                                            text = formatDebtAccountType(debt.accountType),
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = FinancePyColors.textSecondary()
+                                        )
+                                    }
+                                }
                             }
                             Text(
                                 text = formatMoney(debt.balanceCents, debt.currency),

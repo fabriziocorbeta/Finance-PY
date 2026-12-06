@@ -22,7 +22,7 @@
             android:ellipsize="end"
             android:maxLines="1"
             android:text="Presupuesto Total"
-            android:textColor="#F9FAFB"
+            android:textColor="@color/widget_text_primary"
             android:textSize="12sp"
             android:textStyle="bold" />
 
@@ -50,7 +50,7 @@
                     android:layout_height="wrap_content"
                     android:fontFeatureSettings="tnum"
                     android:text="72%"
-                    android:textColor="#F9FAFB"
+                    android:textColor="@color/widget_text_primary"
                     android:textSize="21sp"
                     android:textStyle="bold" />
 
@@ -62,7 +62,7 @@
                     android:fontFeatureSettings="tnum"
                     android:maxLines="1"
                     android:text="de Gs. 0"
-                    android:textColor="#9CA3AF"
+                    android:textColor="@color/widget_text_secondary"
                     android:textSize="8.5sp" />
             </LinearLayout>
         </FrameLayout>
@@ -76,7 +76,7 @@
             android:fontFeatureSettings="tnum"
             android:maxLines="1"
             android:text="Gs. 0"
-            android:textColor="#F9FAFB"
+            android:textColor="@color/widget_text_primary"
             android:textSize="14sp"
             android:textStyle="bold" />
 
@@ -84,7 +84,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="Gastados"
-            android:textColor="#9CA3AF"
+            android:textColor="@color/widget_text_secondary"
             android:textSize="10sp" />
 
         <TextView
@@ -99,7 +99,7 @@
             android:paddingHorizontal="8dp"
             android:paddingVertical="3dp"
             android:text="Meta Restante: Gs. 0"
-            android:textColor="#D1D5DB"
+            android:textColor="@color/widget_text_pill"
             android:textSize="9sp" />
     </LinearLayout>
 
@@ -108,7 +108,7 @@
         android:layout_width="1dp"
         android:layout_height="match_parent"
         android:layout_marginHorizontal="10dp"
-        android:background="#262E3D" />
+        android:background="@color/widget_border" />
 
     <!-- Right Column: Últimos Movimientos -->
     <LinearLayout
@@ -124,7 +124,7 @@
             android:ellipsize="end"
             android:maxLines="1"
             android:text="Últimos Movimientos"
-            android:textColor="#F9FAFB"
+            android:textColor="@color/widget_text_primary"
             android:textSize="12sp"
             android:textStyle="bold" />
 
@@ -134,7 +134,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="12dp"
             android:text="Sin movimientos recientes"
-            android:textColor="#9CA3AF"
+            android:textColor="@color/widget_text_secondary"
             android:textSize="11sp"
             android:visibility="gone" />
 
@@ -155,7 +155,7 @@
                 android:ellipsize="end"
                 android:maxLines="1"
                 android:text="1. Supermercado"
-                android:textColor="#F9FAFB"
+                android:textColor="@color/widget_text_primary"
                 android:textSize="10.5sp"
                 android:textStyle="bold" />
 
@@ -185,7 +185,7 @@
                         android:ellipsize="end"
                         android:maxLines="1"
                         android:text="Supermercado"
-                        android:textColor="#D1D5DB"
+                        android:textColor="@color/widget_text_pill"
                         android:textSize="9.5sp" />
 
                     <TextView
@@ -196,7 +196,7 @@
                         android:fontFeatureSettings="tnum"
                         android:maxLines="1"
                         android:text="12 May, 14:35"
-                        android:textColor="#9CA3AF"
+                        android:textColor="@color/widget_text_secondary"
                         android:textSize="8.5sp" />
 
                     <TextView
@@ -207,7 +207,7 @@
                         android:fontFeatureSettings="tnum"
                         android:maxLines="1"
                         android:text="Gs. 0"
-                        android:textColor="#F9FAFB"
+                        android:textColor="@color/widget_text_primary"
                         android:textSize="10.5sp"
                         android:textStyle="bold" />
                 </LinearLayout>
@@ -218,7 +218,7 @@
             android:id="@+id/widget_movement_div_1"
             android:layout_width="match_parent"
             android:layout_height="1dp"
-            android:background="#262E3D" />
+            android:background="@color/widget_border" />
 
         <!-- Movement 2 -->
         <LinearLayout
@@ -236,7 +236,7 @@
                 android:ellipsize="end"
                 android:maxLines="1"
                 android:text="2. Combustible"
-                android:textColor="#F9FAFB"
+                android:textColor="@color/widget_text_primary"
                 android:textSize="10.5sp"
                 android:textStyle="bold" />
 
@@ -266,7 +266,7 @@
                         android:ellipsize="end"
                         android:maxLines="1"
                         android:text="Combustible"
-                        android:textColor="#D1D5DB"
+                        android:textColor="@color/widget_text_pill"
                         android:textSize="9.5sp" />
 
                     <TextView
@@ -277,7 +277,7 @@
                         android:fontFeatureSettings="tnum"
                         android:maxLines="1"
                         android:text="12 May, 09:10"
-                        android:textColor="#9CA3AF"
+                        android:textColor="@color/widget_text_secondary"
                         android:textSize="8.5sp" />
 
                     <TextView
@@ -288,7 +288,7 @@
                         android:fontFeatureSettings="tnum"
                         android:maxLines="1"
                         android:text="Gs. 0"
-                        android:textColor="#F9FAFB"
+                        android:textColor="@color/widget_text_primary"
                         android:textSize="10.5sp"
                         android:textStyle="bold" />
                 </LinearLayout>
@@ -299,7 +299,7 @@
             android:id="@+id/widget_movement_div_2"
             android:layout_width="match_parent"
             android:layout_height="1dp"
-            android:background="#262E3D" />
+            android:background="@color/widget_border" />
 
         <!-- Movement 3 -->
         <LinearLayout
@@ -317,7 +317,7 @@
                 android:ellipsize="end"
                 android:maxLines="1"
                 android:text="3. Cafe"
-                android:textColor="#F9FAFB"
+                android:textColor="@color/widget_text_primary"
                 android:textSize="10.5sp"
                 android:textStyle="bold" />
 
@@ -347,7 +347,7 @@
                         android:ellipsize="end"
                         android:maxLines="1"
                         android:text="Cafe &amp; Snacks"
-                        android:textColor="#D1D5DB"
+                        android:textColor="@color/widget_text_pill"
                         android:textSize="9.5sp" />
 
                     <TextView
@@ -358,7 +358,7 @@
                         android:fontFeatureSettings="tnum"
                         android:maxLines="1"
                         android:text="11 May, 16:55"
-                        android:textColor="#9CA3AF"
+                        android:textColor="@color/widget_text_secondary"
                         android:textSize="8.5sp" />
 
                     <TextView
@@ -369,7 +369,7 @@
                         android:fontFeatureSettings="tnum"
                         android:maxLines="1"
                         android:text="Gs. 0"
-                        android:textColor="#F9FAFB"
+                        android:textColor="@color/widget_text_primary"
                         android:textSize="10.5sp"
                         android:textStyle="bold" />
                 </LinearLayout>

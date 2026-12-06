@@ -22,7 +22,7 @@
             android:letterSpacing="0.06"
             android:maxLines="1"
             android:text="MERCADOS Y WATCHLIST"
-            android:textColor="#9CA3AF"
+            android:textColor="@color/widget_text_secondary"
             android:textSize="11sp"
             android:textStyle="bold" />
 
@@ -41,7 +41,7 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="12dp"
         android:text="Abre la sección Inversiones en FinancePY para sincronizar cotizaciones"
-        android:textColor="#9CA3AF"
+        android:textColor="@color/widget_text_secondary"
         android:textSize="12sp"
         android:visibility="gone" />
 
@@ -68,7 +68,7 @@
                 android:ellipsize="end"
                 android:maxLines="1"
                 android:text="^GSPC"
-                android:textColor="#F9FAFB"
+                android:textColor="@color/widget_text_primary"
                 android:textSize="12sp"
                 android:textStyle="bold" />
 
@@ -79,7 +79,7 @@
                 android:ellipsize="end"
                 android:maxLines="1"
                 android:text="S&amp;P 500"
-                android:textColor="#9CA3AF"
+                android:textColor="@color/widget_text_secondary"
                 android:textSize="10sp" />
         </LinearLayout>
 
@@ -90,7 +90,7 @@
             android:layout_marginEnd="10dp"
             android:fontFeatureSettings="tnum"
             android:text="—"
-            android:textColor="#F9FAFB"
+            android:textColor="@color/widget_text_primary"
             android:textSize="12sp"
             android:textStyle="bold" />
 
@@ -131,7 +131,7 @@
                 android:ellipsize="end"
                 android:maxLines="1"
                 android:text="^IXIC"
-                android:textColor="#F9FAFB"
+                android:textColor="@color/widget_text_primary"
                 android:textSize="12sp"
                 android:textStyle="bold" />
 
@@ -142,7 +142,7 @@
                 android:ellipsize="end"
                 android:maxLines="1"
                 android:text="Nasdaq"
-                android:textColor="#9CA3AF"
+                android:textColor="@color/widget_text_secondary"
                 android:textSize="10sp" />
         </LinearLayout>
 
@@ -153,7 +153,7 @@
             android:layout_marginEnd="10dp"
             android:fontFeatureSettings="tnum"
             android:text="—"
-            android:textColor="#F9FAFB"
+            android:textColor="@color/widget_text_primary"
             android:textSize="12sp"
             android:textStyle="bold" />
 
@@ -194,7 +194,7 @@
                 android:ellipsize="end"
                 android:maxLines="1"
                 android:text="^DJI"
-                android:textColor="#F9FAFB"
+                android:textColor="@color/widget_text_primary"
                 android:textSize="12sp"
                 android:textStyle="bold" />
 
@@ -205,7 +205,7 @@
                 android:ellipsize="end"
                 android:maxLines="1"
                 android:text="Dow Jones"
-                android:textColor="#9CA3AF"
+                android:textColor="@color/widget_text_secondary"
                 android:textSize="10sp" />
         </LinearLayout>
 
@@ -216,7 +216,7 @@
             android:layout_marginEnd="10dp"
             android:fontFeatureSettings="tnum"
             android:text="—"
-            android:textColor="#F9FAFB"
+            android:textColor="@color/widget_text_primary"
             android:textSize="12sp"
             android:textStyle="bold" />
 
@@ -257,7 +257,7 @@
                 android:ellipsize="end"
                 android:maxLines="1"
                 android:text="SPY"
-                android:textColor="#F9FAFB"
+                android:textColor="@color/widget_text_primary"
                 android:textSize="12sp"
                 android:textStyle="bold" />
 
@@ -268,7 +268,7 @@
                 android:ellipsize="end"
                 android:maxLines="1"
                 android:text="SPDR S&amp;P 500"
-                android:textColor="#9CA3AF"
+                android:textColor="@color/widget_text_secondary"
                 android:textSize="10sp" />
         </LinearLayout>
 
@@ -279,7 +279,7 @@
             android:layout_marginEnd="10dp"
             android:fontFeatureSettings="tnum"
             android:text="—"
-            android:textColor="#F9FAFB"
+            android:textColor="@color/widget_text_primary"
             android:textSize="12sp"
             android:textStyle="bold" />
 

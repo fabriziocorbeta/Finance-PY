@@ -121,7 +121,9 @@ data class AccountItemDto(
     val name: String,
     val balance: Double = 0.0,
     val balance_cents: Long? = null,
-    val currency: String = "PYG"
+    val currency: String = "PYG",
+    val converted_balance: Double? = null,
+    val converted_balance_cents: Long? = null
 )
 
 @Serializable

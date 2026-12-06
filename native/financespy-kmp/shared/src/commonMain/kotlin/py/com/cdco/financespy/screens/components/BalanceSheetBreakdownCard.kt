@@ -39,11 +39,15 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import py.com.cdco.financespy.api.dto.AccountGroupDto
+import py.com.cdco.financespy.api.dto.AccountItemDto
 import py.com.cdco.financespy.api.dto.ClassificationGroupDto
 import py.com.cdco.financespy.api.dto.DashboardBalanceSheetDto
+import py.com.cdco.financespy.db.AccountEntity
 import py.com.cdco.financespy.theme.FinancePyColors
 import py.com.cdco.financespy.theme.LocalUiVariant
 import py.com.cdco.financespy.theme.UiVariant
@@ -55,6 +59,7 @@ import py.com.cdco.financespy.utils.formatMoney
 fun BalanceSheetBreakdownCard(
     balanceSheet: DashboardBalanceSheetDto?,
     currency: String = "PYG",
+    accountsById: Map<String, AccountEntity> = emptyMap(),
     onAccountClick: (String) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
@@ -63,6 +68,7 @@ fun BalanceSheetBreakdownCard(
         IosBalanceSheetBreakdownSection(
             balanceSheet = balanceSheet,
             currency = currency,
+            accountsById = accountsById,
             onAccountClick = onAccountClick,
             modifier = modifier
         )
@@ -88,6 +94,7 @@ fun BalanceSheetBreakdownCard(
                 ClassificationGroupSection(
                     classificationGroup = cg,
                     currency = currency,
+                    accountsById = accountsById,
                     onAccountClick = onAccountClick
                 )
             }
@@ -99,6 +106,7 @@ fun BalanceSheetBreakdownCard(
 private fun IosBalanceSheetBreakdownSection(
     balanceSheet: DashboardBalanceSheetDto?,
     currency: String,
+    accountsById: Map<String, AccountEntity>,
     onAccountClick: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -133,6 +141,7 @@ private fun IosBalanceSheetBreakdownSection(
                         IosAccountGroupRow(
                             accountGroup = group,
                             currency = currency,
+                            accountsById = accountsById,
                             onAccountClick = onAccountClick
                         )
                         if (idx < cg.account_groups.lastIndex) {
@@ -153,6 +162,7 @@ private fun IosBalanceSheetBreakdownSection(
 private fun IosAccountGroupRow(
     accountGroup: AccountGroupDto,
     currency: String,
+    accountsById: Map<String, AccountEntity>,
     onAccountClick: (String) -> Unit
 ) {
     var expanded by remember { mutableStateOf(true) }
@@ -214,10 +224,13 @@ private fun IosAccountGroupRow(
             enter = fadeIn() + expandVertically(),
             exit = fadeOut() + shrinkVertically()
         ) {
+            val (topAccounts, subsByParent) = remember(accountGroup.accounts, accountsById) {
+                partitionGroupAccounts(accountGroup.accounts, accountsById)
+            }
             Column(modifier = Modifier.fillMaxWidth()) {
-                accountGroup.accounts.forEach { acc ->
+                topAccounts.forEach { acc ->
                     HorizontalDivider(
-                        modifier = Modifier.padding(start = 36.dp),
+                        modifier = Modifier.padding(start = 20.dp),
                         thickness = 0.5.dp,
                         color = FinancePyColors.borderSecondary()
                     )
@@ -225,21 +238,23 @@ private fun IosAccountGroupRow(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clickable { onAccountClick(acc.id) }
-                            .padding(start = 36.dp, end = 16.dp, top = 11.dp, bottom = 11.dp),
+                            .padding(start = 20.dp, end = 16.dp, top = 11.dp, bottom = 11.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(
-                            text = acc.name,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = FinancePyColors.textPrimary(),
-                            modifier = Modifier.weight(1f)
+                        AccountRowIdentity(
+                            acc = acc,
+                            accountsById = accountsById,
+                            groupColor = groupColor,
+                            hasLinkedSubaccounts = subsByParent[acc.id]?.isNotEmpty() == true,
+                            modifier = Modifier.weight(1f).padding(end = 8.dp)
                         )
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                text = formatMoney(acc.balance, acc.currency),
-                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
-                                color = FinancePyColors.textSecondary()
+                            AccountBalanceWithConverted(
+                                account = acc,
+                                targetCurrency = currency,
+                                primaryStyle = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                                primaryColor = FinancePyColors.textSecondary()
                             )
                             Spacer(modifier = Modifier.width(4.dp))
                             Icon(
@@ -249,6 +264,18 @@ private fun IosAccountGroupRow(
                                 modifier = Modifier.size(16.dp)
                             )
                         }
+                    }
+
+                    subsByParent[acc.id].orEmpty().forEach { sub ->
+                        SubaccountRow(
+                            sub = sub,
+                            parentName = acc.name,
+                            targetCurrency = currency,
+                            accountsById = accountsById,
+                            groupColor = groupColor,
+                            onAccountClick = onAccountClick,
+                            showChevron = true
+                        )
                     }
                 }
             }
@@ -260,6 +287,7 @@ private fun IosAccountGroupRow(
 private fun ClassificationGroupSection(
     classificationGroup: ClassificationGroupDto,
     currency: String,
+    accountsById: Map<String, AccountEntity>,
     onAccountClick: (String) -> Unit
 ) {
     Column(modifier = Modifier.fillMaxWidth()) {
@@ -299,6 +327,7 @@ private fun ClassificationGroupSection(
                 AccountGroupExpandableItem(
                     accountGroup = group,
                     currency = currency,
+                    accountsById = accountsById,
                     onAccountClick = onAccountClick
                 )
             }
@@ -350,9 +379,10 @@ private fun MultiSegmentWeightBar(
 private fun AccountGroupExpandableItem(
     accountGroup: AccountGroupDto,
     currency: String,
+    accountsById: Map<String, AccountEntity>,
     onAccountClick: (String) -> Unit
 ) {
-    var expanded by remember { mutableStateOf(false) }
+    var expanded by remember { mutableStateOf(true) }
 
     val successColor = FinancePyColors.success()
     val destructiveColor = FinancePyColors.destructive()
@@ -428,13 +458,16 @@ private fun AccountGroupExpandableItem(
             enter = fadeIn() + expandVertically(),
             exit = fadeOut() + shrinkVertically()
         ) {
+            val (topAccounts, subsByParent) = remember(accountGroup.accounts, accountsById) {
+                partitionGroupAccounts(accountGroup.accounts, accountsById)
+            }
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = 10.dp, start = 18.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
+                    .padding(top = 10.dp, start = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                accountGroup.accounts.forEach { acc ->
+                topAccounts.forEach { acc ->
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -443,18 +476,229 @@ private fun AccountGroupExpandableItem(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(
-                            text = acc.name,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = FinancePyColors.textPrimary()
+                        AccountRowIdentity(
+                            acc = acc,
+                            accountsById = accountsById,
+                            groupColor = groupColor,
+                            hasLinkedSubaccounts = subsByParent[acc.id]?.isNotEmpty() == true,
+                            modifier = Modifier.weight(1f).padding(end = 8.dp)
                         )
-                        Text(
-                            text = formatMoney(acc.balance, acc.currency),
-                            style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
-                            color = FinancePyColors.textSecondary()
+                        AccountBalanceWithConverted(
+                            account = acc,
+                            targetCurrency = currency,
+                            primaryStyle = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
+                            primaryColor = FinancePyColors.textSecondary()
+                        )
+                    }
+
+                    subsByParent[acc.id].orEmpty().forEach { sub ->
+                        SubaccountRow(
+                            sub = sub,
+                            parentName = acc.name,
+                            targetCurrency = currency,
+                            accountsById = accountsById,
+                            groupColor = groupColor,
+                            onAccountClick = onAccountClick,
+                            showChevron = false
                         )
                     }
                 }
+            }
+        }
+    }
+}
+
+private fun partitionGroupAccounts(
+    accounts: List<AccountItemDto>,
+    accountsById: Map<String, AccountEntity>
+): Pair<List<AccountItemDto>, Map<String, List<AccountItemDto>>> {
+    val idsInGroup = accounts.map { it.id }.toSet()
+    val subsByParent = linkedMapOf<String, MutableList<AccountItemDto>>()
+    val topAccounts = mutableListOf<AccountItemDto>()
+    for (acc in accounts) {
+        val parentId = accountsById[acc.id]?.linkedAccountId
+        if (parentId != null && parentId in idsInGroup) {
+            subsByParent.getOrPut(parentId) { mutableListOf() }.add(acc)
+        } else {
+            topAccounts.add(acc)
+        }
+    }
+    return topAccounts to subsByParent
+}
+
+@Composable
+private fun AccountBalanceWithConverted(
+    account: AccountItemDto,
+    targetCurrency: String,
+    primaryStyle: androidx.compose.ui.text.TextStyle,
+    primaryColor: Color
+) {
+    val primaryText = account.balance_cents?.let { formatMoney(it, account.currency) }
+        ?: formatMoney(account.balance, account.currency)
+    val convertedText = if (!account.currency.equals(targetCurrency, ignoreCase = true)) {
+        account.converted_balance_cents?.let { "≈ ${formatMoney(it, targetCurrency)}" }
+            ?: account.converted_balance?.let { "≈ ${formatMoney(it, targetCurrency)}" }
+    } else {
+        null
+    }
+
+    Column(horizontalAlignment = Alignment.End) {
+        Text(
+            text = primaryText,
+            style = primaryStyle,
+            color = primaryColor
+        )
+        if (convertedText != null) {
+            Text(
+                text = convertedText,
+                style = MaterialTheme.typography.labelSmall,
+                color = FinancePyColors.textSubdued()
+            )
+        }
+    }
+}
+
+@Composable
+private fun SubaccountRow(
+    sub: AccountItemDto,
+    parentName: String,
+    targetCurrency: String,
+    accountsById: Map<String, AccountEntity>,
+    groupColor: Color,
+    onAccountClick: (String) -> Unit,
+    showChevron: Boolean
+) {
+    val entity = accountsById[sub.id]
+    val bankEntry = BankLogoCatalog.resolveForAccount(
+        account = entity,
+        accountsById = accountsById,
+        fallbackName = parentName
+    )
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onAccountClick(sub.id) }
+            .padding(start = 24.dp, end = if (showChevron) 16.dp else 0.dp, top = 6.dp, bottom = 6.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Row(
+            modifier = Modifier.weight(1f).padding(end = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .width(2.dp)
+                    .height(26.dp)
+                    .background(Color(0xFFF59E0B).copy(alpha = 0.55f), RoundedCornerShape(1.dp))
+            )
+            BankLogoBadge(
+                label = sub.name,
+                bankEntry = bankEntry,
+                fallbackColor = bankEntry?.accentColor ?: groupColor,
+                size = 22.dp,
+                cornerRadius = 6.dp
+            )
+            Column(modifier = Modifier.weight(1f, fill = false)) {
+                Text(
+                    text = sub.name,
+                    style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
+                    color = FinancePyColors.textPrimary(),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = "Subcuenta de $parentName · Congelado",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = Color(0xFFF59E0B),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            AccountBalanceWithConverted(
+                account = sub,
+                targetCurrency = targetCurrency,
+                primaryStyle = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
+                primaryColor = Color(0xFFF59E0B)
+            )
+            if (showChevron) {
+                Spacer(modifier = Modifier.width(4.dp))
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                    contentDescription = null,
+                    tint = FinancePyColors.textSubdued(),
+                    modifier = Modifier.size(16.dp)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun AccountRowIdentity(
+    acc: AccountItemDto,
+    accountsById: Map<String, AccountEntity>,
+    groupColor: Color,
+    hasLinkedSubaccounts: Boolean = false,
+    modifier: Modifier = Modifier
+) {
+    val entity = accountsById[acc.id]
+    val bankEntry = BankLogoCatalog.resolveForAccount(
+        account = entity,
+        accountsById = accountsById,
+        fallbackName = acc.name
+    )
+    val linkedBankName = entity?.linkedAccountId?.let { accountsById[it]?.name }
+
+    Row(
+        modifier = modifier,
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        BankLogoBadge(
+            label = acc.name,
+            bankEntry = bankEntry,
+            fallbackColor = bankEntry?.accentColor ?: groupColor,
+            size = 28.dp,
+            cornerRadius = 7.dp
+        )
+        Column(modifier = Modifier.weight(1f, fill = false)) {
+            Text(
+                text = acc.name,
+                style = MaterialTheme.typography.bodyMedium,
+                color = FinancePyColors.textPrimary(),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            if (entity != null && entity.frozenBalanceCents > 0L) {
+                val totalCents = (acc.balance_cents ?: entity.balanceCents) + entity.frozenBalanceCents
+                Text(
+                    text = "Congelado: ${formatMoney(entity.frozenBalanceCents, acc.currency)} · Total: ${formatMoney(totalCents, acc.currency)}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = Color(0xFFF59E0B),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            } else if (hasLinkedSubaccounts) {
+                Text(
+                    text = "Subcuenta congelada · Total: ${formatMoney(acc.balance, acc.currency)}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = Color(0xFFF59E0B),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            } else if (entity != null && entity.isScheduledSavings) {
+                val linkedSuffix = linkedBankName?.let { " · Subcuenta de $it" }.orEmpty()
+                Text(
+                    text = "Congelado$linkedSuffix",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = Color(0xFFF59E0B),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
         }
     }

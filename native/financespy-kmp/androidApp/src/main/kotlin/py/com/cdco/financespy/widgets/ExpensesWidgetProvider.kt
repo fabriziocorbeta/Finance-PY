@@ -5,6 +5,7 @@ import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.LinearGradient
@@ -69,9 +70,10 @@ class ExpensesWidgetProvider : AppWidgetProvider() {
         val budgetSpent = snapshot?.budgetSpent ?: 0.0
         val budgetRemaining = snapshot?.budgetRemaining ?: 0.0
 
+        val isDark = isDarkTheme(context)
         views.setImageViewBitmap(
             R.id.widget_budget_ring_img,
-            renderCircularRingBitmap(percentUsed)
+            renderCircularRingBitmap(percentUsed, isDark)
         )
         views.setTextViewText(R.id.widget_budget_percent, "${percentUsed}%")
         views.setTextViewText(
@@ -147,15 +149,23 @@ class ExpensesWidgetProvider : AppWidgetProvider() {
                         val formattedAmt = formatGsStyle(item.amount, item.currency)
                         views.setTextViewText(
                             amtIds[idx],
-                            if (item.isIncome) "+$formattedAmt" else formattedAmt
+                            when {
+                                item.isTransfer -> "±$formattedAmt"
+                                item.isIncome -> "+$formattedAmt"
+                                else -> formattedAmt
+                            }
                         )
                         views.setTextColor(
                             amtIds[idx],
-                            if (item.isIncome) 0xFF10B981.toInt() else 0xFFF9FAFB.toInt()
+                            when {
+                                item.isTransfer -> if (isDark) 0xFFA5B4FC.toInt() else 0xFF4F46E5.toInt()
+                                item.isIncome -> if (isDark) 0xFF10B981.toInt() else 0xFF059669.toInt()
+                                else -> if (isDark) 0xFFF9FAFB.toInt() else 0xFF111827.toInt()
+                            }
                         )
                         views.setImageViewBitmap(
                             iconIds[idx],
-                            renderCategoryIconBitmap(item.iconType, idx)
+                            renderCategoryIconBitmap(item.iconType, idx, isDark)
                         )
                     } else {
                         views.setViewVisibility(blockId, View.GONE)
@@ -225,7 +235,12 @@ class ExpensesWidgetProvider : AppWidgetProvider() {
         }
     }
 
-    private fun renderCircularRingBitmap(percent: Int): Bitmap {
+    private fun isDarkTheme(context: Context): Boolean {
+        return (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
+            Configuration.UI_MODE_NIGHT_YES
+    }
+
+    private fun renderCircularRingBitmap(percent: Int, isDark: Boolean): Bitmap {
         val sizePx = 220
         val strokePx = 22f
         val bmp = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
@@ -236,7 +251,7 @@ class ExpensesWidgetProvider : AppWidgetProvider() {
         val trackPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
             strokeWidth = strokePx
-            color = 0xFF272B35.toInt()
+            color = if (isDark) 0xFF272B35.toInt() else 0xFFE5E7EB.toInt()
         }
         canvas.drawArc(rect, 0f, 360f, false, trackPaint)
 
@@ -266,19 +281,34 @@ class ExpensesWidgetProvider : AppWidgetProvider() {
         return bmp
     }
 
-    private fun renderCategoryIconBitmap(iconType: String, index: Int): Bitmap {
+    private fun renderCategoryIconBitmap(iconType: String, index: Int, isDark: Boolean): Bitmap {
         val size = 72
         val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bmp)
 
-        val (bgColor, strokeColor, fgColor) = when (iconType) {
-            "income" -> Triple(0xFF09261E.toInt(), 0xFF065F46.toInt(), 0xFF10B981.toInt())
-            "fuel" -> Triple(0xFF2D160B.toInt(), 0xFF7C2D12.toInt(), 0xFFF97316.toInt())
-            "coffee" -> Triple(0xFF2A210B.toInt(), 0xFF713F12.toInt(), 0xFFEAB308.toInt())
-            else -> when (index % 3) {
-                1 -> Triple(0xFF2D160B.toInt(), 0xFF7C2D12.toInt(), 0xFFF97316.toInt())
-                2 -> Triple(0xFF2A210B.toInt(), 0xFF713F12.toInt(), 0xFFEAB308.toInt())
-                else -> Triple(0xFF09261E.toInt(), 0xFF065F46.toInt(), 0xFF10B981.toInt())
+        val (bgColor, strokeColor, fgColor) = if (isDark) {
+            when (iconType) {
+                "transfer" -> Triple(0xFF1E1B4B.toInt(), 0xFF4338CA.toInt(), 0xFF818CF8.toInt())
+                "income" -> Triple(0xFF09261E.toInt(), 0xFF065F46.toInt(), 0xFF10B981.toInt())
+                "fuel" -> Triple(0xFF2D160B.toInt(), 0xFF7C2D12.toInt(), 0xFFF97316.toInt())
+                "coffee" -> Triple(0xFF2A210B.toInt(), 0xFF713F12.toInt(), 0xFFEAB308.toInt())
+                else -> when (index % 3) {
+                    1 -> Triple(0xFF2D160B.toInt(), 0xFF7C2D12.toInt(), 0xFFF97316.toInt())
+                    2 -> Triple(0xFF2A210B.toInt(), 0xFF713F12.toInt(), 0xFFEAB308.toInt())
+                    else -> Triple(0xFF09261E.toInt(), 0xFF065F46.toInt(), 0xFF10B981.toInt())
+                }
+            }
+        } else {
+            when (iconType) {
+                "transfer" -> Triple(0xFFEEF2FF.toInt(), 0xFFC7D2FE.toInt(), 0xFF4F46E5.toInt())
+                "income" -> Triple(0xFFECFDF5.toInt(), 0xFFA7F3D0.toInt(), 0xFF059669.toInt())
+                "fuel" -> Triple(0xFFFFF7ED.toInt(), 0xFFFED7AA.toInt(), 0xFFEA580C.toInt())
+                "coffee" -> Triple(0xFFFEFCE8.toInt(), 0xFFFEF08A.toInt(), 0xFFCA8A04.toInt())
+                else -> when (index % 3) {
+                    1 -> Triple(0xFFFFF7ED.toInt(), 0xFFFED7AA.toInt(), 0xFFEA580C.toInt())
+                    2 -> Triple(0xFFFEFCE8.toInt(), 0xFFFEF08A.toInt(), 0xFFCA8A04.toInt())
+                    else -> Triple(0xFFECFDF5.toInt(), 0xFFA7F3D0.toInt(), 0xFF059669.toInt())
+                }
             }
         }
 
@@ -308,6 +338,24 @@ class ExpensesWidgetProvider : AppWidgetProvider() {
         }
 
         when (iconType) {
+            "transfer" -> {
+                // Opposite horizontal arrows (transfer between accounts)
+                canvas.drawLine(22f, 29f, 49f, 29f, iconPaint)
+                val topArrow = Path().apply {
+                    moveTo(42f, 22f)
+                    lineTo(49f, 29f)
+                    lineTo(42f, 36f)
+                }
+                canvas.drawPath(topArrow, iconPaint)
+
+                canvas.drawLine(23f, 44f, 50f, 44f, iconPaint)
+                val bottomArrow = Path().apply {
+                    moveTo(30f, 37f)
+                    lineTo(23f, 44f)
+                    lineTo(30f, 51f)
+                }
+                canvas.drawPath(bottomArrow, iconPaint)
+            }
             "income" -> {
                 // Downward credit arrow into tray (emerald income accreditation)
                 canvas.drawLine(36f, 19f, 36f, 41f, iconPaint)

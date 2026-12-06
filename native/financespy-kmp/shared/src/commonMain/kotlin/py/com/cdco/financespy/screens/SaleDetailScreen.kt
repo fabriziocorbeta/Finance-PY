@@ -19,7 +19,7 @@ import androidx.compose.ui.unit.dp
 import py.com.cdco.financespy.theme.FinancePyColors
 import py.com.cdco.financespy.theme.components.InvoicePhotoSectionCard
 import py.com.cdco.financespy.theme.components.ZoomableInvoicePhotoDialog
-import py.com.cdco.financespy.theme.components.liquidGlass
+import py.com.cdco.financespy.theme.components.modalGlassSurface
 import py.com.cdco.financespy.utils.decodeByteArrayToImageBitmap
 import py.com.cdco.financespy.utils.formatMoney
 
@@ -336,7 +336,7 @@ fun SaleDetailScreen(
 
     if (showDeletePhotoDialog) {
         AlertDialog(
-            modifier = Modifier.liquidGlass(RoundedCornerShape(28.dp)),
+            modifier = Modifier.modalGlassSurface(RoundedCornerShape(28.dp)),
             containerColor = Color.Transparent,
             onDismissRequest = { showDeletePhotoDialog = false },
             title = { Text("Eliminar factura") },
@@ -361,7 +361,7 @@ fun SaleDetailScreen(
 
     if (showDeleteSaleDialog) {
         AlertDialog(
-            modifier = Modifier.liquidGlass(RoundedCornerShape(28.dp)),
+            modifier = Modifier.modalGlassSurface(RoundedCornerShape(28.dp)),
             containerColor = Color.Transparent,
             onDismissRequest = { showDeleteSaleDialog = false },
             title = { Text("Eliminar Borrador") },
@@ -386,7 +386,7 @@ fun SaleDetailScreen(
 
     if (showCompleteDialog) {
         AlertDialog(
-            modifier = Modifier.liquidGlass(RoundedCornerShape(28.dp)),
+            modifier = Modifier.modalGlassSurface(RoundedCornerShape(28.dp)),
             containerColor = Color.Transparent,
             onDismissRequest = { showCompleteDialog = false },
             title = { Text("Completar Venta") },
@@ -411,7 +411,7 @@ fun SaleDetailScreen(
 
     if (showCancelDialog) {
         AlertDialog(
-            modifier = Modifier.liquidGlass(RoundedCornerShape(28.dp)),
+            modifier = Modifier.modalGlassSurface(RoundedCornerShape(28.dp)),
             containerColor = Color.Transparent,
             onDismissRequest = { showCancelDialog = false },
             title = { Text("Cancelar Venta") },

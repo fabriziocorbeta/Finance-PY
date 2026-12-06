@@ -21,7 +21,7 @@
             android:letterSpacing="0.06"
             android:maxLines="1"
             android:text="PORTAFOLIO"
-            android:textColor="#9CA3AF"
+            android:textColor="@color/widget_text_secondary"
             android:textSize="10sp"
             android:textStyle="bold" />
 
@@ -48,7 +48,7 @@
         android:fontFeatureSettings="tnum"
         android:maxLines="1"
         android:text="₲ 0"
-        android:textColor="#F9FAFB"
+        android:textColor="@color/widget_text_primary"
         android:textSize="19sp"
         android:textStyle="bold" />
 
@@ -61,7 +61,7 @@
         android:fontFeatureSettings="tnum"
         android:maxLines="1"
         android:text="Sin posiciones"
-        android:textColor="#F9FAFB"
+        android:textColor="@color/widget_text_primary"
         android:textSize="11sp" />
 
     <TextView
@@ -73,7 +73,7 @@
         android:fontFeatureSettings="tnum"
         android:maxLines="1"
         android:text=""
-        android:textColor="#9CA3AF"
+        android:textColor="@color/widget_text_secondary"
         android:textSize="11sp" />
 
     <LinearLayout
@@ -88,7 +88,7 @@
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:text="FINANCE-PY"
-            android:textColor="#6B7280"
+            android:textColor="@color/widget_text_subdued"
             android:textSize="9sp"
             android:textStyle="bold" />
 

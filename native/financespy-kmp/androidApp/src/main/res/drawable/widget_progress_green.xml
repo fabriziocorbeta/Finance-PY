@@ -2,7 +2,7 @@
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:id="@android:id/background">
         <shape android:shape="rectangle">
-            <solid android:color="#1F2633" />
+            <solid android:color="@color/widget_surface_elevated" />
             <corners android:radius="6dp" />
         </shape>
     </item>

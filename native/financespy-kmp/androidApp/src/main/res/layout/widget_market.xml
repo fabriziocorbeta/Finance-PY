@@ -22,7 +22,7 @@
             android:letterSpacing="0.06"
             android:maxLines="1"
             android:text="MERCADOS"
-            android:textColor="#9CA3AF"
+            android:textColor="@color/widget_text_secondary"
             android:textSize="10sp"
             android:textStyle="bold" />
 
@@ -41,7 +41,7 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="10dp"
         android:text="Abre Inversiones para sincronizar"
-        android:textColor="#9CA3AF"
+        android:textColor="@color/widget_text_secondary"
         android:textSize="11sp"
         android:visibility="gone" />
 
@@ -62,7 +62,7 @@
             android:ellipsize="end"
             android:maxLines="1"
             android:text="^GSPC"
-            android:textColor="#F9FAFB"
+            android:textColor="@color/widget_text_primary"
             android:textSize="12sp"
             android:textStyle="bold" />
 
@@ -73,7 +73,7 @@
             android:layout_marginEnd="6dp"
             android:fontFeatureSettings="tnum"
             android:text="—"
-            android:textColor="#F9FAFB"
+            android:textColor="@color/widget_text_primary"
             android:textSize="11sp"
             android:textStyle="bold" />
 
@@ -109,7 +109,7 @@
             android:ellipsize="end"
             android:maxLines="1"
             android:text="^IXIC"
-            android:textColor="#F9FAFB"
+            android:textColor="@color/widget_text_primary"
             android:textSize="12sp"
             android:textStyle="bold" />
 
@@ -120,7 +120,7 @@
             android:layout_marginEnd="6dp"
             android:fontFeatureSettings="tnum"
             android:text="—"
-            android:textColor="#F9FAFB"
+            android:textColor="@color/widget_text_primary"
             android:textSize="11sp"
             android:textStyle="bold" />
 
@@ -156,7 +156,7 @@
             android:ellipsize="end"
             android:maxLines="1"
             android:text="^DJI"
-            android:textColor="#F9FAFB"
+            android:textColor="@color/widget_text_primary"
             android:textSize="12sp"
             android:textStyle="bold" />
 
@@ -167,7 +167,7 @@
             android:layout_marginEnd="6dp"
             android:fontFeatureSettings="tnum"
             android:text="—"
-            android:textColor="#F9FAFB"
+            android:textColor="@color/widget_text_primary"
             android:textSize="11sp"
             android:textStyle="bold" />
 

@@ -94,6 +94,7 @@ class DashboardViewModelTest {
     private val dummyAccountDao = object : AccountDao {
         override fun observeAll(): Flow<List<AccountEntity>> = flowOf(emptyList())
         override suspend fun upsertAll(accounts: List<AccountEntity>) {}
+        override suspend fun deleteById(id: String) {}
         override suspend fun deleteAllExcept(ids: List<String>) {}
     }
 

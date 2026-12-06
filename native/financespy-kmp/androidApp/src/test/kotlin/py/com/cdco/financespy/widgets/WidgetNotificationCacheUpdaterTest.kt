@@ -120,7 +120,7 @@ class WidgetNotificationCacheUpdaterTest {
     }
 
     @Test
-    fun extractRecentMovementsIncludesIncomeAndExpensesSkippingTransfers() {
+    fun extractRecentMovementsIncludesIncomeExpensesAndDeduplicatedTransfers() {
         val payload = JSONObject().apply {
             put(
                 "transactions",
@@ -135,11 +135,32 @@ class WidgetNotificationCacheUpdaterTest {
                     )
                     put(
                         JSONObject().apply {
-                            put("id", "internal-transfer")
+                            put("id", "internal-transfer-out")
                             put("classification", "expense")
                             put("signed_amount_cents", -96000L)
                             put("created_at", "2026-11-27T18:00:00Z")
-                            put("transfer", JSONObject().put("id", "tr-1"))
+                            put(
+                                "transfer",
+                                JSONObject().apply {
+                                    put("id", "tr-1")
+                                    put("other_account", JSONObject().put("id", "acc-2").put("name", "Coomecipar"))
+                                }
+                            )
+                        }
+                    )
+                    put(
+                        JSONObject().apply {
+                            put("id", "internal-transfer-in")
+                            put("classification", "income")
+                            put("signed_amount_cents", 96000L)
+                            put("created_at", "2026-11-27T18:00:00Z")
+                            put(
+                                "transfer",
+                                JSONObject().apply {
+                                    put("id", "tr-1")
+                                    put("other_account", JSONObject().put("id", "acc-1").put("name", "Continental"))
+                                }
+                            )
                         }
                     )
                     put(
@@ -150,14 +171,6 @@ class WidgetNotificationCacheUpdaterTest {
                             put("created_at", "2026-11-26T10:00:00Z")
                         }
                     )
-                    put(
-                        JSONObject().apply {
-                            put("id", "exp-newer")
-                            put("classification", "expense")
-                            put("signed_amount_cents", -20000L)
-                            put("created_at", "2026-11-26T21:00:00Z")
-                        }
-                    )
                 }
             )
         }.toString()
@@ -166,8 +179,8 @@ class WidgetNotificationCacheUpdaterTest {
         assertNotNull(extracted)
         val arr = JSONArray(extracted!!)
         assertEquals(3, arr.length())
-        assertEquals("inc-salary", arr.getJSONObject(0).getString("id"))
-        assertEquals("exp-newer", arr.getJSONObject(1).getString("id"))
+        assertEquals("internal-transfer-out", arr.getJSONObject(0).getString("id"))
+        assertEquals("inc-salary", arr.getJSONObject(1).getString("id"))
         assertEquals("exp-older", arr.getJSONObject(2).getString("id"))
     }
 

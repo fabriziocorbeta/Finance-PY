@@ -14,7 +14,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import py.com.cdco.financespy.theme.FinancePyColors
 import py.com.cdco.financespy.theme.components.AppButton
@@ -51,13 +53,17 @@ fun ReceivableFormScreen(
         AppTextField(
             value = state.totalAmount,
             onValueChange = viewModel::updateTotalAmount,
-            label = "Monto total"
+            label = "Monto total",
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+            singleLine = true
         )
 
         AppTextField(
             value = state.balance,
             onValueChange = viewModel::updateBalance,
-            label = if (state.isEditing) "Saldo actual" else "Saldo inicial (opcional, por defecto monto total)"
+            label = if (state.isEditing) "Saldo actual" else "Saldo inicial (opcional, por defecto monto total)",
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+            singleLine = true
         )
 
         AppTextField(
@@ -69,13 +75,17 @@ fun ReceivableFormScreen(
         AppTextField(
             value = state.installmentCount,
             onValueChange = viewModel::updateInstallmentCount,
-            label = "Cantidad de cuotas (opcional)"
+            label = "Cantidad de cuotas (opcional)",
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            singleLine = true
         )
 
         AppTextField(
             value = state.dueDay,
             onValueChange = viewModel::updateDueDay,
-            label = "Día de pago (1-31, opcional)"
+            label = "Día de pago (1-31, opcional)",
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            singleLine = true
         )
 
         AppTextField(

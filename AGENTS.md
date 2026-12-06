@@ -84,6 +84,7 @@ If you need to add a new securities price provider (Tiingo, EODHD, Binance-style
 
 ## Progress Reports & Workspace Storage
 - When creating progress reports or summaries for the user, always save a copy inside the Hitachi Finance folder at `docs/reportes/YYYY-MM-DD-<topic>.md` (in addition to any conversation artifact).
+- Persistent operational memory for agents lives in [docs/MEMORIA.md](./docs/MEMORIA.md) and open tasks in [docs/PENDING.md](./docs/PENDING.md).
 
 ## PostgreSQL Query Gotchas
 - When combining `LIMIT` branches with `UNION` / `UNION ALL` (e.g. inside `SELECT EXISTS (...)`), wrap every branch in parentheses: `(SELECT 1 FROM ... LIMIT 1) UNION ALL (...)`.
@@ -93,4 +94,7 @@ If you need to add a new securities price provider (Tiingo, EODHD, Binance-style
 - The Account **Activity** `+ Nuevo` menu is rendered by `app/components/UI/account/activity_feed.html.erb` (not `app/views/accounts/show/_activity.html.erb`), and the header `...` menu by `app/views/accounts/show/_menu.html.erb`.
 - Avoid inline `<script>` tags in Turbo-navigated views and avoid relying on `bg-primary` for solid fills; use Stimulus controllers (`app/javascript/controllers/`) and explicit fill colors.
 - Use `OpenAI::Client` with `Setting.openai_access_token`, `Setting.openai_uri_base`, and `Setting.openai_model` for LLM calls (do not reference `Anthropic::Client`, which is not in `Gemfile`).
-- In Android KMP (`native/financespy-kmp`), `AccountEntity#accountType` arrives in lowercase (e.g. `"loan"`): always compare with `equals(..., ignoreCase = true)`.
+- In Android KMP (`native/financespy-kmp`), `AccountEntity#accountType` arrives in lowercase (e.g. `"loan"`, `"depository"`, `"investment"`): always compare with `equals(..., ignoreCase = true)`. Use `PreviewContextConfigurationEffect()` under `LocalInspectionMode provides true` when Robolectric unit tests render `composeResources` (`painterResource`).
+- **Investments vs. Dashboard Panel**: `Investments::MarketTrackerService` fetches live quotes (30s cache) unless `security.offline?` is `true`, whereas **Inicio > Panel** (`app/views/pages/dashboard/_investment_summary.html.erb`) reads materialized `holdings` from PostgreSQL (`Security::Price::Importer` + `Balance::Materializer`).
+- **Bank Logos & Scheduled Savings (`Ahorro Programado`)**: Official logos live in `app/assets/images/banks/` (resolved via `BankCatalog.match` + `Account#bank_catalog_entry`, with fallback to `linked_account`) and mirrored as `128×128` PNGs in `native/financespy-kmp/shared/src/commonMain/composeResources/drawable/bank_*.png` (`BankLogoCatalog`). Linked `scheduled_savings` accounts stay nested as subaccounts under their parent `Depository` in `BalanceSheet::ClassificationGroup`, sidebar, `/accounts`, and Android `BalanceSheetBreakdownCard`, and are excluded from `Dashboard::AvailableToSpendComponent`.
+- **Inverse FX Quotes (`PYG -> USD`)**: `Transfer::Creator` and `Money#exchange_to` always expect a canonical `source -> destination` multiplier in `exchange_rate`. On web forms (`app/javascript/utils/fx_conversion.js` + `exchange_rate_form_controller.js`), low-unit pairs (`rate < 0.05` or low-unit source currency) default to inverse human quote mode (`1 DEST = ? SRC`, dividing instead of multiplying) and convert back to `1 / rate` into `exchangeRateField`.

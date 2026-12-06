@@ -19,8 +19,10 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDropDown
@@ -41,11 +43,9 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -75,8 +75,8 @@ import py.com.cdco.financespy.theme.components.AppGroupedListCard
 import py.com.cdco.financespy.theme.components.AppSearchField
 import py.com.cdco.financespy.theme.components.AppSegmentedControl
 import py.com.cdco.financespy.theme.components.ButtonVariant
-import py.com.cdco.financespy.theme.components.iosLiquidGlass
-import py.com.cdco.financespy.theme.components.liquidGlass
+import py.com.cdco.financespy.theme.components.AppBottomSheet
+import py.com.cdco.financespy.theme.components.modalGlassSurface
 import py.com.cdco.financespy.utils.formatMoney
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -212,6 +212,7 @@ fun TransactionsScreen(
                             items(state.transactions, key = { it.id }) { entry ->
                                 TransactionRow(
                                     entry = entry,
+                                    isGlobalView = state.selectedAccountId == null,
                                     onClick = { if (!entry.pending) onTransactionClick(entry.id) },
                                     onEditClick = { if (!entry.pending) onTransactionClick(entry.id) },
                                     onDeleteClick = { transactionPendingDelete = entry }
@@ -249,16 +250,8 @@ fun TransactionsScreen(
     }
 
     if (showFilterSheet) {
-        val sheetState = rememberModalBottomSheetState()
-        ModalBottomSheet(
-            containerColor = Color.Transparent,
-            modifier = if (variant == UiVariant.IOS) {
-                Modifier.iosLiquidGlass(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp), contrastBoost = 0.15f)
-            } else {
-                Modifier.liquidGlass(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
-            },
-            onDismissRequest = { showFilterSheet = false },
-            sheetState = sheetState
+        AppBottomSheet(
+            onDismissRequest = { showFilterSheet = false }
         ) {
             TransactionFilterSheetContent(
                 state = state,
@@ -275,12 +268,9 @@ fun TransactionsScreen(
     }
 
     transactionPendingDelete?.let { entry ->
+        val dialogRadius = if (variant == UiVariant.IOS) 20.dp else 28.dp
         AlertDialog(
-            modifier = if (variant == UiVariant.IOS) {
-                Modifier.iosLiquidGlass(RoundedCornerShape(20.dp))
-            } else {
-                Modifier.liquidGlass(RoundedCornerShape(28.dp))
-            },
+            modifier = Modifier.modalGlassSurface(RoundedCornerShape(dialogRadius)),
             containerColor = Color.Transparent,
             onDismissRequest = { transactionPendingDelete = null },
             title = { Text("Eliminar transacción") },
@@ -548,6 +538,7 @@ private fun IosTransactionsContent(
                                     entriesForDate.forEachIndexed { idx, entry ->
                                         IosTransactionRow(
                                             entry = entry,
+                                            isGlobalView = state.selectedAccountId == null,
                                             onClick = { if (!entry.pending) onTransactionClick(entry.id) },
                                             onEditClick = { if (!entry.pending) onTransactionClick(entry.id) },
                                             onDeleteClick = { onDeleteClick(entry) }
@@ -581,16 +572,38 @@ private fun IosTransactionsContent(
     }
 }
 
+private val TransferAccentColor = Color(0xFF6366F1)
+
+private fun transferRouteLabel(entry: TransactionListItemDto): String {
+    val accountName = entry.account.name.trim()
+    val otherName = entry.transfer?.other_account?.name?.trim().orEmpty()
+    val isOutflow = entry.classification != "income" && entry.signed_amount_cents <= 0L
+    val fromAcc = if (isOutflow) accountName else otherName
+    val toAcc = if (isOutflow) otherName else accountName
+    return when {
+        fromAcc.isNotEmpty() && toAcc.isNotEmpty() -> "$fromAcc → $toAcc"
+        accountName.isNotEmpty() -> accountName
+        otherName.isNotEmpty() -> otherName
+        else -> "Entre cuentas"
+    }
+}
+
 @Composable
 private fun IosTransactionRow(
     entry: TransactionListItemDto,
+    isGlobalView: Boolean = true,
     onClick: () -> Unit,
     onEditClick: () -> Unit,
     onDeleteClick: () -> Unit
 ) {
     var showMenu by remember { mutableStateOf(false) }
-    val dotColor = entry.category?.color?.let { parseHexColor(it) } ?: FinancePyColors.buttonBgPrimary()
-    val isIncome = entry.classification == "income"
+    val isTransfer = entry.transfer != null
+    val dotColor = if (isTransfer) {
+        TransferAccentColor
+    } else {
+        entry.category?.color?.let { parseHexColor(it) } ?: FinancePyColors.buttonBgPrimary()
+    }
+    val isIncome = !isTransfer && entry.classification == "income"
 
     Row(
         modifier = Modifier
@@ -611,12 +624,20 @@ private fun IosTransactionRow(
                     .background(dotColor.copy(alpha = 0.15f)),
                 contentAlignment = Alignment.Center
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(10.dp)
-                        .clip(CircleShape)
-                        .background(dotColor)
-                )
+                if (isTransfer) {
+                    Text(
+                        text = "⇄",
+                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
+                        color = TransferAccentColor
+                    )
+                } else {
+                    Box(
+                        modifier = Modifier
+                            .size(10.dp)
+                            .clip(CircleShape)
+                            .background(dotColor)
+                    )
+                }
             }
             Spacer(modifier = Modifier.width(12.dp))
 
@@ -636,7 +657,8 @@ private fun IosTransactionRow(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    entry.category?.name?.takeIf { it.isNotBlank() }?.let { catName ->
+                    val badgeLabel = if (isTransfer) "Transferencia" else entry.category?.name?.takeIf { it.isNotBlank() }
+                    badgeLabel?.let { label ->
                         Box(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(4.dp))
@@ -644,7 +666,7 @@ private fun IosTransactionRow(
                                 .padding(horizontal = 6.dp, vertical = 2.dp)
                         ) {
                             Text(
-                                text = catName,
+                                text = label,
                                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium),
                                 color = dotColor,
                                 maxLines = 1
@@ -653,7 +675,9 @@ private fun IosTransactionRow(
                     }
 
                     val secondaryInfo = buildString {
-                        if (entry.account.name.isNotBlank()) {
+                        if (isTransfer) {
+                            append(transferRouteLabel(entry))
+                        } else if (entry.account.name.isNotBlank()) {
                             append(entry.account.name)
                         } else {
                             append(entry.date)
@@ -675,10 +699,16 @@ private fun IosTransactionRow(
 
         Spacer(modifier = Modifier.width(8.dp))
 
+        val formattedAmount = formatMoney(entry.amount_cents, entry.currency)
         Text(
-            text = formatMoney(entry.amount_cents, entry.currency),
+            text = if (isTransfer && isGlobalView) "±$formattedAmount" else formattedAmount,
             style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
-            color = if (isIncome) FinancePyColors.success() else FinancePyColors.textPrimary()
+            color = when {
+                isTransfer && isGlobalView -> TransferAccentColor
+                isTransfer && entry.classification == "income" -> FinancePyColors.success()
+                isIncome -> FinancePyColors.success()
+                else -> FinancePyColors.textPrimary()
+            }
         )
 
         Box {
@@ -724,11 +754,13 @@ private fun IosTransactionRow(
 @Composable
 private fun TransactionRow(
     entry: TransactionListItemDto,
+    isGlobalView: Boolean = true,
     onClick: () -> Unit,
     onEditClick: () -> Unit,
     onDeleteClick: () -> Unit
 ) {
     var showMenu by remember { mutableStateOf(false) }
+    val isTransfer = entry.transfer != null
 
     AppCard(
         modifier = Modifier
@@ -744,7 +776,11 @@ private fun TransactionRow(
                 modifier = Modifier.weight(1f),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                val dotColor = entry.category?.color?.let { parseHexColor(it) } ?: FinancePyColors.borderSecondary()
+                val dotColor = if (isTransfer) {
+                    TransferAccentColor
+                } else {
+                    entry.category?.color?.let { parseHexColor(it) } ?: FinancePyColors.borderSecondary()
+                }
                 Box(
                     modifier = Modifier
                         .size(10.dp)
@@ -759,10 +795,17 @@ private fun TransactionRow(
                         style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                         color = FinancePyColors.textPrimary()
                     )
+                    val subLabel = when {
+                        isTransfer -> "Transferencia · ${transferRouteLabel(entry)} · ${entry.date}"
+                        entry.pending -> "${entry.date} · Pendiente de sincronizar"
+                        else -> entry.date
+                    }
                     Text(
-                        text = if (entry.pending) "${entry.date} · Pendiente de sincronizar" else entry.date,
+                        text = subLabel,
                         style = MaterialTheme.typography.labelMedium,
-                        color = if (entry.pending) FinancePyColors.textSecondary() else FinancePyColors.textSubdued()
+                        color = if (isTransfer || entry.pending) FinancePyColors.textSecondary() else FinancePyColors.textSubdued(),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                     // TransactionListItemDto (the list-row DTO) carries no tags field - only
                     // TransactionDetailDto does - so no tag chips render here on the list screen.
@@ -771,10 +814,15 @@ private fun TransactionRow(
 
             Spacer(modifier = Modifier.width(8.dp))
 
+            val formattedAmount = formatMoney(entry.amount_cents, entry.currency)
             Text(
-                text = formatMoney(entry.amount_cents, entry.currency),
+                text = if (isTransfer && isGlobalView) "±$formattedAmount" else formattedAmount,
                 style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
-                color = if (entry.classification == "income") FinancePyColors.success() else FinancePyColors.textPrimary()
+                color = when {
+                    isTransfer && isGlobalView -> TransferAccentColor
+                    entry.classification == "income" -> FinancePyColors.success()
+                    else -> FinancePyColors.textPrimary()
+                }
             )
 
             Box {
@@ -824,6 +872,7 @@ private fun TransactionFilterSheetContent(
     Column(
         modifier = Modifier
             .fillMaxWidth()
+            .verticalScroll(rememberScrollState())
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {

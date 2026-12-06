@@ -656,8 +656,13 @@ class MainActivity : FragmentActivity() {
                         api = api
                     )
                 },
-                accountFormViewModelFactory = {
-                    AccountFormViewModel(scope = lifecycleScope, api = api, accountDao = database.accountDao())
+                accountFormViewModelFactory = { accountId ->
+                    AccountFormViewModel(
+                        scope = lifecycleScope,
+                        api = api,
+                        accountDao = database.accountDao(),
+                        accountId = accountId
+                    )
                 },
                 settingsViewModelFactory = { settingsViewModel },
                 isBiometricLockEnabled = biometricLockEnabled.value,

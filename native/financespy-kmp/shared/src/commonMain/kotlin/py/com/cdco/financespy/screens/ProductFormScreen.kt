@@ -16,7 +16,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import py.com.cdco.financespy.theme.FinancePyColors
-import py.com.cdco.financespy.theme.components.liquidGlass
+import py.com.cdco.financespy.theme.components.modalGlassSurface
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -147,7 +147,7 @@ fun ProductFormScreen(
                         value = buyPriceText,
                         onValueChange = { buyPriceText = it },
                         label = { Text("Precio Compra") },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         modifier = Modifier.weight(1f),
                         singleLine = true
                     )
@@ -156,7 +156,7 @@ fun ProductFormScreen(
                         value = sellPriceText,
                         onValueChange = { sellPriceText = it },
                         label = { Text("Precio Venta") },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         modifier = Modifier.weight(1f),
                         singleLine = true
                     )
@@ -232,7 +232,7 @@ fun ProductFormScreen(
 
     if (showDeleteConfirm) {
         AlertDialog(
-            modifier = Modifier.liquidGlass(RoundedCornerShape(28.dp)),
+            modifier = Modifier.modalGlassSurface(RoundedCornerShape(28.dp)),
             containerColor = Color.Transparent,
             onDismissRequest = { showDeleteConfirm = false },
             title = { Text("Eliminar producto") },

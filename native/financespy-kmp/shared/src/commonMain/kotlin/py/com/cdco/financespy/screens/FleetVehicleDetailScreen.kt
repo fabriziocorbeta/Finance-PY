@@ -31,7 +31,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -40,7 +44,7 @@ import py.com.cdco.financespy.api.dto.AccountDto
 import py.com.cdco.financespy.api.dto.FuelLogDto
 import py.com.cdco.financespy.sync.currentIsoDate
 import py.com.cdco.financespy.theme.FinancePyColors
-import py.com.cdco.financespy.theme.components.liquidGlass
+import py.com.cdco.financespy.theme.components.modalGlassSurface
 import py.com.cdco.financespy.utils.formatMoney
 
 @Composable
@@ -388,12 +392,15 @@ private fun FuelLogDialog(
     }
 
     AlertDialog(
-        modifier = Modifier.liquidGlass(RoundedCornerShape(28.dp)),
+        modifier = Modifier.modalGlassSurface(RoundedCornerShape(28.dp)),
         containerColor = Color.Transparent,
         onDismissRequest = onDismiss,
         title = { Text("Registro de Combustible", color = FinancePyColors.textPrimary()) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
                 // Account selector
                 Box {
                     val selectedAccount = accounts.find { it.id == selectedAccountId }
@@ -480,6 +487,8 @@ private fun FuelLogDialog(
                     value = litersText,
                     onValueChange = { litersText = it },
                     label = { Text("Litros") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
 
@@ -487,6 +496,8 @@ private fun FuelLogDialog(
                     value = costText,
                     onValueChange = { costText = it },
                     label = { Text("Costo Total") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
 
@@ -494,6 +505,8 @@ private fun FuelLogDialog(
                     value = odometerText,
                     onValueChange = { odometerText = it },
                     label = { Text("Kilometraje (opcional)") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
 

@@ -253,6 +253,7 @@ fun DashboardScreen(
             BalanceSheetBreakdownCard(
                 balanceSheet = dashboard?.balance_sheet,
                 currency = dashboard?.currency ?: "PYG",
+                accountsById = state.accountsById,
                 onAccountClick = onAccountClick
             )
         }
@@ -471,6 +472,7 @@ private fun IosDashboardScreen(
                     BalanceSheetBreakdownCard(
                         balanceSheet = dashboard?.balance_sheet,
                         currency = dashboard?.currency ?: "PYG",
+                        accountsById = state.accountsById,
                         onAccountClick = onAccountClick
                     )
                 }

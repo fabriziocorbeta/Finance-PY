@@ -38,10 +38,12 @@ object Routes {
     const val NAV_CUSTOMIZATION = "nav_customization"
     const val UPAY_IMPORT = "upay_import"
     const val PDF_STATEMENT_IMPORT = "pdf_statement_import"
-    const val ACCOUNT_FORM = "account_form"
+    const val ACCOUNT_FORM = "account_form?accountId={accountId}"
 
     fun chatDetail(chatId: String) = "chat/$chatId"
     fun accountDetail(accountId: String) = "account/$accountId"
+    fun accountFormCreate() = "account_form"
+    fun accountFormEdit(accountId: String) = "account_form?accountId=$accountId"
     fun ruleDetail(ruleId: String) = "rule/$ruleId"
     fun ruleFormEdit(ruleId: String) = "rule_form?ruleId=$ruleId"
     fun ruleFormCreate() = "rule_form"
