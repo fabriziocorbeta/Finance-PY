@@ -76,8 +76,11 @@
               <% end %>
             </div>
 
-            <div class="ml-auto text-right grow h-10">
+            <div class="ml-auto text-right grow min-h-10">
               <%= tag.p format_money(account.balance_money), class: "text-sm font-medium text-primary whitespace-nowrap privacy-sensitive" %>
+              <% if (converted_label = converted_account_balance_label(account, family.currency)) %>
+                <%= tag.p converted_label, class: "text-[11px] font-normal text-secondary whitespace-nowrap privacy-sensitive" %>
+              <% end %>
               <%= turbo_frame_tag dom_id(account, :sparkline), src: sparkline_account_path(account), loading: "lazy", data: { controller: "turbo-frame-timeout", turbo_frame_timeout_timeout_value: 10000 } do %>
                 <div class="flex items-center w-8 h-4 ml-auto">
                   <div class="w-6 h-px bg-loader"></div>
@@ -102,6 +105,9 @@
 
               <div class="ml-auto text-right shrink-0">
                 <%= tag.p format_money(subaccount.balance_money, precision: 0), class: "text-xs font-medium text-amber-700 dark:text-amber-300 whitespace-nowrap privacy-sensitive" %>
+                <% if (converted_sub_label = converted_account_balance_label(subaccount, family.currency, precision: 0)) %>
+                  <%= tag.p converted_sub_label, class: "text-[11px] font-normal text-secondary whitespace-nowrap privacy-sensitive" %>
+                <% end %>
               </div>
             <% end %>
           <% end %>

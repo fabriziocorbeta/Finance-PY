@@ -143,6 +143,9 @@
 
                         <div class="w-24 shrink-0">
                           <p class="privacy-sensitive"><%= format_money(account.balance_money, precision: 0) %></p>
+                          <% if (converted_label = converted_account_balance_label(account, classification_group.currency, precision: 0)) %>
+                            <p class="text-xs font-normal text-secondary whitespace-nowrap privacy-sensitive"><%= converted_label %></p>
+                          <% end %>
                         </div>
                       </div>
                     </div>
@@ -172,6 +175,9 @@
 
                           <div class="w-24 shrink-0">
                             <p class="privacy-sensitive text-amber-700 dark:text-amber-300"><%= format_money(subaccount.balance_money, precision: 0) %></p>
+                            <% if (converted_sub_label = converted_account_balance_label(subaccount, classification_group.currency, precision: 0)) %>
+                              <p class="text-xs font-normal text-secondary whitespace-nowrap privacy-sensitive"><%= converted_sub_label %></p>
+                            <% end %>
                           </div>
                         </div>
                       </div>
