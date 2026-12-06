@@ -686,6 +686,10 @@ end
   test "new transaction currency select preserves both money-field and transaction-form actions" do
     get new_transaction_url
     assert_response :success
+    assert_select "[data-controller='money-field']" do |containers|
+      currencies = JSON.parse(containers.first["data-money-field-currencies-value"])
+      assert_equal({ "symbol" => "$", "step" => 0.01, "default_precision" => 2 }, currencies["USD"])
+    end
     assert_select "select[name='entry[currency]']" do |selects|
       data_action = selects.first["data-action"]
       assert_includes data_action, "change->money-field#handleCurrencyChange"

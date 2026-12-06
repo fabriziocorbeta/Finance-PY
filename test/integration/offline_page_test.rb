@@ -23,4 +23,12 @@ class OfflinePageTest < ActiveSupport::TestCase
     assert_includes html, 'lang="es"'
     assert_includes html, "Reintentar"
   end
+
+  test "service worker does not serve Turbo-Frame or form routes from SWR cache" do
+    worker = Rails.root.join("app/views/pwa/service-worker.js").read
+
+    assert_includes worker, "function isUncacheableFormRequest"
+    assert_includes worker, "request.headers.has('Turbo-Frame')"
+    assert_includes worker, "!isUncacheableFormRequest(event.request, url)"
+  end
 end
