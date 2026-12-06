@@ -11,6 +11,9 @@ interface AccountDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertAll(accounts: List<AccountEntity>)
 
+    @Query("DELETE FROM accounts WHERE id = :id")
+    suspend fun deleteById(id: String)
+
     @Query("DELETE FROM accounts WHERE id NOT IN (:ids)")
     suspend fun deleteAllExcept(ids: List<String>)
 

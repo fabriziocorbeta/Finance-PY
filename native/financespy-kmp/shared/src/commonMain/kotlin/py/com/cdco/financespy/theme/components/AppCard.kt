@@ -99,6 +99,18 @@ fun Modifier.liquidGlass(
     }
 }
 
+/**
+ * Opaque surface with the liquid-glass border and shadow for dialogs and bottom sheets,
+ * preventing background content from bleeding through modal text.
+ */
+fun Modifier.modalGlassSurface(
+    shape: Shape = RoundedCornerShape(28.dp)
+): Modifier = composed {
+    this
+        .background(FinancePyColors.container(), shape)
+        .liquidGlass(shape = shape, contrastBoost = 1f)
+}
+
 @Composable
 fun AppCard(
     modifier: Modifier = Modifier,

@@ -23,6 +23,11 @@ import py.com.cdco.financespy.api.dto.FamilyExportsEnvelope
 import py.com.cdco.financespy.api.dto.AccountDto
 import py.com.cdco.financespy.api.dto.CreateAccountBody
 import py.com.cdco.financespy.api.dto.CreateAccountRequest
+import py.com.cdco.financespy.api.dto.CreateValuationBody
+import py.com.cdco.financespy.api.dto.CreateValuationRequest
+import py.com.cdco.financespy.api.dto.UpdateAccountBody
+import py.com.cdco.financespy.api.dto.UpdateAccountRequest
+import py.com.cdco.financespy.api.dto.ValuationDto
 import py.com.cdco.financespy.api.dto.NavPreferencesDto
 import py.com.cdco.financespy.api.dto.UpayImportResponseDto
 import py.com.cdco.financespy.api.dto.UpayImportResultDto
@@ -168,6 +173,24 @@ open class FinancePyApi(private val http: HttpClient) {
         return http.post("/api/v1/accounts") {
             contentType(ContentType.Application.Json)
             setBody(CreateAccountRequest(account = body))
+        }.body()
+    }
+
+    open suspend fun updateAccount(id: String, body: UpdateAccountBody): AccountDto {
+        return http.patch("/api/v1/accounts/$id") {
+            contentType(ContentType.Application.Json)
+            setBody(UpdateAccountRequest(account = body))
+        }.body()
+    }
+
+    open suspend fun deleteAccount(id: String) {
+        http.delete("/api/v1/accounts/$id")
+    }
+
+    open suspend fun createValuation(body: CreateValuationBody): ValuationDto {
+        return http.post("/api/v1/valuations") {
+            contentType(ContentType.Application.Json)
+            setBody(CreateValuationRequest(valuation = body))
         }.body()
     }
 

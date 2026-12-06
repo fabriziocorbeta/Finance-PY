@@ -60,6 +60,7 @@ class PdfFakeAccountDao : AccountDao {
         AccountEntity(id = "acc1", name = "Test Account", balanceCents = 0, cashBalanceCents = 0, currency = "USD", classification = "asset", accountType = "depository", subtype = "checking", status = "active", updatedAt = "2025-01-01")
     ))
     override suspend fun upsertAll(accounts: List<AccountEntity>) {}
+    override suspend fun deleteById(id: String) {}
     override suspend fun deleteAllExcept(ids: List<String>) {}
 }
 

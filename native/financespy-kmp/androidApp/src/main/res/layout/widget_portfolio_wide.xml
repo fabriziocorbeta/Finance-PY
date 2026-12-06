@@ -24,7 +24,7 @@
                 android:layout_height="wrap_content"
                 android:letterSpacing="0.06"
                 android:text="PORTAFOLIO DE INVERSIONES"
-                android:textColor="#9CA3AF"
+                android:textColor="@color/widget_text_secondary"
                 android:textSize="10sp"
                 android:textStyle="bold" />
 
@@ -37,7 +37,7 @@
                 android:fontFeatureSettings="tnum"
                 android:maxLines="1"
                 android:text="₲ 0"
-                android:textColor="#F9FAFB"
+                android:textColor="@color/widget_text_primary"
                 android:textSize="18sp"
                 android:textStyle="bold" />
         </LinearLayout>
@@ -62,7 +62,7 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="10dp"
         android:text="Sin posiciones activas"
-        android:textColor="#9CA3AF"
+        android:textColor="@color/widget_text_secondary"
         android:textSize="12sp"
         android:visibility="gone" />
 
@@ -84,7 +84,7 @@
             android:ellipsize="end"
             android:maxLines="1"
             android:text="VOO"
-            android:textColor="#F9FAFB"
+            android:textColor="@color/widget_text_primary"
             android:textSize="12sp"
             android:textStyle="bold" />
 
@@ -95,7 +95,7 @@
             android:layout_marginEnd="8dp"
             android:fontFeatureSettings="tnum"
             android:text="₲ 0"
-            android:textColor="#F9FAFB"
+            android:textColor="@color/widget_text_primary"
             android:textSize="11sp"
             android:textStyle="bold" />
 
@@ -131,7 +131,7 @@
             android:ellipsize="end"
             android:maxLines="1"
             android:text="SPY"
-            android:textColor="#F9FAFB"
+            android:textColor="@color/widget_text_primary"
             android:textSize="12sp"
             android:textStyle="bold" />
 
@@ -142,7 +142,7 @@
             android:layout_marginEnd="8dp"
             android:fontFeatureSettings="tnum"
             android:text="₲ 0"
-            android:textColor="#F9FAFB"
+            android:textColor="@color/widget_text_primary"
             android:textSize="11sp"
             android:textStyle="bold" />
 
@@ -178,7 +178,7 @@
             android:ellipsize="end"
             android:maxLines="1"
             android:text="QQQ"
-            android:textColor="#F9FAFB"
+            android:textColor="@color/widget_text_primary"
             android:textSize="12sp"
             android:textStyle="bold" />
 
@@ -189,7 +189,7 @@
             android:layout_marginEnd="8dp"
             android:fontFeatureSettings="tnum"
             android:text="₲ 0"
-            android:textColor="#F9FAFB"
+            android:textColor="@color/widget_text_primary"
             android:textSize="11sp"
             android:textStyle="bold" />
 

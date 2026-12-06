@@ -32,7 +32,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
@@ -43,7 +47,7 @@ import py.com.cdco.financespy.theme.components.AppButton
 import py.com.cdco.financespy.theme.components.AppCard
 import py.com.cdco.financespy.theme.components.AppTextField
 import py.com.cdco.financespy.theme.components.ButtonVariant
-import py.com.cdco.financespy.theme.components.liquidGlass
+import py.com.cdco.financespy.theme.components.modalGlassSurface
 import py.com.cdco.financespy.utils.formatMoney
 import py.com.cdco.financespy.theme.components.AppBottomNavOverlayClearance
 
@@ -376,12 +380,15 @@ private fun PledgeDialog(
     val selectedAccount = accounts.find { it.id == selectedAccountId }
 
     AlertDialog(
-        modifier = Modifier.liquidGlass(RoundedCornerShape(28.dp)),
+        modifier = Modifier.modalGlassSurface(RoundedCornerShape(28.dp)),
         containerColor = Color.Transparent,
         onDismissRequest = onDismiss,
         title = { Text("Agregar compromiso", color = FinancePyColors.textPrimary()) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
                 Column {
                     Text(
                         text = "Cuenta de aporte",
@@ -426,7 +433,9 @@ private fun PledgeDialog(
                 AppTextField(
                     value = amount,
                     onValueChange = onAmountChange,
-                    label = "Importe"
+                    label = "Importe",
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    singleLine = true
                 )
 
                 error?.let {

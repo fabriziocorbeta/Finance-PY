@@ -41,7 +41,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -404,6 +406,10 @@ private fun ConditionRow(
                         value = condition.value,
                         onValueChange = onValueChange,
                         label = if (selectedFilter.type == "number") "Valor numérico" else "Valor de la condición",
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = if (selectedFilter.type == "number") KeyboardType.Decimal else KeyboardType.Text
+                        ),
+                        singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
                 }

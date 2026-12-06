@@ -30,7 +30,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -38,7 +42,7 @@ import androidx.compose.ui.unit.dp
 import py.com.cdco.financespy.api.dto.FleetVehicleDto
 import py.com.cdco.financespy.theme.FinancePyColors
 import py.com.cdco.financespy.theme.components.AppBottomNavOverlayClearance
-import py.com.cdco.financespy.theme.components.liquidGlass
+import py.com.cdco.financespy.theme.components.modalGlassSurface
 
 @Composable
 fun FleetListScreen(
@@ -235,12 +239,15 @@ private fun AddVehicleDialog(
     var notes by remember { mutableStateOf("") }
 
     AlertDialog(
-        modifier = Modifier.liquidGlass(RoundedCornerShape(28.dp)),
+        modifier = Modifier.modalGlassSurface(RoundedCornerShape(28.dp)),
         containerColor = Color.Transparent,
         onDismissRequest = onDismiss,
         title = { Text("Nuevo Vehículo", color = FinancePyColors.textPrimary()) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
                 OutlinedTextField(
                     value = plate,
                     onValueChange = { plate = it },
@@ -263,6 +270,8 @@ private fun AddVehicleDialog(
                     value = yearText,
                     onValueChange = { yearText = it },
                     label = { Text("Año (opcional)") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
                 OutlinedTextField(

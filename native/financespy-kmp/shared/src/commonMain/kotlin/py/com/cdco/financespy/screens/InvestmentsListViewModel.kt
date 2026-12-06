@@ -18,6 +18,7 @@ import py.com.cdco.financespy.api.dto.PortfolioHoldingDto
 import py.com.cdco.financespy.sync.OfflineCache
 import py.com.cdco.financespy.sync.OfflineCacheKeys
 import py.com.cdco.financespy.sync.OfflineStore
+import kotlin.math.roundToLong
 
 data class AggregatedHolding(
     val securityId: String,
@@ -37,6 +38,7 @@ data class InvestmentsListState(
     val error: String? = null,
     val marketError: String? = null,
     val investmentAccounts: List<AccountDto> = emptyList(),
+    val convertedBalanceCentsByAccountId: Map<String, Long> = emptyMap(),
     val holdingsBySecurity: List<AggregatedHolding> = emptyList(),
     val totalPortfolioValueCents: Long = 0,
     val currency: String = "PYG",
@@ -122,10 +124,23 @@ class InvestmentsListViewModel(
         val totalPortfolioValueCents = investmentSummary?.portfolio_value_cents
             ?: bySecurity.sumOf { h -> h.amountCents }
 
+        val convertedBalanceCentsByAccountId = dashboard?.balance_sheet?.classification_groups
+            ?.flatMap { it.account_groups }
+            ?.flatMap { it.accounts }
+            ?.mapNotNull { acc ->
+                val cents = acc.converted_balance_cents ?: acc.converted_balance?.let {
+                    if (currency.equals("PYG", ignoreCase = true)) it.roundToLong() else (it * 100.0).roundToLong()
+                }
+                cents?.let { acc.id to it }
+            }
+            ?.toMap()
+            ?: emptyMap()
+
         _state.update {
             it.copy(
                 isLoading = false,
                 investmentAccounts = investmentAccounts,
+                convertedBalanceCentsByAccountId = convertedBalanceCentsByAccountId,
                 holdingsBySecurity = bySecurity,
                 totalPortfolioValueCents = totalPortfolioValueCents,
                 currency = currency

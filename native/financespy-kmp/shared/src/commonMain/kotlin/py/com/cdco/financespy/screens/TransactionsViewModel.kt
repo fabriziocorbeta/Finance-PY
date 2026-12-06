@@ -18,6 +18,7 @@ import py.com.cdco.financespy.api.dto.TransactionsResponse
 import py.com.cdco.financespy.api.dto.AccountRefDto
 import py.com.cdco.financespy.api.dto.CategoryRefDto
 import py.com.cdco.financespy.api.dto.MerchantRefDto
+import py.com.cdco.financespy.api.dto.TransferInfoDto
 import py.com.cdco.financespy.db.AccountDao
 import py.com.cdco.financespy.db.EntryDao
 import py.com.cdco.financespy.db.TransactionDao
@@ -107,9 +108,10 @@ class TransactionsViewModel(
             try {
                 val page = if (resetPage) 1 else _uiState.value.currentPage
                 val response = fetchPage(page)
+                val combined = (if (page == 1) pendingRows() else emptyList()) + response.transactions
                 _uiState.value = _uiState.value.copy(
                     isLoading = false,
-                    transactions = (if (page == 1) pendingRows() else emptyList()) + response.transactions,
+                    transactions = deduplicateTransfers(combined, _uiState.value.selectedAccountId),
                     currentPage = page,
                     hasMorePages = page < response.pagination.total_pages,
                     isOffline = false
@@ -142,7 +144,10 @@ class TransactionsViewModel(
                 val response = fetchPage(nextPage)
                 _uiState.value = _uiState.value.copy(
                     isLoadingMore = false,
-                    transactions = _uiState.value.transactions + response.transactions,
+                    transactions = deduplicateTransfers(
+                        _uiState.value.transactions + response.transactions,
+                        _uiState.value.selectedAccountId
+                    ),
                     currentPage = nextPage,
                     hasMorePages = nextPage < response.pagination.total_pages
                 )
@@ -252,6 +257,9 @@ class TransactionsViewModel(
         val deleted = outbox?.pendingItems?.value.orEmpty()
             .filter { it.kind == "transaction_delete" && !it.failed }.map { it.payload }.toSet()
         val st = _uiState.value
+        val entriesByTransferId = entries
+            .filter { !it.transferId.isNullOrBlank() }
+            .groupBy { it.transferId!! }
         val rows = entries.asSequence()
             .filter { it.entryableType == "Transaction" && it.id !in deleted }
             .filter { st.selectedAccountId == null || it.accountId == st.selectedAccountId }
@@ -269,6 +277,14 @@ class TransactionsViewModel(
             .map { e ->
                 val t = txs[e.id]
                 val acc = accounts[e.accountId]
+                val transferDto = e.transferId?.let { tid ->
+                    val otherEntry = entriesByTransferId[tid]?.firstOrNull { it.id != e.id }
+                    val otherAcc = otherEntry?.let { accounts[it.accountId] }
+                    TransferInfoDto(
+                        id = tid,
+                        other_account = otherAcc?.let { AccountRefDto(it.id, it.name, it.accountType) }
+                    )
+                }
                 TransactionListItemDto(
                     id = e.id, date = e.date, amount_cents = abs(e.amountCents), signed_amount_cents = e.amountCents,
                     currency = e.currency, name = e.name,
@@ -276,11 +292,24 @@ class TransactionsViewModel(
                     account = AccountRefDto(e.accountId, acc?.name ?: "", acc?.accountType ?: ""),
                     category = t?.categoryId?.let { CategoryRefDto(it, t.categoryName ?: "", "", "") },
                     merchant = t?.merchantId?.let { MerchantRefDto(it, t.merchantName ?: "") },
+                    transfer = transferDto,
                     created_at = e.updatedAt, updated_at = e.updatedAt
                 )
             }
             .toList()
-        return pendingRows() + rows
+        return deduplicateTransfers(pendingRows() + rows, st.selectedAccountId)
+    }
+
+    private fun deduplicateTransfers(
+        items: List<TransactionListItemDto>,
+        selectedAccountId: String?
+    ): List<TransactionListItemDto> {
+        if (selectedAccountId != null) return items
+        val seenTransferIds = HashSet<String>()
+        return items.filter { item ->
+            val transferId = item.transfer?.id
+            transferId.isNullOrBlank() || seenTransferIds.add(transferId)
+        }
     }
 
     fun refresh() {

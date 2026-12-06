@@ -357,6 +357,7 @@ class UiVariantVisualCaptureTest {
     private val dummyAccountDao = object : AccountDao {
         override fun observeAll(): Flow<List<AccountEntity>> = flowOf(emptyList())
         override suspend fun upsertAll(accounts: List<AccountEntity>) {}
+        override suspend fun deleteById(id: String) {}
         override suspend fun deleteAllExcept(ids: List<String>) {}
     }
 
@@ -713,6 +714,7 @@ class UiVariantVisualCaptureTest {
         return true
     }
 
+    @OptIn(org.jetbrains.compose.resources.ExperimentalResourceApi::class)
     private fun renderScreenToBitmap(
         variant: UiVariant,
         content: @Composable () -> Unit
@@ -723,8 +725,13 @@ class UiVariantVisualCaptureTest {
 
         val composeView = ComposeView(activity).apply {
             setContent {
-                FinancePyTheme(uiVariant = variant) {
-                    content()
+                androidx.compose.runtime.CompositionLocalProvider(
+                    androidx.compose.ui.platform.LocalInspectionMode provides true
+                ) {
+                    org.jetbrains.compose.resources.PreviewContextConfigurationEffect()
+                    FinancePyTheme(uiVariant = variant) {
+                        content()
+                    }
                 }
             }
         }

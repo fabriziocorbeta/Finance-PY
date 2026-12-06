@@ -19,7 +19,7 @@ import androidx.compose.ui.unit.dp
 import py.com.cdco.financespy.theme.FinancePyColors
 import py.com.cdco.financespy.theme.components.InvoicePhotoSectionCard
 import py.com.cdco.financespy.theme.components.ZoomableInvoicePhotoDialog
-import py.com.cdco.financespy.theme.components.liquidGlass
+import py.com.cdco.financespy.theme.components.modalGlassSurface
 import py.com.cdco.financespy.utils.decodeByteArrayToImageBitmap
 import py.com.cdco.financespy.utils.formatMoney
 
@@ -321,7 +321,7 @@ fun PurchaseOrderDetailScreen(
 
     if (showDeletePhotoDialog) {
         AlertDialog(
-            modifier = Modifier.liquidGlass(RoundedCornerShape(28.dp)),
+            modifier = Modifier.modalGlassSurface(RoundedCornerShape(28.dp)),
             containerColor = Color.Transparent,
             onDismissRequest = { showDeletePhotoDialog = false },
             title = { Text("Eliminar factura") },
@@ -346,7 +346,7 @@ fun PurchaseOrderDetailScreen(
 
     if (showDeleteOrderDialog) {
         AlertDialog(
-            modifier = Modifier.liquidGlass(RoundedCornerShape(28.dp)),
+            modifier = Modifier.modalGlassSurface(RoundedCornerShape(28.dp)),
             containerColor = Color.Transparent,
             onDismissRequest = { showDeleteOrderDialog = false },
             title = { Text("Eliminar Borrador") },
@@ -371,7 +371,7 @@ fun PurchaseOrderDetailScreen(
 
     if (showReceiveDialog) {
         AlertDialog(
-            modifier = Modifier.liquidGlass(RoundedCornerShape(28.dp)),
+            modifier = Modifier.modalGlassSurface(RoundedCornerShape(28.dp)),
             containerColor = Color.Transparent,
             onDismissRequest = { showReceiveDialog = false },
             title = { Text("Recibir Orden de Compra") },
@@ -396,7 +396,7 @@ fun PurchaseOrderDetailScreen(
 
     if (showCancelDialog) {
         AlertDialog(
-            modifier = Modifier.liquidGlass(RoundedCornerShape(28.dp)),
+            modifier = Modifier.modalGlassSurface(RoundedCornerShape(28.dp)),
             containerColor = Color.Transparent,
             onDismissRequest = { showCancelDialog = false },
             title = { Text("Cancelar Orden de Compra") },

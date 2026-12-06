@@ -13,8 +13,8 @@ description: >-
 - No correr `bin/rails test` o `bundle` en local (`Gemfile` requiere Ruby `3.4.7`); validar sintaxis con `ruby -c <archivo.rb>` y delegar la suite completa a GitHub Actions mediante PR.
 - Para compilar e instalar la APK Android (`native/financespy-kmp`) en el celular conectado por USB (`R5GL11MGS2H`), exportar siempre:
   ```zsh
-  export JAVA_HOME="/Volumes/Hitachi 1/01 - Proyectos /tools/jdk/jdk-17.0.21.1+2/Contents/Home"
-  export ANDROID_HOME="/Volumes/Hitachi 1/01 - Proyectos /tools/android-sdk"
+  export JAVA_HOME="/Users/mac/Desktop/01 Finance/01 - Proyectos /tools/jdk/jdk-17.0.21.1+2/Contents/Home"
+  export ANDROID_HOME="/Users/mac/Desktop/01 Finance/01 - Proyectos /tools/android-sdk"
   export PATH="$JAVA_HOME/bin:$ANDROID_HOME/platform-tools:$PATH"
   cd "native/financespy-kmp" && ./gradlew :androidApp:assembleDebug && adb install -r "androidApp/build/outputs/apk/debug/androidApp-debug.apk"
   ```
@@ -66,3 +66,7 @@ ssh -o BatchMode=yes fabrizio@100.105.31.71 'docker exec financespy-postgres-1 s
 - **No bloquear búsquedas por `crumb`:** No invocar `check_rate_limit!` en endpoints `query2` sin autenticación (`search_securities`, `fetch_news`, `fetch_quote_and_series`), ya que un `429` en `/v1/test/getcrumb` (`query1`) bloquearía todo el proveedor durante 10 minutos.
 - **Fallback garantizado:** `Security.providers` debe incluir siempre `Provider::YahooFinance.new`, `search_securities` debe hacer fallback a `/v8/finance/chart` si `/v1/finance/search` viene vacío, y `MarketTrackerService` debe calcular `open_price` y `avg_volume` desde las velas OHLC cuando `/v10/finance/quoteSummary` no esté disponible.
 - **Circuit breaker `429` + Fallback CNBC / CoinGecko:** `fetch_chart_with_fallback` activa un cooldown corto de `90s` (`CHART_RATE_LIMIT_COOLDOWN`) ante `429` para pasar de inmediato al fallback sin quemar `5–8s` por ticker. En `Provider::YahooFinance::Fallbacks`, índices (`^GSPC`, `^IXIC`, `^DJI`, `^VIX`), futuros (`GC=F`, `CL=F`) y FX (`PYG=X`) usan CNBC (`CNBC_QUOTE_URL` + `CNBC_BARS_BASE_URL`), los activos `*-USD` usan CoinGecko y Nasdaq se limita a tickers US (`us_equity_ticker?`). Los activos `offline?` omiten llamadas externas en `MarketTrackerService#market_overview`.
+- **Inversiones en Panel vs. pestaña Inversiones (`offline` + RLS):**
+  - En `financespy-postgres-1`, la BD se llama `${POSTGRES_DB:-$POSTGRES_USER}` (no `financespy_production`).
+  - Si un `Security` queda con `offline: true`, ni `MarketTrackerService` (pestaña **Inversiones**) ni `ImportMarketDataJob` (tabla `holdings`) actualizan su precio.
+  - El widget **Inicio > Panel** (`app/views/pages/dashboard/_investment_summary.html.erb`) lee de `holdings` (BD), no de `MarketTrackerService`: al reactivar un `Security` en producción, ejecutar `Security::Price::Importer` + `Balance::Materializer` (seteando `SELECT set_config('app.current_family_id', '<family_id>', false)` en `rails runner` por RLS) para que el Panel muestre el valor y rentabilidad actualizados.

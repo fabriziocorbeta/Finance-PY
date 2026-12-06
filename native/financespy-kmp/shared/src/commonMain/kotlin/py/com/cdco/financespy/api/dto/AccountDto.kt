@@ -18,7 +18,12 @@ data class AccountDto(
     val status: String,
     val updated_at: String,
     val card_identifier: String? = null,
-    val institution_name: String? = null
+    val institution_name: String? = null,
+    val institution_domain: String? = null,
+    val linked_account_id: String? = null,
+    val is_scheduled_savings: Boolean = false,
+    val frozen_balance: Double = 0.0,
+    val frozen_balance_cents: Long = 0L
 )
 
 @Serializable
@@ -55,6 +60,7 @@ data class CreateAccountBody(
     val balance: Double,
     val currency: String,
     val institution_name: String? = null,
+    val linked_account_id: String? = null,
     val notes: String? = null,
     val accountable_attributes: CreateAccountAccountableAttributes? = null
 )
@@ -62,4 +68,44 @@ data class CreateAccountBody(
 @Serializable
 data class CreateAccountRequest(
     val account: CreateAccountBody
+)
+
+@Serializable
+data class UpdateAccountBody(
+    val name: String? = null,
+    val balance: Double? = null,
+    val currency: String? = null,
+    val institution_name: String? = null,
+    val linked_account_id: String? = null,
+    val notes: String? = null,
+    val is_active: Boolean? = null,
+    val accountable_attributes: CreateAccountAccountableAttributes? = null
+)
+
+@Serializable
+data class UpdateAccountRequest(
+    val account: UpdateAccountBody
+)
+
+@Serializable
+data class CreateValuationBody(
+    val account_id: String,
+    val amount: Double,
+    val date: String,
+    val notes: String? = null,
+    val upsert: Boolean = true
+)
+
+@Serializable
+data class CreateValuationRequest(
+    val valuation: CreateValuationBody
+)
+
+@Serializable
+data class ValuationDto(
+    val id: String,
+    val date: String,
+    val amount: String? = null,
+    val currency: String? = null,
+    val notes: String? = null
 )

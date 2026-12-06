@@ -151,7 +151,7 @@ fun App(
     fleetListViewModelFactory: () -> FleetListViewModel,
     fleetVehicleDetailViewModelFactory: (String) -> FleetVehicleDetailViewModel,
     accountDetailViewModelFactory: (String) -> AccountDetailViewModel,
-    accountFormViewModelFactory: () -> AccountFormViewModel,
+    accountFormViewModelFactory: (String?) -> AccountFormViewModel,
     settingsViewModelFactory: () -> SettingsViewModel,
     isBiometricLockEnabled: Boolean = false,
     onToggleBiometricLock: ((Boolean) -> Unit)? = null,
@@ -341,7 +341,7 @@ fun App(
                                 viewModel = remember { dashboardViewModelFactory() },
                                 onAccountClick = { accountId -> navController.navigate(Routes.accountDetail(accountId)) },
                                 onSettingsClick = { navController.navigate(Routes.SETTINGS) },
-                                onAddAccount = { navController.navigate(Routes.ACCOUNT_FORM) }
+                                onAddAccount = { navController.navigate(Routes.accountFormCreate()) }
                             )
                         }
                         composable(Routes.SETTINGS) {
@@ -450,12 +450,16 @@ fun App(
                             val accountId = entry.arguments?.getString("accountId") ?: return@composable
                             AccountDetailScreen(
                                 viewModel = remember(accountId) { accountDetailViewModelFactory(accountId) },
-                                onImportStatement = { navController.navigate(Routes.PDF_STATEMENT_IMPORT) }
+                                onImportStatement = { navController.navigate(Routes.PDF_STATEMENT_IMPORT) },
+                                onEditAccount = { id -> navController.navigate(Routes.accountFormEdit(id)) },
+                                onAccountDeleted = { navController.popBackStack() },
+                                onAccountClick = { id -> navController.navigate(Routes.accountDetail(id)) }
                             )
                         }
-                        composable(Routes.ACCOUNT_FORM) {
+                        composable(Routes.ACCOUNT_FORM) { entry ->
+                            val accountId = entry.arguments?.getString("accountId")
                             AccountFormScreen(
-                                viewModel = remember { accountFormViewModelFactory() },
+                                viewModel = remember(accountId) { accountFormViewModelFactory(accountId) },
                                 onSaved = { navController.popBackStack() },
                                 onCancel = { navController.popBackStack() }
                             )

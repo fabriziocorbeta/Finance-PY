@@ -14,7 +14,7 @@
         android:ellipsize="end"
         android:maxLines="1"
         android:text="Presupuesto Total"
-        android:textColor="#F9FAFB"
+        android:textColor="@color/widget_text_primary"
         android:textSize="11sp"
         android:textStyle="bold" />
 
@@ -42,7 +42,7 @@
                 android:layout_height="wrap_content"
                 android:fontFeatureSettings="tnum"
                 android:text="0%"
-                android:textColor="#F9FAFB"
+                android:textColor="@color/widget_text_primary"
                 android:textSize="18sp"
                 android:textStyle="bold" />
 
@@ -54,7 +54,7 @@
                 android:fontFeatureSettings="tnum"
                 android:maxLines="1"
                 android:text="de Gs. 0"
-                android:textColor="#9CA3AF"
+                android:textColor="@color/widget_text_secondary"
                 android:textSize="8sp" />
         </LinearLayout>
     </FrameLayout>
@@ -68,7 +68,7 @@
         android:fontFeatureSettings="tnum"
         android:maxLines="1"
         android:text="Gs. 0"
-        android:textColor="#F9FAFB"
+        android:textColor="@color/widget_text_primary"
         android:textSize="13sp"
         android:textStyle="bold" />
 
@@ -84,7 +84,7 @@
         android:paddingHorizontal="6dp"
         android:paddingVertical="2dp"
         android:text="Restante: Gs. 0"
-        android:textColor="#D1D5DB"
+        android:textColor="@color/widget_text_pill"
         android:textSize="8.5sp" />
 
 </LinearLayout>

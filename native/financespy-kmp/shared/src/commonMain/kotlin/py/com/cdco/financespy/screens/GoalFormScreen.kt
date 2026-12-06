@@ -28,7 +28,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
@@ -71,6 +73,8 @@ fun GoalFormScreen(
             value = state.targetAmount,
             onValueChange = viewModel::updateTargetAmount,
             label = "Monto objetivo (ej. 10000)",
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+            singleLine = true,
             modifier = Modifier.fillMaxWidth()
         )
 
@@ -214,6 +218,8 @@ fun GoalFormScreen(
                                         value = allocatedAmount,
                                         onValueChange = { viewModel.updateAllocation(account.id, it) },
                                         label = "Monto asignado (vacío = cuenta completa)",
+                                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                        singleLine = true,
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .padding(start = 16.dp, top = 4.dp)

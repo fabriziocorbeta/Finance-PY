@@ -74,11 +74,11 @@ bin/rubocop app/controllers/dashboard/widgets_controller.rb app/components/dashb
 
 ## 3. Cómo compilar e instalar en el celular (Entorno local)
 
-Las herramientas locales en esta Mac están en `/Volumes/Hitachi 1/01 - Proyectos /tools/`:
+Las herramientas locales en esta Mac están en `/Users/mac/Desktop/01 Finance/01 - Proyectos /tools/`:
 
 ```bash
-export JAVA_HOME="/Volumes/Hitachi 1/01 - Proyectos /tools/jdk/jdk-17.0.21+9/Contents/Home"
-export ANDROID_HOME="/Volumes/Hitachi 1/01 - Proyectos /tools/android-sdk"
+export JAVA_HOME="/Users/mac/Desktop/01 Finance/01 - Proyectos /tools/jdk/jdk-17.0.21+9/Contents/Home"
+export ANDROID_HOME="/Users/mac/Desktop/01 Finance/01 - Proyectos /tools/android-sdk"
 export PATH="$JAVA_HOME/bin:$ANDROID_HOME/platform-tools:$PATH"
 
 # Verificar celular conectado

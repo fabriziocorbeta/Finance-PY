@@ -27,7 +27,8 @@ internal data class WidgetMovementItem(
     val amount: Double,
     val currency: String,
     val iconType: String,
-    val isIncome: Boolean = false
+    val isIncome: Boolean = false,
+    val isTransfer: Boolean = false
 )
 
 internal data class WidgetSnapshot(
@@ -237,24 +238,40 @@ internal object WidgetDataLoader {
                         val catName = catObj?.optString("name", "")?.trim().orEmpty()
                         val merchantName = tx.optJSONObject("merchant")?.optString("name", "")?.trim().orEmpty()
                         val accountName = tx.optJSONObject("account")?.optString("name", "")?.trim().orEmpty()
+                        val transferObj = tx.optJSONObject("transfer")
+                        val isTransfer = transferObj != null
+                        val otherAccountName = transferObj?.optJSONObject("other_account")?.optString("name", "")?.trim().orEmpty()
                         val classification = tx.optString("classification", "").lowercase()
                         val signedCents = tx.optLong("signed_amount_cents", 0L)
-                        val isIncome = classification == "income" || signedCents > 0L
+                        val isIncome = !isTransfer && (classification == "income" || signedCents > 0L)
+                        val isOutflow = classification == "expense" || signedCents < 0L
 
                         val title = when {
+                            isTransfer -> txName.ifEmpty { "Transferencia" }
                             catName.isNotEmpty() -> catName
                             merchantName.isNotEmpty() -> merchantName
                             txName.isNotEmpty() -> txName
                             isIncome -> "Acreditación"
                             else -> "Movimiento"
                         }
-                        val subtitle = when {
-                            txName.isNotEmpty() && txName != title -> txName
-                            merchantName.isNotEmpty() && merchantName != title -> merchantName
-                            accountName.isNotEmpty() -> accountName
-                            txName.isNotEmpty() -> txName
-                            catName.isNotEmpty() -> catName
-                            else -> title
+                        val subtitle = if (isTransfer) {
+                            val fromAcc = if (isOutflow) accountName else otherAccountName
+                            val toAcc = if (isOutflow) otherAccountName else accountName
+                            when {
+                                fromAcc.isNotEmpty() && toAcc.isNotEmpty() -> "$fromAcc → $toAcc"
+                                accountName.isNotEmpty() -> accountName
+                                otherAccountName.isNotEmpty() -> otherAccountName
+                                else -> "Entre cuentas"
+                            }
+                        } else {
+                            when {
+                                txName.isNotEmpty() && txName != title -> txName
+                                merchantName.isNotEmpty() && merchantName != title -> merchantName
+                                accountName.isNotEmpty() -> accountName
+                                txName.isNotEmpty() -> txName
+                                catName.isNotEmpty() -> catName
+                                else -> title
+                            }
                         }
                         val txCurrRaw = tx.optString("currency", outflowsCurrency)
                         val txCurr = if (txCurrRaw.isBlank()) outflowsCurrency else txCurrRaw
@@ -271,8 +288,13 @@ internal object WidgetDataLoader {
                                 dateLabel = formatShortDateLabel(dateStr, periodLabel),
                                 amount = txAmount,
                                 currency = txCurr,
-                                iconType = if (isIncome) "income" else inferIconType(title, subtitle),
-                                isIncome = isIncome
+                                iconType = when {
+                                    isTransfer -> "transfer"
+                                    isIncome -> "income"
+                                    else -> inferIconType(title, subtitle)
+                                },
+                                isIncome = isIncome,
+                                isTransfer = isTransfer
                             )
                         )
                     }

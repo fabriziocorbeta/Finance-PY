@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
@@ -37,7 +38,9 @@ fun AppTextField(
     value: String,
     onValueChange: (String) -> Unit,
     label: String,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
+    singleLine: Boolean = false
 ) {
     val variant = LocalUiVariant.current
     val metrics = LocalFinancePyMetrics.current
@@ -47,6 +50,8 @@ fun AppTextField(
         onValueChange = onValueChange,
         label = { Text(label) },
         modifier = modifier,
+        keyboardOptions = keyboardOptions,
+        singleLine = singleLine,
         shape = RoundedCornerShape(metrics.textFieldCornerRadius),
         colors = when (variant) {
             UiVariant.MATERIAL3 -> TextFieldDefaults.colors(

@@ -8,9 +8,12 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import py.com.cdco.financespy.screens.components.BankLogoBadge
+import py.com.cdco.financespy.screens.components.BankLogoCatalog
 import py.com.cdco.financespy.theme.FinancePyColors
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -25,7 +28,12 @@ fun AccountFormScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Nueva Cuenta", style = MaterialTheme.typography.titleLarge) },
+                title = {
+                    Text(
+                        if (viewModel.isEditMode) "Editar Cuenta" else "Nueva Cuenta",
+                        style = MaterialTheme.typography.titleLarge
+                    )
+                },
                 navigationIcon = {
                     IconButton(onClick = onCancel) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Volver")
@@ -57,15 +65,20 @@ fun AccountFormScreen(
 
             var typeExpanded by remember { mutableStateOf(false) }
             ExposedDropdownMenuBox(
-                expanded = typeExpanded,
-                onExpandedChange = { typeExpanded = !typeExpanded }
+                expanded = typeExpanded && !viewModel.isEditMode,
+                onExpandedChange = { if (!viewModel.isEditMode) typeExpanded = !typeExpanded }
             ) {
                 OutlinedTextField(
                     value = state.accountableType.label,
                     onValueChange = {},
                     readOnly = true,
+                    enabled = !viewModel.isEditMode,
                     label = { Text("Tipo de cuenta") },
-                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = typeExpanded) },
+                    trailingIcon = {
+                        if (!viewModel.isEditMode) {
+                            ExposedDropdownMenuDefaults.TrailingIcon(expanded = typeExpanded)
+                        }
+                    },
                     modifier = Modifier.menuAnchor(MenuAnchorType.PrimaryNotEditable).fillMaxWidth()
                 )
                 ExposedDropdownMenu(
@@ -99,8 +112,8 @@ fun AccountFormScreen(
                 OutlinedTextField(
                     value = state.balance,
                     onValueChange = { viewModel.updateBalance(it) },
-                    label = { Text("Saldo inicial") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    label = { Text(if (viewModel.isEditMode) "Saldo actual" else "Saldo inicial") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     modifier = Modifier.weight(1f),
                     singleLine = true
                 )
@@ -134,7 +147,7 @@ fun AccountFormScreen(
                             value = state.availableCredit,
                             onValueChange = { viewModel.updateAvailableCredit(it) },
                             label = { Text("Crédito disponible") },
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                             modifier = Modifier.weight(1f),
                             singleLine = true
                         )
@@ -142,7 +155,7 @@ fun AccountFormScreen(
                             value = state.apr,
                             onValueChange = { viewModel.updateApr(it) },
                             label = { Text("TEA (%)") },
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                             modifier = Modifier.weight(1f),
                             singleLine = true
                         )
@@ -186,7 +199,7 @@ fun AccountFormScreen(
                             value = state.interestRate,
                             onValueChange = { viewModel.updateInterestRate(it) },
                             label = { Text("Tasa de interés (%)") },
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                             modifier = Modifier.weight(1f),
                             singleLine = true
                         )
@@ -200,16 +213,99 @@ fun AccountFormScreen(
                         )
                     }
                 }
-                AccountableTypeOption.INVESTMENT -> {
-                    OutlinedTextField(
-                        value = state.investmentSubtype,
-                        onValueChange = { viewModel.updateInvestmentSubtype(it) },
-                        label = { Text("Subtipo (opcional)") },
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = true
+                AccountableTypeOption.DEPOSITORY -> {
+                    val depositoryOptions = listOf(
+                        "" to "Estándar (Cuenta bancaria / Efectivo)",
+                        "checking" to "Cuenta corriente",
+                        "savings" to "Caja de ahorro",
+                        "scheduled_savings" to "Ahorro Programado"
+                    )
+                    var subExpanded by remember { mutableStateOf(false) }
+                    val selectedSubLabel = depositoryOptions.firstOrNull {
+                        it.first == state.depositorySubtype
+                    }?.second ?: state.depositorySubtype.ifBlank { "Estándar (Cuenta bancaria / Efectivo)" }
+
+                    ExposedDropdownMenuBox(
+                        expanded = subExpanded,
+                        onExpandedChange = { subExpanded = !subExpanded }
+                    ) {
+                        OutlinedTextField(
+                            value = selectedSubLabel,
+                            onValueChange = {},
+                            readOnly = true,
+                            label = { Text("Subtipo (opcional)") },
+                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = subExpanded) },
+                            modifier = Modifier.menuAnchor(MenuAnchorType.PrimaryNotEditable).fillMaxWidth()
+                        )
+                        ExposedDropdownMenu(
+                            expanded = subExpanded,
+                            onDismissRequest = { subExpanded = false }
+                        ) {
+                            depositoryOptions.forEach { (code, label) ->
+                                DropdownMenuItem(
+                                    text = { Text(label) },
+                                    onClick = {
+                                        viewModel.updateDepositorySubtype(code)
+                                        subExpanded = false
+                                    }
+                                )
+                            }
+                        }
+                    }
+
+                    LinkedBankAccountDropdown(
+                        selectedId = state.linkedAccountId,
+                        availableBankAccounts = state.availableBankAccounts,
+                        onSelect = { viewModel.updateLinkedAccountId(it) }
                     )
                 }
-                else -> { /* Depository, Crypto y OtherAsset no tienen campos extra en este form */ }
+                AccountableTypeOption.INVESTMENT -> {
+                    val investmentOptions = listOf(
+                        "" to "Inversión estándar",
+                        "scheduled_savings" to "Ahorro Programado",
+                        "brokerage" to "Casa de bolsa / Fondo mutuo",
+                        "cda" to "CDA / Plazo fijo"
+                    )
+                    var invSubExpanded by remember { mutableStateOf(false) }
+                    val selectedInvLabel = investmentOptions.firstOrNull {
+                        it.first == state.investmentSubtype
+                    }?.second ?: state.investmentSubtype.ifBlank { "Inversión estándar" }
+
+                    ExposedDropdownMenuBox(
+                        expanded = invSubExpanded,
+                        onExpandedChange = { invSubExpanded = !invSubExpanded }
+                    ) {
+                        OutlinedTextField(
+                            value = selectedInvLabel,
+                            onValueChange = {},
+                            readOnly = true,
+                            label = { Text("Subtipo (opcional)") },
+                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = invSubExpanded) },
+                            modifier = Modifier.menuAnchor(MenuAnchorType.PrimaryNotEditable).fillMaxWidth()
+                        )
+                        ExposedDropdownMenu(
+                            expanded = invSubExpanded,
+                            onDismissRequest = { invSubExpanded = false }
+                        ) {
+                            investmentOptions.forEach { (code, label) ->
+                                DropdownMenuItem(
+                                    text = { Text(label) },
+                                    onClick = {
+                                        viewModel.updateInvestmentSubtype(code)
+                                        invSubExpanded = false
+                                    }
+                                )
+                            }
+                        }
+                    }
+
+                    LinkedBankAccountDropdown(
+                        selectedId = state.linkedAccountId,
+                        availableBankAccounts = state.availableBankAccounts,
+                        onSelect = { viewModel.updateLinkedAccountId(it) }
+                    )
+                }
+                else -> { /* Crypto y OtherAsset no tienen campos extra en este form */ }
             }
 
             OutlinedTextField(
@@ -230,8 +326,68 @@ fun AccountFormScreen(
                 if (state.isSaving) {
                     CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
                 } else {
-                    Text("Crear Cuenta")
+                    Text(if (viewModel.isEditMode) "Guardar cambios" else "Crear Cuenta")
                 }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun LinkedBankAccountDropdown(
+    selectedId: String?,
+    availableBankAccounts: List<py.com.cdco.financespy.db.AccountEntity>,
+    onSelect: (String?) -> Unit
+) {
+    if (availableBankAccounts.isEmpty()) return
+
+    var expanded by remember { mutableStateOf(false) }
+    val selected = availableBankAccounts.firstOrNull { it.id == selectedId }
+    ExposedDropdownMenuBox(
+        expanded = expanded,
+        onExpandedChange = { expanded = !expanded }
+    ) {
+        OutlinedTextField(
+            value = selected?.name ?: "Sin vincular (disponible)",
+            onValueChange = {},
+            readOnly = true,
+            label = { Text("Cuenta bancaria vinculada (Ahorro Programado)") },
+            supportingText = {
+                Text("Si vinculás un banco, el saldo se muestra como congelado dentro de esa entidad.")
+            },
+            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
+            modifier = Modifier.menuAnchor(MenuAnchorType.PrimaryNotEditable).fillMaxWidth()
+        )
+        ExposedDropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false }
+        ) {
+            DropdownMenuItem(
+                text = { Text("Sin vincular") },
+                onClick = {
+                    onSelect(null)
+                    expanded = false
+                }
+            )
+            availableBankAccounts.forEach { bank ->
+                DropdownMenuItem(
+                    leadingIcon = {
+                        val bankEntry = BankLogoCatalog.resolveForAccount(bank)
+                        BankLogoBadge(
+                            label = bank.name,
+                            bankEntry = bankEntry,
+                            fallbackColor = bankEntry?.accentColor ?: FinancePyColors.buttonBgPrimary(),
+                            size = 24.dp,
+                            cornerRadius = 6.dp
+                        )
+                    },
+                    text = { Text("${bank.name} (${bank.currency})") },
+                    onClick = {
+                        onSelect(bank.id)
+                        expanded = false
+                    }
+                )
             }
         }
     }

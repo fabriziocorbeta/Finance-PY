@@ -142,10 +142,10 @@ internal fun extractRecentExpensesFromApiResponse(responseBody: String): String?
     val movements = mutableListOf<JSONObject>()
     for (i in 0 until txArray.length()) {
         val tx = txArray.optJSONObject(i) ?: continue
-        if (tx.optJSONObject("transfer") != null) continue
+        val hasTransfer = tx.optJSONObject("transfer") != null
         val classification = tx.optString("classification", "").lowercase()
         val signedCents = tx.optLong("signed_amount_cents", 0L)
-        if (classification == "expense" || classification == "income" || signedCents != 0L) {
+        if (hasTransfer || classification == "expense" || classification == "income" || signedCents != 0L) {
             movements.add(tx)
         }
     }
@@ -153,8 +153,12 @@ internal fun extractRecentExpensesFromApiResponse(responseBody: String): String?
         val createdAt = tx.optString("created_at", "")
         if (createdAt.isNotBlank()) createdAt else tx.optString("date", "")
     }
+    val seenTransferIds = HashSet<String>()
     val result = JSONArray()
-    for (tx in movements.take(MAX_CACHED_RECENT_TRANSACTIONS)) {
+    for (tx in movements) {
+        if (result.length() >= MAX_CACHED_RECENT_TRANSACTIONS) break
+        val transferId = tx.optJSONObject("transfer")?.optString("id", "").orEmpty()
+        if (transferId.isNotEmpty() && !seenTransferIds.add(transferId)) continue
         result.put(tx)
     }
     return result.toString()

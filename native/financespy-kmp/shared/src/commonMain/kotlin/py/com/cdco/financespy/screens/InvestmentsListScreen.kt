@@ -49,7 +49,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.KeyboardType
+import py.com.cdco.financespy.theme.components.modalGlassSurface
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -230,7 +234,12 @@ fun InvestmentsListScreen(
                         }
 
                         items(state.investmentAccounts, key = { it.id }) { account ->
-                            InvestmentAccountRow(account = account, onClick = { onAccountClick(account.id) })
+                            InvestmentAccountRow(
+                                account = account,
+                                convertedBalanceCents = state.convertedBalanceCentsByAccountId[account.id],
+                                familyCurrency = state.currency,
+                                onClick = { onAccountClick(account.id) }
+                            )
                         }
 
                         if (state.holdingsBySecurity.isNotEmpty()) {
@@ -948,14 +957,19 @@ private fun PortfolioSummaryHeaderCard(
 }
 
 @Composable
-private fun InvestmentAccountRow(account: AccountDto, onClick: () -> Unit) {
+private fun InvestmentAccountRow(
+    account: AccountDto,
+    convertedBalanceCents: Long? = null,
+    familyCurrency: String = account.currency,
+    onClick: () -> Unit
+) {
     AppCard(modifier = Modifier.fillMaxWidth().clickable { onClick() }) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(16.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Column {
+            Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
                 Text(
                     text = account.name,
                     style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
@@ -969,11 +983,20 @@ private fun InvestmentAccountRow(account: AccountDto, onClick: () -> Unit) {
                     )
                 }
             }
-            Text(
-                text = formatMoney(account.balance_cents, account.currency),
-                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
-                color = FinancePyColors.textPrimary()
-            )
+            Column(horizontalAlignment = Alignment.End) {
+                Text(
+                    text = formatMoney(account.balance_cents, account.currency),
+                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
+                    color = FinancePyColors.textPrimary()
+                )
+                if (convertedBalanceCents != null && !account.currency.equals(familyCurrency, ignoreCase = true)) {
+                    Text(
+                        text = "≈ ${formatMoney(convertedBalanceCents, familyCurrency)}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = FinancePyColors.textSecondary()
+                    )
+                }
+            }
         }
     }
 }
@@ -1110,10 +1133,15 @@ private fun RecordTradeDialog(
     }
 
     AlertDialog(
+        modifier = Modifier.modalGlassSurface(RoundedCornerShape(28.dp)),
+        containerColor = Color.Transparent,
         onDismissRequest = onDismiss,
         title = { Text("Registrar posición", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
                 if (liveQuote != null && liveQuote.current_price != null && liveQuote.ticker.equals(ticker.trim(), ignoreCase = true)) {
                     val pct = liveQuote.change_percent
                     val pctColor = if ((pct ?: 0.0) >= 0.0) Color(0xFF16A34A) else Color(0xFFE11D48)
@@ -1193,6 +1221,7 @@ private fun RecordTradeDialog(
                         onValueChange = { qty = it },
                         label = { Text("Acciones / Fracc.") },
                         placeholder = { Text("0.0085") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         singleLine = true,
                         modifier = Modifier.weight(1f)
                     )
@@ -1204,6 +1233,7 @@ private fun RecordTradeDialog(
                         },
                         label = { Text("Precio") },
                         placeholder = { Text("682.93") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         singleLine = true,
                         modifier = Modifier.weight(1f)
                     )

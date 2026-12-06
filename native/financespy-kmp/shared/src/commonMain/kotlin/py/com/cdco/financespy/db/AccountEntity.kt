@@ -19,5 +19,9 @@ data class AccountEntity(
     // una notificación del banco a esta cuenta: el nombre lo elige el usuario
     // y varias tarjetas del mismo emisor lo comparten.
     val cardIdentifier: String? = null,
-    val institutionName: String? = null
+    val institutionName: String? = null,
+    val institutionDomain: String? = null,
+    val linkedAccountId: String? = null,
+    val isScheduledSavings: Boolean = false,
+    val frozenBalanceCents: Long = 0L
 )

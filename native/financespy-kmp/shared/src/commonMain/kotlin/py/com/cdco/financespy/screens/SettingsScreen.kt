@@ -56,7 +56,7 @@ import py.com.cdco.financespy.theme.components.AppCard
 import py.com.cdco.financespy.theme.components.ButtonVariant
 import py.com.cdco.financespy.theme.components.AppBottomNavOverlayClearance
 import py.com.cdco.financespy.theme.components.AppSegmentedControl
-import py.com.cdco.financespy.theme.components.liquidGlass
+import py.com.cdco.financespy.theme.components.modalGlassSurface
 
 @Composable
 fun SettingsScreen(
@@ -92,7 +92,7 @@ fun SettingsScreen(
 
     if (showLogoutDialog) {
         AlertDialog(
-            modifier = Modifier.liquidGlass(RoundedCornerShape(28.dp)),
+            modifier = Modifier.modalGlassSurface(RoundedCornerShape(28.dp)),
             onDismissRequest = { showLogoutDialog = false },
             title = {
                 Text(
@@ -144,7 +144,7 @@ fun SettingsScreen(
 
     if (showPendingOutboxWarning) {
         AlertDialog(
-            modifier = Modifier.liquidGlass(RoundedCornerShape(28.dp)),
+            modifier = Modifier.modalGlassSurface(RoundedCornerShape(28.dp)),
             onDismissRequest = { showPendingOutboxWarning = false },
             title = {
                 Text(
