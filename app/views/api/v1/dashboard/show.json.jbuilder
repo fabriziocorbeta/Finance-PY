@@ -75,6 +75,9 @@ json.balance_sheet do
         json.balance account.balance_money.amount.to_f
         json.balance_cents money_cents.call(account.balance_money)
         json.currency account.currency
+        converted_money = Money.new(account.converted_balance, @currency)
+        json.converted_balance converted_money.amount.to_f
+        json.converted_balance_cents money_cents.call(converted_money)
       end
     end
   end
