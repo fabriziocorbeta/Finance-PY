@@ -94,6 +94,23 @@ class PagesControllerTest < ActionDispatch::IntegrationTest
     assert_select "#balance-sheet", text: /Congelado · Banco ITAU/
   end
 
+  test "dashboard and sidebar show converted family-currency equivalent for foreign-currency accounts" do
+    @family.update!(currency: "PYG")
+    ExchangeRate.create!(from_currency: "USD", to_currency: "PYG", date: Date.current, rate: 6300)
+    @family.accounts.create!(
+      owner: @user,
+      name: "Takenos",
+      balance: 58.21,
+      currency: "USD",
+      accountable: Investment.new
+    )
+
+    get root_path
+    assert_response :ok
+    assert_select "#balance-sheet", text: /≈/
+    assert_select "#account-sidebar-tabs", text: /≈/
+  end
+
   test "changelog" do
     VCR.use_cassette("git_repository_provider/fetch_latest_release_notes") do
       get changelog_path
