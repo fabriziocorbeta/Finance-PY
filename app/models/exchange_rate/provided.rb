@@ -12,6 +12,8 @@ module ExchangeRate::Provided
     NEAREST_RATE_LOOKBACK_DAYS = 5
 
     def find_or_fetch_rate(from:, to:, date: Date.current, cache: true)
+      return ExchangeRate.new(from_currency: from, to_currency: to, date: date, rate: BigDecimal("1")) if from == to
+
       rate = find_by(from_currency: from, to_currency: to, date: date)
       return rate if rate.present?
 
@@ -20,43 +22,27 @@ module ExchangeRate::Provided
       # (e.g. Friday for a Saturday request) and save it under that date, so
       # subsequent requests for the weekend date always miss the exact lookup
       # and trigger redundant API calls.
-      nearest = where(from_currency: from, to_currency: to)
-                  .where(date: (date - NEAREST_RATE_LOOKBACK_DAYS)..date)
-                  .order(date: :desc)
-                  .first
+      nearest = find_cached_rate_within_lookback(from: from, to: to, date: date)
       return nearest if nearest.present?
 
-      return nil unless provider.present? # No provider configured (some self-hosted apps)
+      fetched = fetch_from_providers(from: from, to: to, date: date, cache: cache)
+      return fetched if fetched.present?
 
-      response = provider.fetch_exchange_rate(from: from, to: to, date: date)
-
-      return nil unless response.success? # Provider error
-
-      rate = response.data
-      begin
-        ExchangeRate.find_or_create_by!(
-          from_currency: rate.from,
-          to_currency: rate.to,
-          date: rate.date
-        ) do |exchange_rate|
-          exchange_rate.rate = rate.rate
-        end if cache
-      rescue ActiveRecord::RecordNotUnique
-        # Race condition: another process inserted between our SELECT and INSERT
-        # Retry by finding the existing record
-        ExchangeRate.find_by!(
-          from_currency: rate.from,
-          to_currency: rate.to,
-          date: rate.date
-        ) if cache
-      end
-      rate
+      # Last-resort DB fallback when live providers are unavailable or rate-limited:
+      # reuse the most recent stored rate (direct or inverse) instead of falling
+      # back to a 1:1 rate and misreporting foreign currency totals.
+      find_latest_stored_rate(from: from, to: to, date: date)
     end
 
     # Batch-fetches exchange rates for multiple source currencies.
     # Returns a hash mapping each currency to its numeric rate, defaulting to 1 when unavailable.
     def rates_for(currencies, to:, date: Date.current)
       currencies.uniq.each_with_object({}) do |currency, map|
+        if currency == to
+          map[currency] = 1
+          next
+        end
+
         rate = find_or_fetch_rate(from: currency, to: to, date: date)
         if rate.nil?
           Rails.logger.warn("No exchange rate found for #{currency}/#{to} on #{date}, using 1")
@@ -67,9 +53,16 @@ module ExchangeRate::Provided
       end
     end
 
+    def fallback_providers_for(primary)
+      return [] if Rails.env.test?
+
+      Provider::Registry.for_concept(:exchange_rates).providers.reject { |p| p.class == primary&.class }
+    end
+
     # @return [Integer] The number of exchange rates synced
     def import_provider_rates(from:, to:, start_date:, end_date:, clear_cache: false)
-      unless provider.present?
+      active_provider = provider || fallback_providers_for(nil).first
+      unless active_provider.present?
         Rails.logger.warn("No provider configured for ExchangeRate.import_provider_rates")
         return 0
       end
@@ -93,7 +86,7 @@ module ExchangeRate::Provided
 
       begin
         ExchangeRate::Importer.new(
-          exchange_rate_provider: provider,
+          exchange_rate_provider: active_provider,
           from: from,
           to: to,
           start_date: start_date,
@@ -106,5 +99,79 @@ module ExchangeRate::Provided
         Rails.cache.delete(lock_key) if Rails.cache.read(lock_key) == lock_token
       end
     end
+
+    private
+      def find_cached_rate_within_lookback(from:, to:, date:)
+        lookback_range = (date - NEAREST_RATE_LOOKBACK_DAYS)..date
+
+        direct = where(from_currency: from, to_currency: to)
+                   .where(date: lookback_range)
+                   .where("rate > 0")
+                   .order(date: :desc)
+                   .first
+        return direct if direct.present?
+
+        inverse = where(from_currency: to, to_currency: from)
+                    .where(date: lookback_range)
+                    .where("rate > 0")
+                    .order(date: :desc)
+                    .first
+        invert_exchange_rate(inverse, from: from, to: to)
+      end
+
+      def find_latest_stored_rate(from:, to:, date:)
+        direct = where(from_currency: from, to_currency: to).where("date <= ? AND rate > 0", date).order(date: :desc).first ||
+                 where(from_currency: from, to_currency: to).where("date > ? AND rate > 0", date).order(date: :asc).first
+        return direct if direct.present?
+
+        inverse = where(from_currency: to, to_currency: from).where("date <= ? AND rate > 0", date).order(date: :desc).first ||
+                  where(from_currency: to, to_currency: from).where("date > ? AND rate > 0", date).order(date: :asc).first
+        invert_exchange_rate(inverse, from: from, to: to)
+      end
+
+      def invert_exchange_rate(inverse, from:, to:)
+        return nil unless inverse&.rate&.positive?
+
+        ExchangeRate.new(
+          from_currency: from,
+          to_currency: to,
+          date: inverse.date,
+          rate: (BigDecimal("1") / inverse.rate.to_d).round(12)
+        )
+      end
+
+      def fetch_from_providers(from:, to:, date:, cache:)
+        primary = provider
+        candidates = [ primary, *fallback_providers_for(primary) ].compact
+
+        candidates.each do |candidate|
+          response = candidate.fetch_exchange_rate(from: from, to: to, date: date)
+          next unless response&.success? && response.data&.rate.to_f.positive?
+
+          rate = response.data
+          persist_fetched_rate(rate) if cache
+          return rate
+        rescue StandardError => e
+          Rails.logger.warn("Exchange rate provider #{candidate.class.name} failed for #{from}/#{to}: #{e.message}")
+        end
+
+        nil
+      end
+
+      def persist_fetched_rate(rate)
+        ExchangeRate.find_or_create_by!(
+          from_currency: rate.from,
+          to_currency: rate.to,
+          date: rate.date
+        ) do |exchange_rate|
+          exchange_rate.rate = rate.rate
+        end
+      rescue ActiveRecord::RecordNotUnique
+        ExchangeRate.find_by!(
+          from_currency: rate.from,
+          to_currency: rate.to,
+          date: rate.date
+        )
+      end
   end
 end

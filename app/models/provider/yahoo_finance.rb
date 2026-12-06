@@ -220,9 +220,18 @@ class Provider::YahooFinance < Provider
         if cached_result = get_cached_result(cache_key)
           cached_result
         else
-          # Try both direct and inverse currency pairs
-          rates = fetch_currency_pair_data(from, to, start_date, end_date) ||
-                  fetch_inverse_currency_pair_data(from, to, start_date, end_date)
+          # Try direct, inverse, and CNBC FX fallback pairs
+          rate_limit_error = nil
+          rates = begin
+            fetch_currency_pair_data(from, to, start_date, end_date).presence ||
+              fetch_inverse_currency_pair_data(from, to, start_date, end_date).presence
+          rescue RateLimitError => e
+            rate_limit_error = e
+            nil
+          end
+
+          rates ||= fallback_exchange_rates(from, to, start_date, end_date).presence
+          raise rate_limit_error if rates.blank? && rate_limit_error
 
           raise Error, "No chart data found for currency pair #{from}/#{to}" unless rates&.any?
 
@@ -1141,7 +1150,7 @@ class Provider::YahooFinance < Provider
         end
 
         results.sort_by(&:date)
-      rescue Faraday::Error, JSON::ParserError => e
+      rescue AuthenticationError, Faraday::Error, JSON::ParserError
         nil
       end
     end

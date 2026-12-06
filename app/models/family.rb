@@ -394,6 +394,13 @@ class Family < ApplicationRecord
     end
   end
 
+  def exchange_rates_cache_version
+    @exchange_rates_cache_version ||= begin
+      ts, cnt = ExchangeRate.pick(Arel.sql("MAX(exchange_rates.updated_at), COUNT(*)"))
+      "#{Date.current.iso8601}-#{ts.present? ? ts.to_i : 0}-#{cnt.to_i}"
+    end
+  end
+
   def self_hoster?
     Rails.application.config.app_mode.self_hosted?
   end

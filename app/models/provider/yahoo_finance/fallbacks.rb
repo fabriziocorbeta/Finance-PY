@@ -37,6 +37,9 @@ module Provider::YahooFinance::Fallbacks
   }.freeze
 
   CNBC_DEFAULT_BATCH_SYMBOLS = %w[.SPX .IXIC .DJI .VIX @GC.1 @CL.1 PYG=].freeze
+  CNBC_FX_DIRECT_PAIRS = {
+    %w[USD PYG] => "PYG="
+  }.freeze
   CNBC_BATCH_MUTEX = Mutex.new
 
   SP500_FALLBACK_SECURITIES = [
@@ -48,6 +51,41 @@ module Provider::YahooFinance::Fallbacks
   ].freeze
 
   private
+    def fallback_exchange_rates(from, to, start_date, end_date)
+      direct_sym = CNBC_FX_DIRECT_PAIRS[[ from, to ]]
+      inverse_sym = CNBC_FX_DIRECT_PAIRS[[ to, from ]]
+      cnbc_sym = direct_sym || inverse_sym
+      return nil unless cnbc_sym
+
+      rates_by_date = {}
+      cnbc_bars(cnbc_sym, start_date, end_date).each do |bar|
+        val = bar[:close].to_d
+        next unless val.positive?
+
+        rates_by_date[bar[:date]] = direct_sym ? val.to_f : (BigDecimal("1") / val).round(12)
+      end
+
+      if end_date >= Date.current
+        live_val = cnbc_live_quote_for(cnbc_sym)&.dig(:last)&.to_d
+        if live_val&.positive?
+          rates_by_date[Date.current] = direct_sym ? live_val.to_f : (BigDecimal("1") / live_val).round(12)
+        end
+      end
+
+      return nil if rates_by_date.empty?
+
+      rates_by_date.sort_by(&:first).map do |d, rate_val|
+        Provider::ExchangeRateConcept::Rate.new(
+          date: d,
+          from: from,
+          to: to,
+          rate: rate_val
+        )
+      end
+    rescue StandardError
+      nil
+    end
+
     def fallback_search_securities(clean_symbol)
       return [] if clean_symbol.blank? || clean_symbol.length > 20 || !clean_symbol.match?(/\A[A-Z0-9.\-&\s^]+\z/)
 

@@ -710,4 +710,25 @@ class Provider::YahooFinanceTest < ActiveSupport::TestCase
     result = @provider.send(:deduplicate_dual_listings, securities)
     assert_equal securities, result
   end
+
+  test "fetch_exchange_rates falls back to CNBC for USD/PYG when Yahoo Finance is rate-limited" do
+    @provider.stubs(:fetch_chart_with_fallback).raises(Provider::YahooFinance::RateLimitError, "429")
+    @provider.stubs(:cnbc_bars).with("PYG=", Date.current - 5.days, Date.current).returns([
+      { date: Date.current - 2.days, close: 6310.0 }
+    ])
+    @provider.stubs(:cnbc_live_quote_for).with("PYG=").returns({ last: 6297.64 })
+
+    response = @provider.fetch_exchange_rates(
+      from: "USD",
+      to: "PYG",
+      start_date: Date.current - 5.days,
+      end_date: Date.current
+    )
+
+    assert response.success?
+    assert_equal 2, response.data.size
+    assert_equal 6297.64, response.data.last.rate
+    assert_equal "USD", response.data.last.from
+    assert_equal "PYG", response.data.last.to
+  end
 end

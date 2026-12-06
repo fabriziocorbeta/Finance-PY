@@ -95,4 +95,54 @@ class ExchangeRateTest < ActiveSupport::TestCase
     result = ExchangeRate.find_or_fetch_rate(from: "USD", to: "JPY", date: Date.current)
     assert_equal 155.0, result.rate
   end
+
+  test "reuses inverse cached rate within lookback window instead of calling provider" do
+    yesterday = 1.day.ago.to_date
+    ExchangeRate.create!(from_currency: "PYG", to_currency: "USD", date: yesterday, rate: BigDecimal("0.00015625"))
+
+    @provider.expects(:fetch_exchange_rate).never
+
+    result = ExchangeRate.find_or_fetch_rate(from: "USD", to: "PYG", date: Date.current)
+    assert_not_nil result
+    assert_in_delta 6400.0, result.rate.to_f, 0.01
+    assert_equal yesterday, result.date
+  end
+
+  test "falls back to latest stored rate outside lookback window when provider fails" do
+    old_date = (ExchangeRate::NEAREST_RATE_LOOKBACK_DAYS + 5).days.ago.to_date
+    ExchangeRate.create!(from_currency: "USD", to_currency: "PYG", date: old_date, rate: 6350.0)
+
+    provider_response = provider_error_response(StandardError.new("Provider down"))
+    @provider.expects(:fetch_exchange_rate).returns(provider_response)
+
+    rates = ExchangeRate.rates_for([ "USD" ], to: "PYG", date: Date.current)
+    assert_equal 6350.0, rates["USD"].to_f
+  end
+
+  test "falls back to latest inverse stored rate outside lookback window when provider fails" do
+    old_date = (ExchangeRate::NEAREST_RATE_LOOKBACK_DAYS + 5).days.ago.to_date
+    ExchangeRate.create!(from_currency: "PYG", to_currency: "USD", date: old_date, rate: BigDecimal("0.00015625"))
+
+    provider_response = provider_error_response(StandardError.new("Provider down"))
+    @provider.expects(:fetch_exchange_rate).returns(provider_response)
+
+    rates = ExchangeRate.rates_for([ "USD" ], to: "PYG", date: Date.current)
+    assert_in_delta 6400.0, rates["USD"].to_f, 0.01
+  end
+
+  test "uses fallback provider when primary provider fails" do
+    ExchangeRate.delete_all
+
+    fallback_provider = mock
+    ExchangeRate.stubs(:fallback_providers_for).with(@provider).returns([ fallback_provider ])
+
+    @provider.expects(:fetch_exchange_rate).returns(provider_error_response(StandardError.new("Primary down")))
+    fallback_provider.expects(:fetch_exchange_rate).returns(
+      provider_success_response(OpenStruct.new(from: "USD", to: "PYG", date: Date.current, rate: 6300.0))
+    )
+
+    result = ExchangeRate.find_or_fetch_rate(from: "USD", to: "PYG", date: Date.current, cache: true)
+    assert_equal 6300.0, result.rate
+    assert_equal 6300.0, ExchangeRate.find_by!(from_currency: "USD", to_currency: "PYG", date: Date.current).rate
+  end
 end
