@@ -93,6 +93,19 @@ class BalanceSheetTest < ActiveSupport::TestCase
     assert_nil asset_groups.find { |ag| ag.key == "investment" }
   end
 
+  test "converts foreign investment balance using stored historical rate when provider is unavailable" do
+    pyg_family = Family.create!(name: "Paraguay", currency: "PYG")
+    old_date = (ExchangeRate::NEAREST_RATE_LOOKBACK_DAYS + 4).days.ago.to_date
+    ExchangeRate.create!(from_currency: "USD", to_currency: "PYG", date: old_date, rate: 6300)
+    ExchangeRate.stubs(:provider).returns(nil)
+
+    pyg_family.accounts.create!(name: "Takenos", balance: 58.21, currency: "USD", accountable: Investment.new)
+
+    investment_group = BalanceSheet.new(pyg_family).assets.account_groups.find { |ag| ag.key == "investment" }
+    assert_not_nil investment_group
+    assert_in_delta 58.21 * 6300, investment_group.total.to_f, 1.0
+  end
+
   private
     def create_account(attributes = {})
       account = @family.accounts.create! name: "Test", currency: "USD", **attributes
