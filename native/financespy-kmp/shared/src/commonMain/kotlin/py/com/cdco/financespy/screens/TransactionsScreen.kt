@@ -84,7 +84,8 @@ import py.com.cdco.financespy.utils.formatMoney
 fun TransactionsScreen(
     viewModel: TransactionsViewModel,
     onTransactionClick: (String) -> Unit,
-    onCreateClick: () -> Unit
+    onCreateClick: () -> Unit,
+    showCreateFab: Boolean = true
 ) {
     val variant = LocalUiVariant.current
     val state by viewModel.uiState.collectAsState()
@@ -233,16 +234,18 @@ fun TransactionsScreen(
                     }
                 }
 
-                val isDark = isSystemInDarkTheme()
-                FloatingActionButton(
-                    onClick = onCreateClick,
-                    modifier = Modifier
-                        .align(Alignment.BottomEnd)
-                        .padding(bottom = AppBottomNavOverlayClearance, end = 16.dp, top = 16.dp, start = 16.dp),
-                    containerColor = FinancePyColors.buttonBgPrimary(),
-                    contentColor = if (isDark) FinancePyColors.Black else FinancePyColors.White
-                ) {
-                    Text(text = "+", style = MaterialTheme.typography.headlineSmall)
+                if (showCreateFab) {
+                    val isDark = isSystemInDarkTheme()
+                    FloatingActionButton(
+                        onClick = onCreateClick,
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .padding(bottom = AppBottomNavOverlayClearance, end = 16.dp, top = 16.dp, start = 16.dp),
+                        containerColor = FinancePyColors.buttonBgPrimary(),
+                        contentColor = if (isDark) FinancePyColors.Black else FinancePyColors.White
+                    ) {
+                        Text(text = "+", style = MaterialTheme.typography.headlineSmall)
+                    }
                 }
             }
         }

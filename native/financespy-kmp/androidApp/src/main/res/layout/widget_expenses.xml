@@ -72,19 +72,40 @@
         android:textSize="13sp"
         android:textStyle="bold" />
 
-    <TextView
-        android:id="@+id/widget_budget_remaining_pill"
+    <LinearLayout
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_marginTop="3dp"
-        android:background="@drawable/widget_meta_pill"
-        android:ellipsize="end"
-        android:fontFeatureSettings="tnum"
-        android:maxLines="1"
-        android:paddingHorizontal="6dp"
-        android:paddingVertical="2dp"
-        android:text="Restante: Gs. 0"
-        android:textColor="@color/widget_text_pill"
-        android:textSize="8.5sp" />
+        android:layout_marginTop="4dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <TextView
+            android:id="@+id/widget_budget_remaining_pill"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:background="@drawable/widget_meta_pill"
+            android:ellipsize="end"
+            android:fontFeatureSettings="tnum"
+            android:maxLines="1"
+            android:paddingHorizontal="6dp"
+            android:paddingVertical="2dp"
+            android:text="Restante: Gs. 0"
+            android:textColor="@color/widget_text_pill"
+            android:textSize="8sp" />
+
+        <TextView
+            android:id="@+id/widget_scan_invoice_btn"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="4dp"
+            android:background="@drawable/widget_pill_green"
+            android:maxLines="1"
+            android:paddingHorizontal="6dp"
+            android:paddingVertical="2dp"
+            android:text="+ Factura"
+            android:textColor="#FFFFFF"
+            android:textSize="8sp"
+            android:textStyle="bold" />
+    </LinearLayout>
 
 </LinearLayout>

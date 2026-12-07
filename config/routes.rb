@@ -573,6 +573,10 @@ Rails.application.routes.draw do
 
       resources :android_purchases, only: [ :create ]
       resources :transactions, only: [ :index, :show, :create, :update, :destroy ] do
+        collection do
+          post :analyze_invoice
+          post :parse_text
+        end
         member do
           get :invoice_photo
           post :upload_invoice_photo, path: "invoice_photo"

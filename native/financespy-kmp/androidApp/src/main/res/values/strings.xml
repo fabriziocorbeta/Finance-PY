@@ -1,3 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="shortcut_scan_invoice_short">Escanear factura</string>
+    <string name="shortcut_scan_invoice_long">Cargar gasto con foto de factura</string>
+    <string name="shortcut_quick_text_short">Gasto rápido IA</string>
+    <string name="shortcut_quick_text_long">Escribir varios gastos con IA</string>
 </resources>

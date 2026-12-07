@@ -11,6 +11,7 @@ import py.com.cdco.financespy.api.dto.CreateTransactionBody
 import py.com.cdco.financespy.api.dto.FleetVehicleDto
 import py.com.cdco.financespy.api.dto.InvoicePhotoDto
 import py.com.cdco.financespy.api.dto.MerchantDto
+import py.com.cdco.financespy.api.dto.QuickCaptureDraft
 import py.com.cdco.financespy.api.dto.TagDto
 import py.com.cdco.financespy.api.dto.TransactionFuelLogLineRequestDto
 import py.com.cdco.financespy.api.dto.TransactionFuelLogRequestDto
@@ -36,6 +37,7 @@ data class FuelLogFormLineState(
 data class TransactionFormState(
     val isLoading: Boolean = false,
     val isSaving: Boolean = false,
+    val isAnalyzingInvoice: Boolean = false,
     val error: String? = null,
     val accountId: String? = null,
     val date: String = currentIsoDate(),
@@ -75,7 +77,8 @@ class TransactionFormViewModel(
     private val transactionId: String?,
     private val outbox: OfflineOutbox? = null,
     private val entryDao: EntryDao? = null,
-    private val transactionDao: TransactionDao? = null
+    private val transactionDao: TransactionDao? = null,
+    initialDraft: QuickCaptureDraft? = null
 ) {
     // Edit prefilled from the local copy: notes/tags are unknown there, so an
     // offline edit must not send them (it would wipe them on the server).
@@ -87,6 +90,9 @@ class TransactionFormViewModel(
     val state: StateFlow<TransactionFormState> = _state
 
     init {
+        if (transactionId == null && initialDraft != null) {
+            applyQuickDraft(initialDraft)
+        }
         scope.launch {
             val accounts = outbox?.cachedList("accounts", AccountDto.serializer()) { api.fetchAllAccounts() } ?: runCatching { api.fetchAllAccounts() }.getOrDefault(emptyList())
             _state.value = _state.value.copy(accounts = accounts)
@@ -289,6 +295,70 @@ class TransactionFormViewModel(
             hasNewInvoicePhoto = true,
             removeExistingInvoicePhoto = false
         )
+    }
+
+    fun applyQuickDraft(draft: QuickCaptureDraft) {
+        val current = _state.value
+        val mappedFuelLines = draft.suggestedFuelLog?.lines?.map { line ->
+            FuelLogFormLineState(
+                fuelType = line.fuel_type.ifBlank { "nafta" },
+                brand = line.brand.orEmpty(),
+                litersText = if (line.liters > 0.0) line.liters.toString() else "",
+                costText = if (line.cost > 0.0) QuickCaptureViewModel.formatEditableAmount(line.cost, "PYG") else ""
+            )
+        }?.takeIf { it.isNotEmpty() }
+
+        _state.value = current.copy(
+            accountId = draft.accountId ?: current.accountId,
+            name = draft.name.ifBlank { current.name },
+            amountText = draft.amountText.ifBlank { current.amountText },
+            nature = draft.nature,
+            date = draft.date.ifBlank { current.date },
+            categoryId = draft.categoryId ?: current.categoryId,
+            merchantId = draft.merchantId ?: current.merchantId,
+            notes = draft.notes.ifBlank { current.notes },
+            isFuelLogEnabled = mappedFuelLines != null || current.isFuelLogEnabled,
+            fuelLogVehicleId = draft.suggestedFuelLog?.fleet_vehicle_id ?: current.fuelLogVehicleId,
+            fuelLogLines = mappedFuelLines ?: current.fuelLogLines,
+            invoicePhotoBytes = draft.invoicePhotoBytes ?: current.invoicePhotoBytes,
+            invoicePhotoName = draft.invoicePhotoName ?: current.invoicePhotoName,
+            invoicePhotoContentType = draft.invoicePhotoContentType ?: current.invoicePhotoContentType,
+            hasNewInvoicePhoto = draft.invoicePhotoBytes != null || current.hasNewInvoicePhoto
+        )
+    }
+
+    fun analyzeAttachedInvoiceWithAi() {
+        val s = _state.value
+        val bytes = s.invoicePhotoBytes ?: return
+        val fileName = s.invoicePhotoName ?: "factura.jpg"
+        val contentType = s.invoicePhotoContentType ?: "image/jpeg"
+
+        scope.launch {
+            _state.value = s.copy(isAnalyzingInvoice = true, error = null)
+            runCatching {
+                api.analyzeInvoicePhoto(bytes, fileName, contentType)
+            }.onSuccess { res ->
+                val sug = res.suggestion
+                val current = _state.value
+                val formattedAmt = QuickCaptureViewModel.formatEditableAmount(sug.amount, sug.currency)
+                _state.value = current.copy(
+                    isAnalyzingInvoice = false,
+                    accountId = current.accountId ?: sug.suggested_account?.id,
+                    name = current.name.ifBlank { sug.name },
+                    amountText = current.amountText.ifBlank { formattedAmt },
+                    nature = if (sug.nature == "income") "income" else "expense",
+                    date = sug.date.ifBlank { current.date },
+                    categoryId = current.categoryId ?: sug.suggested_category?.id,
+                    merchantId = current.merchantId ?: sug.suggested_merchant?.id,
+                    notes = current.notes.ifBlank { sug.notes.orEmpty() }
+                )
+            }.onFailure { e ->
+                _state.value = _state.value.copy(
+                    isAnalyzingInvoice = false,
+                    error = e.message ?: "No se pudo leer la factura con IA"
+                )
+            }
+        }
     }
 
     fun clearInvoicePhoto() {

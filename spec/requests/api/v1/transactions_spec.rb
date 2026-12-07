@@ -469,4 +469,145 @@ RSpec.describe 'API V1 Transactions', type: :request do
       end
     end
   end
+
+  path '/api/v1/transactions/analyze_invoice' do
+    post 'Analyze an invoice/receipt photo or PDF with AI before creating a transaction' do
+      tags 'Transactions'
+      security [ { apiKeyAuth: [] } ]
+      consumes 'multipart/form-data'
+      produces 'application/json'
+      parameter name: :invoice_photo, in: :formData, type: :file, required: true,
+                description: 'Invoice or receipt file (JPEG, PNG, GIF, WebP or PDF up to 10MB)'
+
+      let(:invoice_photo) do
+        Rack::Test::UploadedFile.new(
+          Rails.root.join('test/fixtures/files/receipt.jpg'),
+          'image/jpeg'
+        )
+      end
+
+      response '200', 'invoice analyzed and transaction fields suggested' do
+        schema '$ref' => '#/components/schemas/InvoiceAnalysisResponse'
+        before do
+          fake_provider = Object.new
+          fake_provider.define_singleton_method(:analyze_invoice) do |**|
+            Provider::Response.new(
+              success?: true,
+              data: {
+                merchant: 'Whole Foods',
+                legal_name: 'Whole Foods Market Inc.',
+                commercial_name: 'Whole Foods',
+                date: Date.current.strftime('%Y-%m-%d'),
+                amount: 75.50,
+                currency: 'USD',
+                invoice_number: '001-001-0001234',
+                tax_id: '80012345-6',
+                line_items: [],
+                payment_method: 'card',
+                direction: 'expense',
+                summary: 'Grocery receipt'
+              },
+              error: nil
+            )
+          end
+          allow(Provider::Registry).to receive(:get_provider).with(:openai).and_return(fake_provider)
+          allow(UsageQuota).to receive(:llm_quota_exceeded?).and_return(false)
+        end
+        run_test!
+      end
+
+      response '401', 'unauthorized' do
+        schema '$ref' => '#/components/schemas/ErrorResponse'
+        let(:'X-Api-Key') { nil }
+        run_test!
+      end
+
+      response '403', 'forbidden - requires write scope' do
+        schema '$ref' => '#/components/schemas/ErrorResponse'
+        let(:'X-Api-Key') { api_key_without_write_scope.plain_key }
+        run_test!
+      end
+
+      response '422', 'invalid or missing file' do
+        schema '$ref' => '#/components/schemas/ErrorResponse'
+        let(:invoice_photo) do
+          Rack::Test::UploadedFile.new(
+            Rails.root.join('test/fixtures/files/test.txt'),
+            'text/plain'
+          )
+        end
+        run_test!
+      end
+    end
+  end
+
+  path '/api/v1/transactions/parse_text' do
+    post 'Parse one or multiple transactions from free-form text with AI' do
+      tags 'Transactions'
+      security [ { apiKeyAuth: [] } ]
+      consumes 'application/json'
+      produces 'application/json'
+      parameter name: :payload, in: :body, schema: {
+        type: :object,
+        required: %w[text],
+        properties: {
+          text: {
+            type: :string,
+            description: 'Free-form text describing one or multiple movements (e.g. "Almuerzo 25 mil + Uber 12k")'
+          }
+        }
+      }
+
+      let(:payload) { { text: 'Groceries 45 + Coffee 5' } }
+
+      response '200', 'text parsed into transaction suggestions' do
+        schema '$ref' => '#/components/schemas/ParsedTextTransactionsResponse'
+        before do
+          fake_provider = Object.new
+          fake_provider.define_singleton_method(:extract_text_transactions) do |**|
+            Provider::Response.new(
+              success?: true,
+              data: {
+                items: [
+                  {
+                    name: 'Groceries',
+                    merchant: 'Whole Foods',
+                    amount: 45.0,
+                    currency: 'USD',
+                    date: Date.current.strftime('%Y-%m-%d'),
+                    direction: 'expense',
+                    category_name: 'Groceries',
+                    payment_method: nil,
+                    notes: nil
+                  }
+                ]
+              },
+              error: nil
+            )
+          end
+          allow(Provider::Registry).to receive(:get_provider).with(:openai).and_return(fake_provider)
+          allow(UsageQuota).to receive(:llm_quota_exceeded?).and_return(false)
+        end
+        run_test!
+      end
+
+      response '401', 'unauthorized' do
+        schema '$ref' => '#/components/schemas/ErrorResponse'
+        let(:'X-Api-Key') { nil }
+        run_test!
+      end
+
+      response '403', 'forbidden - requires write scope' do
+        schema '$ref' => '#/components/schemas/ErrorResponse'
+        let(:'X-Api-Key') { api_key_without_write_scope.plain_key }
+        run_test!
+      end
+
+      response '422', 'blank or invalid text' do
+        schema '$ref' => '#/components/schemas/ErrorResponse'
+        let(:payload) { { text: '' } }
+        run_test!
+      end
+    end
+  end
 end

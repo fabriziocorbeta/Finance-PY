@@ -221,6 +221,20 @@ class ExpensesWidgetProvider : AppWidgetProvider() {
             views.setOnClickPendingIntent(R.id.widget_expenses_root, pendingIntent)
         }
 
+        val scanInvoiceIntent = Intent(
+            Intent.ACTION_VIEW,
+            Uri.parse("financespy://widgets/scan_invoice"),
+            context,
+            MainActivity::class.java
+        )
+        val scanInvoicePending = PendingIntent.getActivity(
+            context,
+            widgetId + 20_000,
+            scanInvoiceIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        views.setOnClickPendingIntent(R.id.widget_scan_invoice_btn, scanInvoicePending)
+
         appWidgetManager.updateAppWidget(widgetId, views)
     }
 

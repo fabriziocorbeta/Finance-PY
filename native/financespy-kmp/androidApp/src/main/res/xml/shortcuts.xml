@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="scan_invoice"
+        android:enabled="true"
+        android:icon="@android:drawable/ic_menu_camera"
+        android:shortcutShortLabel="@string/shortcut_scan_invoice_short"
+        android:shortcutLongLabel="@string/shortcut_scan_invoice_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="financespy://widgets/scan_invoice" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="quick_text"
+        android:enabled="true"
+        android:icon="@android:drawable/ic_menu_edit"
+        android:shortcutShortLabel="@string/shortcut_quick_text_short"
+        android:shortcutLongLabel="@string/shortcut_quick_text_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="financespy://widgets/quick_text" />
+    </shortcut>
+</shortcuts>
