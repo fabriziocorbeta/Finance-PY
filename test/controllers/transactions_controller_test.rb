@@ -696,4 +696,19 @@ end
       assert_includes data_action, "change->transaction-form#onCurrencyChange"
     end
   end
+
+  test "categorized transaction in investment account renders category badge instead of activity type selector" do
+    category = Category.first
+    entry = create_transaction(
+      account: accounts(:investment),
+      name: "Gemini",
+      amount: 24.62,
+      category: category
+    )
+
+    get account_url(accounts(:investment))
+    assert_response :success
+    assert_select "a[href='#{new_transaction_path(account_id: accounts(:investment).id)}']"
+    assert_select "##{dom_id(entry.entryable, "category_menu_desktop")}", text: /#{Regexp.escape(category.name)}/
+  end
 end
