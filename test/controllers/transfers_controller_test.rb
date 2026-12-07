@@ -246,4 +246,34 @@ class TransfersControllerTest < ActionDispatch::IntegrationTest
     assert_equal(-99.25, transfer.inflow_transaction.entry.amount)
     assert_equal reception_date, transfer.inflow_transaction.entry.date
   end
+
+  test "can create and reclassify an investment transfer as non-investment funds movement" do
+    depository = accounts(:depository)
+    investment = accounts(:investment)
+
+    assert_difference "Transfer.count", 1 do
+      post transfers_url, params: {
+        transfer: {
+          from_account_id: depository.id,
+          to_account_id: investment.id,
+          date: Date.current,
+          amount: 100,
+          classify_as_investment: "0"
+        }
+      }
+    end
+
+    transfer = Transfer.order(created_at: :desc).first
+    assert_equal "funds_movement", transfer.outflow_transaction.kind
+    assert_nil transfer.outflow_transaction.category_id
+
+    patch transfer_url(transfer), params: { transfer: { classify_as_investment: "1" } }
+    assert_equal "investment_contribution", transfer.outflow_transaction.reload.kind
+    assert_equal "Contribution", transfer.outflow_transaction.investment_activity_label
+
+    patch transfer_url(transfer), params: { transfer: { classify_as_investment: "0" } }
+    assert_equal "funds_movement", transfer.outflow_transaction.reload.kind
+    assert_nil transfer.outflow_transaction.category_id
+    assert_nil transfer.outflow_transaction.investment_activity_label
+  end
 end

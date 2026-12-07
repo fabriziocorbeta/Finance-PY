@@ -20,6 +20,8 @@ es:
       income: Ingreso
       pending_settlement: Pendiente de liquidación FX (en tránsito)
       pending_settlement_help: Márcala como pendiente si el importe de destino y el tipo de cambio se confirmarán al acreditarse (ej. 24 h).
+      classify_as_investment: Contabilizar como aportación/retiro de inversión
+      classify_as_investment_help: Desmárcala si solo estás moviendo efectivo a una billetera (ej. Takenos) sin invertirlo aún, para que no cuente como gasto en tu flujo de caja.
       select_account: Seleccionar cuenta
       source_amount: Importe de origen
       submit: Crear transferencia
