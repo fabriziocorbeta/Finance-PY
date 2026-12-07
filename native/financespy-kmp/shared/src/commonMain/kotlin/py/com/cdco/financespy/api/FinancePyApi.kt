@@ -3,6 +3,7 @@ package py.com.cdco.financespy.api
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.plugins.timeout
+import io.ktor.client.plugins.timeout
 import io.ktor.client.request.delete
 import io.ktor.client.request.forms.formData
 import io.ktor.client.request.forms.submitFormWithBinaryData
@@ -307,6 +308,40 @@ open class FinancePyApi(private val http: HttpClient) {
 
     open suspend fun deleteTransactionInvoicePhoto(transactionId: String): TransactionDetailDto {
         return http.delete("/api/v1/transactions/$transactionId/invoice_photo").body()
+    }
+
+    open suspend fun analyzeInvoicePhoto(
+        fileBytes: ByteArray,
+        fileName: String,
+        contentType: String = "image/jpeg"
+    ): py.com.cdco.financespy.api.dto.InvoiceAnalysisResponseDto {
+        return http.submitFormWithBinaryData(
+            url = "/api/v1/transactions/analyze_invoice",
+            formData = formData {
+                append("invoice_photo", fileBytes, Headers.build {
+                    append(HttpHeaders.ContentType, contentType)
+                    append(HttpHeaders.ContentDisposition, "form-data; name=\"invoice_photo\"; filename=\"$fileName\"")
+                })
+            }
+        ) {
+            timeout {
+                requestTimeoutMillis = 90_000
+                socketTimeoutMillis = 90_000
+            }
+        }.body()
+    }
+
+    open suspend fun parseTransactionsText(
+        text: String
+    ): py.com.cdco.financespy.api.dto.ParsedTextTransactionsResponseDto {
+        return http.post("/api/v1/transactions/parse_text") {
+            contentType(ContentType.Application.Json)
+            setBody(py.com.cdco.financespy.api.dto.ParseTextTransactionsRequest(text = text))
+            timeout {
+                requestTimeoutMillis = 60_000
+                socketTimeoutMillis = 60_000
+            }
+        }.body()
     }
 
     open suspend fun downloadTransactionInvoicePhoto(transactionId: String): ByteArray {

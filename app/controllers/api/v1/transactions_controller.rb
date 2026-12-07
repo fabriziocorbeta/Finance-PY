@@ -6,7 +6,7 @@ class Api::V1::TransactionsController < Api::V1::BaseController
 
   # Ensure proper scope authorization for read vs write access
   before_action :ensure_read_scope, only: [ :index, :show, :invoice_photo ]
-  before_action :ensure_write_scope, only: [ :create, :update, :destroy, :upload_invoice_photo, :delete_invoice_photo ]
+  before_action :ensure_write_scope, only: [ :create, :update, :destroy, :upload_invoice_photo, :delete_invoice_photo, :analyze_invoice, :parse_text ]
   before_action :set_transaction, only: [ :show, :update, :destroy, :invoice_photo, :upload_invoice_photo, :delete_invoice_photo ]
 
   def index
@@ -255,6 +255,155 @@ class Api::V1::TransactionsController < Api::V1::BaseController
     render :show, status: :ok
   rescue => e
     Rails.logger.error "TransactionsController#delete_invoice_photo error: #{e.message}"
+    Rails.logger.error e.backtrace.join("\n")
+
+    render json: {
+      error: "internal_server_error",
+      message: "An unexpected error occurred"
+    }, status: :internal_server_error
+  end
+
+  def analyze_invoice
+    file = params[:invoice_photo] || params[:file] || params[:attachment]
+
+    if file.blank? || !file.respond_to?(:read)
+      return render json: {
+        error: "validation_failed",
+        message: "Invoice photo or PDF file is required",
+        errors: [ "Invoice photo or PDF file is required" ]
+      }, status: :unprocessable_entity
+    end
+
+    content_type = file.content_type.to_s.downcase
+    unless Transaction::ALLOWED_CONTENT_TYPES.include?(content_type)
+      return render json: {
+        error: "validation_failed",
+        message: "Unsupported file type. Allowed: JPEG, PNG, GIF, WebP or PDF",
+        errors: [ "Unsupported file type" ]
+      }, status: :unprocessable_entity
+    end
+
+    if file.size > Transaction::MAX_ATTACHMENT_SIZE
+      return render json: {
+        error: "validation_failed",
+        message: "File is too large (maximum 10MB)",
+        errors: [ "File is too large" ]
+      }, status: :unprocessable_entity
+    end
+
+    provider = Provider::Registry.get_provider(:openai)
+    if provider.blank?
+      return render json: {
+        error: "provider_unavailable",
+        message: "AI provider is not configured"
+      }, status: :service_unavailable
+    end
+
+    if UsageQuota.llm_quota_exceeded?(current_family)
+      return render json: {
+        error: "llm_quota_exceeded",
+        message: I18n.t("chats.errors.llm_quota_exceeded")
+      }, status: :too_many_requests
+    end
+
+    filename = file.respond_to?(:original_filename) ? file.original_filename.to_s : "invoice"
+    response = provider.analyze_invoice(
+      content: file.read,
+      content_type: content_type,
+      filename: filename,
+      family: current_family
+    )
+
+    unless response.success?
+      return render json: {
+        error: "analysis_failed",
+        message: response.error&.message || "Could not analyze invoice"
+      }, status: :unprocessable_entity
+    end
+
+    invoice_data = response.data
+    suggestion = AiTransactionSuggester.new(
+      family: current_family,
+      user: current_resource_owner
+    ).suggest_from_invoice(invoice_data)
+
+    render json: {
+      invoice: invoice_data,
+      suggestion: suggestion
+    }, status: :ok
+  rescue => e
+    Rails.logger.error "TransactionsController#analyze_invoice error: #{e.message}"
+    Rails.logger.error e.backtrace.join("\n")
+
+    render json: {
+      error: "internal_server_error",
+      message: "An unexpected error occurred"
+    }, status: :internal_server_error
+  end
+
+  def parse_text
+    raw_text = (params[:text] || params.dig(:parse, :text)).to_s.strip
+
+    if raw_text.blank?
+      return render json: {
+        error: "validation_failed",
+        message: "Text is required",
+        errors: [ "Text is required" ]
+      }, status: :unprocessable_entity
+    end
+
+    if raw_text.length > Provider::Openai::TextTransactionsExtractor::MAX_TEXT_LENGTH
+      return render json: {
+        error: "validation_failed",
+        message: "Text is too long (maximum #{Provider::Openai::TextTransactionsExtractor::MAX_TEXT_LENGTH} characters)",
+        errors: [ "Text is too long" ]
+      }, status: :unprocessable_entity
+    end
+
+    provider = Provider::Registry.get_provider(:openai)
+    if provider.blank?
+      return render json: {
+        error: "provider_unavailable",
+        message: "AI provider is not configured"
+      }, status: :service_unavailable
+    end
+
+    if UsageQuota.llm_quota_exceeded?(current_family)
+      return render json: {
+        error: "llm_quota_exceeded",
+        message: I18n.t("chats.errors.llm_quota_exceeded")
+      }, status: :too_many_requests
+    end
+
+    categories = current_family.categories.alphabetically.map do |cat|
+      { id: cat.id, name: cat.name }
+    end
+
+    response = provider.extract_text_transactions(
+      text: raw_text,
+      default_currency: current_family.currency,
+      categories: categories,
+      family: current_family
+    )
+
+    unless response.success?
+      return render json: {
+        error: "parse_failed",
+        message: response.error&.message || "Could not parse transactions from text"
+      }, status: :unprocessable_entity
+    end
+
+    items = AiTransactionSuggester.new(
+      family: current_family,
+      user: current_resource_owner
+    ).suggest_from_text_items(response.data[:items])
+
+    render json: {
+      items: items,
+      count: items.size
+    }, status: :ok
+  rescue => e
+    Rails.logger.error "TransactionsController#parse_text error: #{e.message}"
     Rails.logger.error e.backtrace.join("\n")
 
     render json: {

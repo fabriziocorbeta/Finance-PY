@@ -358,6 +358,29 @@ class Provider::Openai < Provider
     end
   end
 
+  def extract_text_transactions(text:, default_currency: "PYG", categories: [], model: "", family: nil)
+    with_provider_response do
+      effective_model = model.presence || (custom_provider? ? BANK_STATEMENT_MODEL : @default_model)
+
+      trace = create_langfuse_trace(
+        name: "openai.extract_text_transactions",
+        input: { text_length: text.to_s.length, default_currency: default_currency }
+      )
+
+      result = TextTransactionsExtractor.new(
+        client: client,
+        text: text,
+        model: effective_model,
+        default_currency: default_currency,
+        categories: categories
+      ).extract
+
+      upsert_langfuse_trace(trace: trace, output: { item_count: result[:items].size })
+
+      result
+    end
+  end
+
   def chat_response(
     prompt,
     model:,

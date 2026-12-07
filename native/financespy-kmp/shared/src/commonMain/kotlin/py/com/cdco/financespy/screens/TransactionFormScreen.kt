@@ -330,7 +330,7 @@ fun TransactionFormScreen(
                         fileName = state.invoicePhotoName,
                         contentType = state.invoicePhotoContentType,
                         byteSize = state.invoicePhotoBytes?.size?.toLong(),
-                        isProcessing = state.isSaving,
+                        isProcessing = state.isSaving || state.isAnalyzingInvoice,
                         emptyPrompt = "Adjuntá una foto o PDF de la factura o comprobante de compra",
                         removeLabel = "Quitar factura",
                         onTakePhoto = onTakeInvoicePhoto?.let { launcher ->
@@ -350,6 +350,19 @@ fun TransactionFormScreen(
                         onRemove = { viewModel.clearInvoicePhoto() },
                         onPreviewClick = { if (decodedBitmap != null) showPhotoPreviewDialog = true }
                     )
+
+                    if (state.invoicePhotoBytes != null && !viewModel.isEditMode) {
+                        OutlinedButton(
+                            onClick = { viewModel.analyzeAttachedInvoiceWithAi() },
+                            enabled = !state.isAnalyzingInvoice && !state.isSaving,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                if (state.isAnalyzingInvoice) "Leyendo factura con IA..."
+                                else "Autocompletar campos desde esta factura con IA"
+                            )
+                        }
+                    }
                 }
 
                 AppButton(

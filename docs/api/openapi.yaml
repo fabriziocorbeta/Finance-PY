@@ -1609,6 +1609,153 @@ components:
             "$ref": "#/components/schemas/Transaction"
         pagination:
           "$ref": "#/components/schemas/Pagination"
+    TransactionSuggestion:
+      type: object
+      required:
+      - name
+      - currency
+      - date
+      - nature
+      properties:
+        name:
+          type: string
+        amount:
+          type: number
+          nullable: true
+        amount_cents:
+          type: integer
+        currency:
+          type: string
+        date:
+          type: string
+          format: date
+        nature:
+          type: string
+          enum:
+          - expense
+          - income
+        notes:
+          type: string
+          nullable: true
+        payment_method:
+          type: string
+          nullable: true
+        suggested_account:
+          type: object
+          nullable: true
+          properties:
+            id:
+              type: string
+              format: uuid
+            name:
+              type: string
+            account_type:
+              type: string
+            currency:
+              type: string
+        suggested_category:
+          type: object
+          nullable: true
+          properties:
+            id:
+              type: string
+              format: uuid
+            name:
+              type: string
+            color:
+              type: string
+              nullable: true
+            icon:
+              type: string
+              nullable: true
+        suggested_merchant:
+          type: object
+          nullable: true
+          properties:
+            id:
+              type: string
+              format: uuid
+            name:
+              type: string
+        suggested_fuel_log:
+          type: object
+          nullable: true
+          properties:
+            fleet_vehicle_id:
+              type: string
+              format: uuid
+            vehicle_plate:
+              type: string
+              nullable: true
+            lines:
+              type: array
+              items:
+                type: object
+                properties:
+                  fuel_type:
+                    type: string
+                  brand:
+                    type: string
+                    nullable: true
+                  liters:
+                    type: number
+                  cost:
+                    type: number
+    InvoiceAnalysisResponse:
+      type: object
+      required:
+      - invoice
+      - suggestion
+      properties:
+        invoice:
+          type: object
+          properties:
+            merchant:
+              type: string
+              nullable: true
+            legal_name:
+              type: string
+              nullable: true
+            commercial_name:
+              type: string
+              nullable: true
+            date:
+              type: string
+              format: date
+              nullable: true
+            amount:
+              type: number
+              nullable: true
+            currency:
+              type: string
+            invoice_number:
+              type: string
+              nullable: true
+            tax_id:
+              type: string
+              nullable: true
+            payment_method:
+              type: string
+              nullable: true
+            direction:
+              type: string
+            summary:
+              type: string
+              nullable: true
+        suggestion:
+          "$ref": "#/components/schemas/TransactionSuggestion"
+    ParsedTextTransactionsResponse:
+      type: object
+      required:
+      - items
+      - count
+      properties:
+        items:
+          type: array
+          items:
+            "$ref": "#/components/schemas/TransactionSuggestion"
+        count:
+          type: integer
     Valuation:
       type: object
       required:
@@ -6830,6 +6977,97 @@ paths:
             application/json:
               schema:
                 "$ref": "#/components/schemas/ErrorResponse"
+  "/api/v1/transactions/analyze_invoice":
+    post:
+      summary: Analyze an invoice/receipt photo or PDF with AI before creating a transaction
+      tags:
+      - Transactions
+      security:
+      - apiKeyAuth: []
+      parameters: []
+      responses:
+        '200':
+          description: invoice analyzed and transaction fields suggested
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/InvoiceAnalysisResponse"
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '403':
+          description: forbidden - requires write scope
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '422':
+          description: invalid or missing file
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                invoice_photo:
+                  type: string
+                  format: binary
+                  description: Invoice or receipt file (JPEG, PNG, GIF, WebP or PDF up to 10MB)
+              required:
+              - invoice_photo
+        required: true
+  "/api/v1/transactions/parse_text":
+    post:
+      summary: Parse one or multiple transactions from free-form text with AI
+      tags:
+      - Transactions
+      security:
+      - apiKeyAuth: []
+      parameters: []
+      responses:
+        '200':
+          description: text parsed into transaction suggestions
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ParsedTextTransactionsResponse"
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '403':
+          description: forbidden - requires write scope
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '422':
+          description: blank or invalid text
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - text
+              properties:
+                text:
+                  type: string
+                  description: Free-form text describing one or multiple movements (e.g. "Almuerzo 25 mil + Uber 12k")
+        required: true
   "/api/v1/users/reset":
     delete:
       summary: Reset account

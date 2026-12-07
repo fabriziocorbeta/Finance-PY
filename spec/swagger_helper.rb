@@ -941,6 +941,102 @@ RSpec.configure do |config|
               pagination: { '$ref' => '#/components/schemas/Pagination' }
             }
           },
+          TransactionSuggestion: {
+            type: :object,
+            required: %w[name currency date nature],
+            properties: {
+              name: { type: :string },
+              amount: { type: :number, nullable: true },
+              amount_cents: { type: :integer },
+              currency: { type: :string },
+              date: { type: :string, format: :date },
+              nature: { type: :string, enum: %w[expense income] },
+              notes: { type: :string, nullable: true },
+              payment_method: { type: :string, nullable: true },
+              suggested_account: {
+                type: :object,
+                nullable: true,
+                properties: {
+                  id: { type: :string, format: :uuid },
+                  name: { type: :string },
+                  account_type: { type: :string },
+                  currency: { type: :string }
+                }
+              },
+              suggested_category: {
+                type: :object,
+                nullable: true,
+                properties: {
+                  id: { type: :string, format: :uuid },
+                  name: { type: :string },
+                  color: { type: :string, nullable: true },
+                  icon: { type: :string, nullable: true }
+                }
+              },
+              suggested_merchant: {
+                type: :object,
+                nullable: true,
+                properties: {
+                  id: { type: :string, format: :uuid },
+                  name: { type: :string }
+                }
+              },
+              suggested_fuel_log: {
+                type: :object,
+                nullable: true,
+                properties: {
+                  fleet_vehicle_id: { type: :string, format: :uuid },
+                  vehicle_plate: { type: :string, nullable: true },
+                  lines: {
+                    type: :array,
+                    items: {
+                      type: :object,
+                      properties: {
+                        fuel_type: { type: :string },
+                        brand: { type: :string, nullable: true },
+                        liters: { type: :number },
+                        cost: { type: :number }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          InvoiceAnalysisResponse: {
+            type: :object,
+            required: %w[invoice suggestion],
+            properties: {
+              invoice: {
+                type: :object,
+                properties: {
+                  merchant: { type: :string, nullable: true },
+                  legal_name: { type: :string, nullable: true },
+                  commercial_name: { type: :string, nullable: true },
+                  date: { type: :string, format: :date, nullable: true },
+                  amount: { type: :number, nullable: true },
+                  currency: { type: :string },
+                  invoice_number: { type: :string, nullable: true },
+                  tax_id: { type: :string, nullable: true },
+                  payment_method: { type: :string, nullable: true },
+                  direction: { type: :string },
+                  summary: { type: :string, nullable: true }
+                }
+              },
+              suggestion: { '$ref' => '#/components/schemas/TransactionSuggestion' }
+            }
+          },
+          ParsedTextTransactionsResponse: {
+            type: :object,
+            required: %w[items count],
+            properties: {
+              items: {
+                type: :array,
+                items: { '$ref' => '#/components/schemas/TransactionSuggestion' }
+              },
+              count: { type: :integer }
+            }
+          },
           Valuation: {
             type: :object,
             required: %w[id date amount currency kind account created_at updated_at],

@@ -288,4 +288,98 @@ class DemoFinancePyApi : FinancePyApi(HttpClient()) {
             updated_at = "2026-10-16T11:00:00Z"
         )
     )
+
+    override suspend fun analyzeInvoicePhoto(
+        fileBytes: ByteArray,
+        fileName: String,
+        contentType: String
+    ): py.com.cdco.financespy.api.dto.InvoiceAnalysisResponseDto {
+        return py.com.cdco.financespy.api.dto.InvoiceAnalysisResponseDto(
+            invoice = py.com.cdco.financespy.api.dto.AnalyzedInvoicePayloadDto(
+                merchant = "Superseis",
+                legal_name = "Retail S.A.",
+                commercial_name = "Superseis España",
+                date = "2026-12-07",
+                amount = 185000.0,
+                currency = "PYG",
+                invoice_number = "001-002-0045120",
+                tax_id = "80012345-6",
+                payment_method = "card",
+                direction = "expense",
+                summary = "Compra de supermercado"
+            ),
+            suggestion = py.com.cdco.financespy.api.dto.TransactionSuggestionDto(
+                name = "Superseis España",
+                amount = 185000.0,
+                amount_cents = 185_000L,
+                currency = "PYG",
+                date = "2026-12-07",
+                nature = "expense",
+                notes = "Factura 001-002-0045120 · RUC 80012345-6",
+                payment_method = "card",
+                suggested_account = py.com.cdco.financespy.api.dto.SuggestedAccountDto(
+                    id = "acc-tc",
+                    name = "Visa Infinite Itaú",
+                    account_type = "CreditCard",
+                    currency = "PYG"
+                ),
+                suggested_category = py.com.cdco.financespy.api.dto.SuggestedCategoryDto(
+                    id = "cat-1",
+                    name = "Supermercado",
+                    color = "#10B981",
+                    icon = "shopping-cart"
+                )
+            )
+        )
+    }
+
+    override suspend fun parseTransactionsText(
+        text: String
+    ): py.com.cdco.financespy.api.dto.ParsedTextTransactionsResponseDto {
+        return py.com.cdco.financespy.api.dto.ParsedTextTransactionsResponseDto(
+            items = listOf(
+                py.com.cdco.financespy.api.dto.TransactionSuggestionDto(
+                    name = "Almuerzo",
+                    amount = 25000.0,
+                    amount_cents = 25_000L,
+                    currency = "PYG",
+                    date = "2026-12-07",
+                    nature = "expense",
+                    suggested_account = py.com.cdco.financespy.api.dto.SuggestedAccountDto(
+                        id = "acc-ita",
+                        name = "Itaú Cuenta Corriente",
+                        account_type = "Depository",
+                        currency = "PYG"
+                    ),
+                    suggested_category = py.com.cdco.financespy.api.dto.SuggestedCategoryDto(
+                        id = "cat-food",
+                        name = "Comida",
+                        color = "#F97316",
+                        icon = "utensils"
+                    )
+                ),
+                py.com.cdco.financespy.api.dto.TransactionSuggestionDto(
+                    name = "Uber",
+                    amount = 12000.0,
+                    amount_cents = 12_000L,
+                    currency = "PYG",
+                    date = "2026-12-07",
+                    nature = "expense",
+                    suggested_account = py.com.cdco.financespy.api.dto.SuggestedAccountDto(
+                        id = "acc-ita",
+                        name = "Itaú Cuenta Corriente",
+                        account_type = "Depository",
+                        currency = "PYG"
+                    ),
+                    suggested_category = py.com.cdco.financespy.api.dto.SuggestedCategoryDto(
+                        id = "cat-trans",
+                        name = "Transporte",
+                        color = "#3B82F6",
+                        icon = "car"
+                    )
+                )
+            ),
+            count = 2
+        )
+    }
 }

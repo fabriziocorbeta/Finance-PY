@@ -111,6 +111,10 @@ import py.com.cdco.financespy.screens.ChatsListScreen
 import py.com.cdco.financespy.screens.ChatsListViewModel
 import py.com.cdco.financespy.screens.ChatScreen
 import py.com.cdco.financespy.screens.ChatViewModel
+import py.com.cdco.financespy.screens.QuickCaptureViewModel
+import py.com.cdco.financespy.screens.components.QuickCaptureBottomSheet
+import py.com.cdco.financespy.screens.components.QuickCaptureFloatingMenu
+import py.com.cdco.financespy.api.dto.QuickCaptureDraft
 import py.com.cdco.financespy.theme.FinancePyColors
 import py.com.cdco.financespy.theme.FinancePyTheme
 import py.com.cdco.financespy.theme.UiVariant
@@ -180,7 +184,9 @@ fun App(
     chatsListViewModelFactory: () -> ChatsListViewModel = { TODO() },
     chatViewModelFactory: (String?) -> ChatViewModel = { _ -> TODO() },
     deepLinkRoute: String? = null,
-    onDeepLinkConsumed: (() -> Unit)? = null
+    onDeepLinkConsumed: (() -> Unit)? = null,
+    quickActionTrigger: String? = null,
+    onQuickActionConsumed: (() -> Unit)? = null
 ) {
     var localUiVariant by remember(uiVariantPreferences) {
         mutableStateOf(uiVariantPreferences?.getUiVariant() ?: uiVariant)
@@ -232,8 +238,66 @@ fun App(
                 val overflowItems = pool.filter { it.id !in navCustomizationState.selectedIds }
 
                 var showHamburgerMenu by remember { mutableStateOf(false) }
+                var showQuickFabMenu by remember { mutableStateOf(false) }
+                var showQuickCaptureSheet by remember { mutableStateOf(false) }
+                var pendingQuickDraft by remember { mutableStateOf<QuickCaptureDraft?>(null) }
+                var quickCapturedLat by remember { mutableStateOf<Double?>(null) }
+                var quickCapturedLng by remember { mutableStateOf<Double?>(null) }
+                val quickCaptureVm = remember { QuickCaptureViewModel(appScope, api, outbox) }
+
+                fun triggerCameraQuickScan() {
+                    val cameraLauncher = onTakeInvoicePhoto
+                    if (cameraLauncher != null) {
+                        if (isWalletLocationCaptureEnabled && onRequestCurrentLocation != null) {
+                            onRequestCurrentLocation { lat, lng ->
+                                quickCapturedLat = lat
+                                quickCapturedLng = lng
+                            }
+                        }
+                        cameraLauncher { bytes, name, mime ->
+                            quickCaptureVm.startInvoiceAnalysis(bytes, name, mime)
+                            showQuickCaptureSheet = true
+                        }
+                    } else if (onPickInvoicePhoto != null) {
+                        onPickInvoicePhoto { bytes, name, mime ->
+                            quickCaptureVm.startInvoiceAnalysis(bytes, name, mime)
+                            showQuickCaptureSheet = true
+                        }
+                    } else {
+                        navController.navigate(Routes.transactionFormCreate())
+                    }
+                }
+
+                fun triggerFileQuickScan() {
+                    val fileLauncher = onPickInvoicePhoto
+                    if (fileLauncher != null) {
+                        fileLauncher { bytes, name, mime ->
+                            quickCaptureVm.startInvoiceAnalysis(bytes, name, mime)
+                            showQuickCaptureSheet = true
+                        }
+                    } else {
+                        navController.navigate(Routes.transactionFormCreate())
+                    }
+                }
+
+                LaunchedEffect(quickActionTrigger) {
+                    val trigger = quickActionTrigger ?: return@LaunchedEffect
+                    onQuickActionConsumed?.invoke()
+                    when (trigger) {
+                        "scan_invoice" -> triggerCameraQuickScan()
+                        "quick_text" -> {
+                            quickCaptureVm.openTextMode()
+                            showQuickCaptureSheet = true
+                        }
+                    }
+                }
 
                 val businessRoutes = listOf(Routes.PRODUCTS, Routes.SALES, Routes.PURCHASE_ORDERS, Routes.FLEET)
+                val isQuickExpenseFabRoute = currentRoute == Routes.DASHBOARD ||
+                    currentRoute == Routes.BUDGETS ||
+                    currentRoute == Routes.TRANSACTIONS ||
+                    currentRoute == Routes.DEBTS ||
+                    currentRoute == Routes.REPORTS
                 val isTopLevelRoute = currentRoute == Routes.DASHBOARD ||
                     currentRoute == Routes.BUDGETS ||
                     currentRoute == Routes.TRANSACTIONS ||
@@ -415,15 +479,27 @@ fun App(
                             TransactionsScreen(
                                 viewModel = remember { transactionsViewModelFactory() },
                                 onTransactionClick = { transactionId -> navController.navigate(Routes.transactionFormEdit(transactionId)) },
-                                onCreateClick = { navController.navigate(Routes.transactionFormCreate()) }
+                                onCreateClick = { showQuickFabMenu = true },
+                                showCreateFab = false
                             )
                         }
                         composable(Routes.TRANSACTION_FORM) { entry ->
                             val transactionId = entry.arguments?.getString("transactionId")
+                            val formVm = remember(transactionId) {
+                                transactionFormViewModelFactory(transactionId).also { created ->
+                                    if (transactionId == null) {
+                                        pendingQuickDraft?.let { draft ->
+                                            created.applyQuickDraft(draft)
+                                            pendingQuickDraft = null
+                                        }
+                                    }
+                                }
+                            }
                             TransactionFormScreen(
-                                viewModel = remember(transactionId) { transactionFormViewModelFactory(transactionId) },
+                                viewModel = formVm,
                                 onSaved = {
                                     transactionsViewModelFactory().refresh()
+                                    dashboardViewModelFactory().refresh()
                                     navController.popBackStack()
                                 },
                                 onCancel = { navController.popBackStack() },
@@ -673,15 +749,65 @@ fun App(
                     }
                 }
 
+                    if (isQuickExpenseFabRoute && !showHamburgerMenu) {
+                        QuickCaptureFloatingMenu(
+                            expanded = showQuickFabMenu,
+                            onExpandedChange = { showQuickFabMenu = it },
+                            onTakePhotoClick = { triggerCameraQuickScan() },
+                            onPickFileClick = { triggerFileQuickScan() },
+                            onQuickTextClick = {
+                                quickCaptureVm.openTextMode()
+                                showQuickCaptureSheet = true
+                            },
+                            onManualClick = {
+                                pendingQuickDraft = null
+                                navController.navigate(Routes.transactionFormCreate())
+                            }
+                        )
+                    }
+
                     if (isTopLevelRoute) {
                         AppBottomNav(
                             items = barItems,
                             currentRoute = currentRoute,
-                            onNavigate = { item -> navigateToItem(item) },
+                            onNavigate = { item ->
+                                showQuickFabMenu = false
+                                navigateToItem(item)
+                            },
                             onMoreClick = if (overflowItems.isNotEmpty()) {
-                                { showHamburgerMenu = true }
+                                {
+                                    showQuickFabMenu = false
+                                    showHamburgerMenu = true
+                                }
                             } else null,
                             modifier = Modifier.align(Alignment.BottomCenter)
+                        )
+                    }
+
+                    if (showQuickCaptureSheet) {
+                        QuickCaptureBottomSheet(
+                            viewModel = quickCaptureVm,
+                            onDismiss = { showQuickCaptureSheet = false },
+                            onSaved = {
+                                showQuickCaptureSheet = false
+                                transactionsViewModelFactory().refresh()
+                                dashboardViewModelFactory().refresh()
+                            },
+                            onEditDetails = { draft ->
+                                showQuickCaptureSheet = false
+                                pendingQuickDraft = draft
+                                navController.navigate(Routes.transactionFormCreate())
+                            },
+                            onOpenManualEmpty = {
+                                showQuickCaptureSheet = false
+                                pendingQuickDraft = null
+                                navController.navigate(Routes.transactionFormCreate())
+                            },
+                            onRetakePhoto = if (onTakeInvoicePhoto != null) {
+                                { triggerCameraQuickScan() }
+                            } else null,
+                            capturedLatitude = quickCapturedLat,
+                            capturedLongitude = quickCapturedLng
                         )
                     }
                     }

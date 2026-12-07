@@ -621,6 +621,169 @@ end
     assert_operator queries.size, :<=, 25, "Expected bounded query count without N+1 regression, got #{queries.size} queries:\n#{queries.join("\n")}"
   end
 
+  # ANALYZE_INVOICE & PARSE_TEXT AI quick-capture tests
+  test "analyze_invoice extracts invoice data and returns matched suggestions" do
+    merchant = @family.merchants.create!(
+      name: "Supermercado Stock",
+      commercial_name: "Supermercado Stock",
+      tax_id: "80012345-6"
+    )
+    groceries_cat = @family.categories.create!(
+      name: "Supermercado",
+      color: "#10b981",
+      lucide_icon: "shopping-cart"
+    )
+    @account.entries.create!(
+      name: "Supermercado Stock",
+      amount: 120.0,
+      currency: @account.currency,
+      date: Date.current - 2.days,
+      entryable: Transaction.new(family: @family, merchant: merchant, category: groceries_cat)
+    )
+
+    fake_provider = Object.new
+    fake_provider.define_singleton_method(:analyze_invoice) do |**|
+      Provider::Response.new(
+        success?: true,
+        data: {
+          merchant: "Supermercado Stock",
+          legal_name: "Retail S.A.",
+          commercial_name: "Supermercado Stock",
+          date: "2026-12-07",
+          amount: 185_000.0,
+          currency: "PYG",
+          invoice_number: "001-002-0009876",
+          tax_id: "80012345-6",
+          line_items: [ { description: "Compra varia", quantity: 1.0, unit_price: 185_000.0, total: 185_000.0 } ],
+          payment_method: "card",
+          direction: "expense",
+          summary: "Compra de supermercado"
+        },
+        error: nil
+      )
+    end
+
+    file = fixture_file_upload("receipt.jpg", "image/jpeg")
+
+    Provider::Registry.stubs(:get_provider).with(:openai).returns(fake_provider)
+    UsageQuota.stubs(:llm_quota_exceeded?).returns(false)
+
+    post analyze_invoice_api_v1_transactions_url,
+         params: { invoice_photo: file },
+         headers: api_headers(@api_key)
+
+    assert_response :success
+    body = JSON.parse(response.body)
+    assert_equal "001-002-0009876", body.dig("invoice", "invoice_number")
+    assert_equal "Supermercado Stock", body.dig("suggestion", "name")
+    assert_equal 185_000.0, body.dig("suggestion", "amount")
+    assert_equal "PYG", body.dig("suggestion", "currency")
+    assert_equal merchant.id, body.dig("suggestion", "suggested_merchant", "id")
+    assert_equal groceries_cat.id, body.dig("suggestion", "suggested_category", "id")
+    assert_not_nil body.dig("suggestion", "suggested_account", "id")
+  end
+
+  test "analyze_invoice enforces auth, write scope, and file validation" do
+    file = fixture_file_upload("receipt.jpg", "image/jpeg")
+
+    post analyze_invoice_api_v1_transactions_url, params: { invoice_photo: file }
+    assert_response :unauthorized
+
+    post analyze_invoice_api_v1_transactions_url,
+         params: { invoice_photo: file },
+         headers: api_headers(@read_only_api_key)
+    assert_response :forbidden
+
+    post analyze_invoice_api_v1_transactions_url,
+         params: {},
+         headers: api_headers(@api_key)
+    assert_response :unprocessable_entity
+
+    invalid_file = fixture_file_upload("test.txt", "text/plain")
+    post analyze_invoice_api_v1_transactions_url,
+         params: { invoice_photo: invalid_file },
+         headers: api_headers(@api_key)
+    assert_response :unprocessable_entity
+
+    Provider::Registry.stubs(:get_provider).with(:openai).returns(nil)
+    post analyze_invoice_api_v1_transactions_url,
+         params: { invoice_photo: file },
+         headers: api_headers(@api_key)
+    assert_response :service_unavailable
+  end
+
+  test "parse_text parses multiple free-text movements with category and account suggestions" do
+    food_cat = @family.categories.create!(name: "Comida", color: "#f97316", lucide_icon: "utensils")
+    transport_cat = @family.categories.create!(name: "Transporte", color: "#3b82f6", lucide_icon: "car")
+
+    fake_provider = Object.new
+    fake_provider.define_singleton_method(:extract_text_transactions) do |**|
+      Provider::Response.new(
+        success?: true,
+        data: {
+          items: [
+            {
+              name: "Almuerzo",
+              merchant: "Almuerzo",
+              amount: 25_000.0,
+              currency: "PYG",
+              date: "2026-12-07",
+              direction: "expense",
+              category_name: "Comida",
+              payment_method: nil,
+              notes: nil
+            },
+            {
+              name: "Uber",
+              merchant: "Uber",
+              amount: 12_000.0,
+              currency: "PYG",
+              date: "2026-12-07",
+              direction: "expense",
+              category_name: "Transporte",
+              payment_method: "card",
+              notes: nil
+            }
+          ]
+        },
+        error: nil
+      )
+    end
+
+    Provider::Registry.stubs(:get_provider).with(:openai).returns(fake_provider)
+    UsageQuota.stubs(:llm_quota_exceeded?).returns(false)
+
+    post parse_text_api_v1_transactions_url,
+         params: { text: "Almuerzo 25 mil + Uber 12k" },
+         headers: api_headers(@api_key),
+         as: :json
+
+    assert_response :success
+    body = JSON.parse(response.body)
+    assert_equal 2, body["count"]
+    assert_equal "Almuerzo", body["items"][0]["name"]
+    assert_equal food_cat.id, body["items"][0].dig("suggested_category", "id")
+    assert_equal "Uber", body["items"][1]["name"]
+    assert_equal transport_cat.id, body["items"][1].dig("suggested_category", "id")
+  end
+
+  test "parse_text enforces auth, write scope, and non-blank text" do
+    post parse_text_api_v1_transactions_url, params: { text: "Almuerzo 25k" }, as: :json
+    assert_response :unauthorized
+
+    post parse_text_api_v1_transactions_url,
+         params: { text: "Almuerzo 25k" },
+         headers: api_headers(@read_only_api_key),
+         as: :json
+    assert_response :forbidden
+
+    post parse_text_api_v1_transactions_url,
+         params: { text: "   " },
+         headers: api_headers(@api_key),
+         as: :json
+    assert_response :unprocessable_entity
+  end
+
   private
 
     def api_headers(api_key)

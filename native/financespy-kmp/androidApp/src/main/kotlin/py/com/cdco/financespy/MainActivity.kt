@@ -738,7 +738,9 @@ class MainActivity : FragmentActivity() {
                 onPickUpayCsv = { onPicked -> pickUpayCsv(onPicked) },
                 outbox = outbox,
                 deepLinkRoute = pendingDeepLinkRoute.value,
-                onDeepLinkConsumed = { pendingDeepLinkRoute.value = null }
+                onDeepLinkConsumed = { pendingDeepLinkRoute.value = null },
+                quickActionTrigger = pendingQuickActionTrigger.value,
+                onQuickActionConsumed = { pendingQuickActionTrigger.value = null }
                 )
             }
         }
@@ -1243,6 +1245,7 @@ class MainActivity : FragmentActivity() {
     }
 
     private val pendingDeepLinkRoute = mutableStateOf<String?>(null)
+    private val pendingQuickActionTrigger = mutableStateOf<String?>(null)
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
@@ -1255,6 +1258,16 @@ class MainActivity : FragmentActivity() {
         val uri = intent?.data ?: return
         if (uri.scheme != "financespy" || uri.host != "widgets") return
         val target = uri.pathSegments.firstOrNull()?.lowercase() ?: return
+        when (target) {
+            "scan_invoice", "scan_receipt" -> {
+                pendingQuickActionTrigger.value = "scan_invoice"
+                return
+            }
+            "quick_text" -> {
+                pendingQuickActionTrigger.value = "quick_text"
+                return
+            }
+        }
         pendingDeepLinkRoute.value = when (target) {
             "available", "dashboard" -> py.com.cdco.financespy.navigation.Routes.DASHBOARD
             "budgets", "budget" -> py.com.cdco.financespy.navigation.Routes.BUDGETS
