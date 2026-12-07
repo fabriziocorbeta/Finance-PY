@@ -1,5 +1,6 @@
 <% account_currencies = Current.family.accounts.map { |a| [a.id, a.currency] }.to_h.to_json %>
-<%= styled_form_with model: transfer, class: "space-y-4", data: { turbo_frame: "_top", controller: "transfer-form", transfer_form_exchange_rate_url_value: exchange_rate_path, transfer_form_account_currencies_value: account_currencies } do |f| %>
+<% account_types = Current.family.accounts.map { |a| [a.id, a.accountable_type] }.to_h.to_json %>
+<%= styled_form_with model: transfer, class: "space-y-4", data: { turbo_frame: "_top", controller: "transfer-form", transfer_form_exchange_rate_url_value: exchange_rate_path, transfer_form_account_currencies_value: account_currencies, transfer_form_account_types_value: account_types } do |f| %>
   <% if transfer.errors.present? %>
     <div class="text-destructive flex items-center gap-2">
       <%= icon "circle-alert", size: "sm" %>
@@ -28,8 +29,8 @@
   <% end %>
 
   <section class="space-y-2">
-    <%= f.collection_select :from_account_id, @accounts, :id, :name, { prompt: t(".select_account"), label: t(".from"), selected: @from_account_id, variant: :logo }, { required: true, data: { transfer_form_target: "fromAccount", action: "change->transfer-form#checkCurrencyDifference" } } %>
-    <%= f.collection_select :to_account_id, @accounts, :id, :name, { prompt: t(".select_account"), label: t(".to"), variant: :logo }, { required: true, data: { transfer_form_target: "toAccount", action: "change->transfer-form#checkCurrencyDifference" } } %>
+    <%= f.collection_select :from_account_id, @accounts, :id, :name, { prompt: t(".select_account"), label: t(".from"), selected: @from_account_id, variant: :logo }, { required: true, data: { transfer_form_target: "fromAccount", action: "change->transfer-form#checkCurrencyDifference change->transfer-form#syncInvestmentToggle" } } %>
+    <%= f.collection_select :to_account_id, @accounts, :id, :name, { prompt: t(".select_account"), label: t(".to"), variant: :logo }, { required: true, data: { transfer_form_target: "toAccount", action: "change->transfer-form#checkCurrencyDifference change->transfer-form#syncInvestmentToggle" } } %>
     
     <%= f.date_field :date, value: transfer.inflow_transaction&.entry&.date || Date.current, label: t(".date"), required: true, max: Date.current, data: { transfer_form_target: "date", action: "change->transfer-form#checkCurrencyDifference" } %>
     
@@ -77,6 +78,16 @@
       <div>
         <%= f.label :status, t(".pending_settlement"), class: "text-sm font-medium text-primary cursor-pointer" %>
         <p class="text-xs text-secondary"><%= t(".pending_settlement_help") %></p>
+      </div>
+    </div>
+
+    <div class="hidden pt-1" data-transfer-form-target="investmentToggleContainer">
+      <div class="flex items-start gap-2">
+        <%= f.check_box :classify_as_investment, { checked: true, class: "checkbox mt-0.5" }, "1", "0" %>
+        <div>
+          <%= f.label :classify_as_investment, t(".classify_as_investment"), class: "text-sm font-medium text-primary cursor-pointer" %>
+          <p class="text-xs text-secondary"><%= t(".classify_as_investment_help") %></p>
+        </div>
       </div>
     </div>
   </section>

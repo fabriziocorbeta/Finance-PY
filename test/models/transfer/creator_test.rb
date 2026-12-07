@@ -371,4 +371,23 @@ class Transfer::CreatorTest < ActiveSupport::TestCase
     assert transfer.persisted?
     assert_in_delta(-0.0001, transfer.inflow_transaction.entry.amount, 0.0001)
   end
+
+  test "creates funds_movement when classify_as_investment is false for investment transfer" do
+    creator = Transfer::Creator.new(
+      family: @family,
+      source_account_id: @source_account.id,
+      destination_account_id: @destination_account.id,
+      date: @date,
+      amount: @amount,
+      classify_as_investment: false
+    )
+
+    transfer = creator.create
+
+    assert transfer.persisted?
+    outflow = transfer.outflow_transaction
+    assert_equal "funds_movement", outflow.kind
+    assert_nil outflow.category
+    assert_nil outflow.investment_activity_label
+  end
 end

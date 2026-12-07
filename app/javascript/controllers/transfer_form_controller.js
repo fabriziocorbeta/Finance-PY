@@ -5,8 +5,32 @@ export default class extends ExchangeRateFormController {
   static targets = [
     ...ExchangeRateFormController.targets,
     "fromAccount",
-    "toAccount"
+    "toAccount",
+    "investmentToggleContainer"
   ];
+
+  static values = {
+    ...ExchangeRateFormController.values,
+    accountTypes: Object
+  };
+
+  connect() {
+    super.connect();
+    this.syncInvestmentToggle();
+  }
+
+  syncInvestmentToggle() {
+    if (!this.hasInvestmentToggleContainerTarget || !this.hasFromAccountTarget || !this.hasToAccountTarget) {
+      return;
+    }
+
+    const fromType = this.accountTypesValue?.[this.fromAccountTarget.value];
+    const toType = this.accountTypesValue?.[this.toAccountTarget.value];
+    const isInvestmentSide = (type) => type === "Investment" || type === "Crypto";
+    const isMixedInvestmentTransfer = isInvestmentSide(fromType) !== isInvestmentSide(toType) && Boolean(fromType && toType);
+
+    this.investmentToggleContainerTarget.classList.toggle("hidden", !isMixedInvestmentTransfer);
+  }
 
   hasRequiredExchangeRateTargets() {
     if (!this.hasFromAccountTarget || !this.hasToAccountTarget || !this.hasDateTarget) {

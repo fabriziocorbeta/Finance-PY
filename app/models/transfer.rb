@@ -176,6 +176,39 @@ class Transfer < ApplicationRecord
     to_account&.accountable_type == "Loan"
   end
 
+  def investment_transfer?
+    src = from_account&.investment? || from_account&.crypto?
+    dest = to_account&.investment? || to_account&.crypto?
+    src != dest
+  end
+
+  def investment_contribution_classified?
+    outflow_transaction&.kind == "investment_contribution"
+  end
+
+  def reclassify_investment_flow!(as_investment:)
+    return unless investment_transfer?
+
+    if ActiveModel::Type::Boolean.new.cast(as_investment)
+      dest_is_investment = to_account.investment? || to_account.crypto?
+      outflow_transaction.update!(
+        kind: "investment_contribution",
+        category: Transfer.auto_category_for(
+          kind: "investment_contribution",
+          source_account: from_account,
+          destination_account: to_account
+        ),
+        investment_activity_label: dest_is_investment ? "Contribution" : "Withdrawal"
+      )
+    else
+      outflow_transaction.update!(
+        kind: "funds_movement",
+        category_id: nil,
+        investment_activity_label: nil
+      )
+    end
+  end
+
   private
     def transfer_has_different_accounts
       return unless inflow_transaction&.entry && outflow_transaction&.entry

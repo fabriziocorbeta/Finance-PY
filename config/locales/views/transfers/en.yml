@@ -20,6 +20,8 @@ en:
       income: Income
       pending_settlement: Pending FX settlement (in transit)
       pending_settlement_help: Mark as pending if the destination amount and exchange rate will be confirmed later (e.g. 24h).
+      classify_as_investment: Count as investment contribution/withdrawal
+      classify_as_investment_help: Uncheck this if you are only moving cash to a digital wallet (e.g. Takenos) without investing it yet, so it won't count as an expense in your cash flow.
       select_account: Select account
       source_amount: Source amount
       submit: Create transfer

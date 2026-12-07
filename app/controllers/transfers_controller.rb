@@ -28,7 +28,8 @@ class TransfersController < ApplicationController
       date: transfer_params[:date].present? ? Date.parse(transfer_params[:date]) : Date.current,
       amount: transfer_params[:amount].to_d,
       exchange_rate: transfer_params[:exchange_rate].presence&.to_d,
-      status: transfer_params[:status].presence || "confirmed"
+      status: transfer_params[:status].presence || "confirmed",
+      classify_as_investment: transfer_params.key?(:classify_as_investment) ? transfer_params[:classify_as_investment] : true
     ).create
 
     if @transfer.persisted?
@@ -96,7 +97,7 @@ class TransfersController < ApplicationController
     end
 
     def transfer_params
-      params.require(:transfer).permit(:from_account_id, :to_account_id, :amount, :date, :name, :excluded, :exchange_rate, :status)
+      params.require(:transfer).permit(:from_account_id, :to_account_id, :amount, :date, :name, :excluded, :exchange_rate, :status, :classify_as_investment)
     end
 
     def set_accounts
@@ -109,7 +110,7 @@ class TransfersController < ApplicationController
     end
 
     def transfer_update_params
-      params.require(:transfer).permit(:notes, :status, :category_id, :inflow_amount, :inflow_date)
+      params.require(:transfer).permit(:notes, :status, :category_id, :inflow_amount, :inflow_date, :classify_as_investment)
     end
 
     def update_transfer_status
@@ -128,6 +129,10 @@ class TransfersController < ApplicationController
     def update_transfer_details
       if transfer_update_params.key?(:category_id)
         @transfer.outflow_transaction.update!(category_id: transfer_update_params[:category_id])
+      end
+
+      if transfer_update_params.key?(:classify_as_investment)
+        @transfer.reclassify_investment_flow!(as_investment: transfer_update_params[:classify_as_investment])
       end
 
       if transfer_update_params.key?(:notes)

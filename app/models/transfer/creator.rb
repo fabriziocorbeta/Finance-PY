@@ -1,13 +1,14 @@
 class Transfer::Creator
   VALID_STATUSES = %w[pending confirmed].freeze
 
-  def initialize(family:, source_account_id:, destination_account_id:, date:, amount:, exchange_rate: nil, status: "confirmed")
+  def initialize(family:, source_account_id:, destination_account_id:, date:, amount:, exchange_rate: nil, status: "confirmed", classify_as_investment: true)
     @family = family
     @source_account = family.accounts.find(source_account_id) # early throw if not found
     @destination_account = family.accounts.find(destination_account_id) # early throw if not found
     @date = date
     @amount = amount.to_d
     @status = VALID_STATUSES.include?(status.to_s) ? status.to_s : "confirmed"
+    @classify_as_investment = ActiveModel::Type::Boolean.new.cast(classify_as_investment)
 
     if exchange_rate.present?
       rate_value = exchange_rate.to_d
@@ -105,9 +106,9 @@ class Transfer::Creator
         "loan_payment"
       elsif destination_account.liability?
         "cc_payment"
-      elsif destination_is_investment? && !source_is_investment?
+      elsif @classify_as_investment && destination_is_investment? && !source_is_investment?
         "investment_contribution"
-      elsif source_is_investment? && !destination_is_investment?
+      elsif @classify_as_investment && source_is_investment? && !destination_is_investment?
         # A withdrawal out of an investment/crypto account. Reuses the same
         # kind as a contribution (rather than a new enum value) so it passes
         # InvestmentFlowStatement#period_totals' `kind` filter -- the label
