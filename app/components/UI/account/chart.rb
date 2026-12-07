@@ -53,13 +53,43 @@ class UI::Account::Chart < ApplicationComponent
   end
 
   def converted_balance_money
-    return nil unless foreign_currency?
+    converted_money(view_balance_money)
+  end
 
-    begin
-      account.balance_money.exchange_to(account.family.currency)
-    rescue Money::ConversionError
-      nil
-    end
+  def converted_money(money)
+    return nil unless foreign_currency? && money
+
+    money.exchange_to(account.family.currency)
+  rescue Money::ConversionError
+    nil
+  end
+
+  def investment_summary_items
+    return [] unless account.investment?
+
+    [
+      {
+        key: :total,
+        label: I18n.t("investments.chart_summary.total", default: "Total"),
+        money: account.balance_money,
+        converted: converted_money(account.balance_money),
+        highlight: false
+      },
+      {
+        key: :liquid,
+        label: I18n.t("investments.chart_summary.liquid_amount", default: "Monto líquido"),
+        money: account.cash_balance_money,
+        converted: converted_money(account.cash_balance_money),
+        highlight: true
+      },
+      {
+        key: :invested,
+        label: I18n.t("investments.chart_summary.invested", default: "Invertido"),
+        money: holdings_value_money,
+        converted: converted_money(holdings_value_money),
+        highlight: false
+      }
+    ]
   end
 
   def view

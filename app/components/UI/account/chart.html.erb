@@ -16,6 +16,20 @@
         <% end %>
       </div>
 
+      <% if investment_summary_items.any? %>
+        <div class="mt-2 flex flex-wrap items-center gap-2 pt-2 border-t border-tertiary text-xs" data-testid="investment-balance-breakdown">
+          <% investment_summary_items.each do |item| %>
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg privacy-sensitive <%= item[:highlight] ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25' : 'bg-surface-inset text-primary' %>">
+              <span class="text-secondary"><%= item[:label] %>:</span>
+              <span class="font-semibold"><%= item[:money].format %></span>
+              <% if item[:converted] %>
+                <span class="text-secondary">(≈ <%= item[:converted].format %>)</span>
+              <% end %>
+            </span>
+          <% end %>
+        </div>
+      <% end %>
+
       <% if account.has_frozen_balance? %>
         <div class="mt-2 flex flex-wrap items-center gap-2 pt-2 border-t border-tertiary text-xs">
           <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-surface-inset text-primary privacy-sensitive">
