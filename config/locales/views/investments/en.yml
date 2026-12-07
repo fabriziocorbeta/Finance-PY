@@ -306,3 +306,7 @@ en:
       total: Portfolio balance
       total_value_tooltip: The total portfolio balance is the sum of brokerage cash
         (available for trading) and the current market value of your holdings.
+    chart_summary:
+      total: Total
+      liquid_amount: Liquid cash
+      invested: Invested

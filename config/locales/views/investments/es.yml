@@ -299,3 +299,7 @@ es:
       total: Saldo de la cartera
       total_value_tooltip: El saldo total de la cartera es la suma del efectivo de
         corretaje (disponible para operar) y el valor de mercado actual de tus inversiones.
+    chart_summary:
+      total: Total
+      liquid_amount: Monto líquido
+      invested: Invertido
