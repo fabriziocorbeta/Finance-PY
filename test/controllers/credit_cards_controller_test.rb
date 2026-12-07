@@ -147,4 +147,10 @@ class CreditCardsControllerTest < ActionDispatch::IntegrationTest
     assert_equal "daily", cc.usage_label_type
     assert_equal true, cc.show_chip
   end
+
+  test "sidebar navigation hides credit cards screen link" do
+    get root_path
+    assert_response :success
+    assert_select "nav a[href='#{credit_cards_path}']", count: 0
+  end
 end
