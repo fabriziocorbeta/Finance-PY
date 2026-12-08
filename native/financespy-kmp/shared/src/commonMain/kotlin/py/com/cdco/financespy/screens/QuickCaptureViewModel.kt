@@ -298,11 +298,13 @@ class QuickCaptureViewModel(
                 null
             }
 
-            val finalResult = if (localResult != null && localResult.isSuccess && localResult.getOrNull()?.items?.isNotEmpty() == true) {
-                localResult
+            val usedLocal = localResult != null && localResult.isSuccess && localResult.getOrNull()?.items?.isNotEmpty() == true
+            val finalResult = if (usedLocal) {
+                localResult!!
             } else {
                 runCatching { api.parseTransactionsText(text) }
             }
+            val sourceLabel = if (usedLocal) "IA Local (LiteRT)" else "IA Servidor"
 
             finalResult.onSuccess { response ->
                 if (response.items.isEmpty()) {
@@ -338,6 +340,7 @@ class QuickCaptureViewModel(
                 _state.value = current.copy(
                     isAnalyzing = false,
                     analysisCompleted = true,
+                    analysisSourceLabel = sourceLabel,
                     selectedAccountId = firstSuggestedAcc,
                     parsedItems = mapped,
                     error = null

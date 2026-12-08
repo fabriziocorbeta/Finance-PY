@@ -374,4 +374,61 @@ class QuickCaptureViewModelTest {
         assertEquals("Petrobras España", quickVm.state.value.name)
         assertEquals("IA Servidor", quickVm.state.value.analysisSourceLabel)
     }
+
+    @Test
+    fun localAiTextParsingWorksAndFallsBackToServerOnError() = runTest {
+        val api = QuickCaptureFakeApi()
+        var shouldThrow = false
+        val fakeLocalAi = object : LocalAiAnalyzer {
+            override fun isAvailable(): Boolean = true
+            override suspend fun analyzeInvoice(
+                imageBytes: ByteArray,
+                contentType: String,
+                accounts: List<AccountDto>,
+                categories: List<CategoryDto>,
+                merchants: List<MerchantDto>
+            ): InvoiceAnalysisResponseDto = error("unused")
+
+            override suspend fun parseTransactionsText(
+                text: String,
+                defaultCurrency: String,
+                accounts: List<AccountDto>,
+                categories: List<CategoryDto>,
+                merchants: List<MerchantDto>
+            ): ParsedTextTransactionsResponseDto {
+                if (shouldThrow) throw IllegalStateException("Local model unloaded")
+                return ParsedTextTransactionsResponseDto(
+                    items = listOf(
+                        TransactionSuggestionDto(
+                            name = "Café Local",
+                            amount = 15000.0,
+                            amount_cents = 15_000L,
+                            currency = defaultCurrency,
+                            date = "2026-12-08",
+                            nature = "expense"
+                        )
+                    ),
+                    count = 1
+                )
+            }
+        }
+
+        val quickVm = QuickCaptureViewModel(this, api, localAiAnalyzer = fakeLocalAi)
+        advanceUntilIdle()
+        quickVm.openTextMode("Café 15 mil")
+        quickVm.analyzeText()
+        advanceUntilIdle()
+
+        assertEquals(1, quickVm.state.value.parsedItems.size)
+        assertEquals("Café Local", quickVm.state.value.parsedItems.first().name)
+        assertEquals("IA Local (LiteRT)", quickVm.state.value.analysisSourceLabel)
+
+        shouldThrow = true
+        quickVm.openTextMode("Almuerzo 25 mil + Uber 12k")
+        quickVm.analyzeText()
+        advanceUntilIdle()
+
+        assertEquals(2, quickVm.state.value.parsedItems.size)
+        assertEquals("IA Servidor", quickVm.state.value.analysisSourceLabel)
+    }
 }
