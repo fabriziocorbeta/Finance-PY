@@ -67,6 +67,8 @@ android {
 
     kotlinOptions {
         jvmTarget = "11"
+        // litertlm-android artifacts ship Kotlin 2.3/2.4 metadata while this KMP project uses 2.1.0.
+        freeCompilerArgs += "-Xskip-metadata-version-check"
     }
 }
 
@@ -87,6 +89,8 @@ dependencies {
     // Best-effort device location at Wallet capture time (see
     // WalletCaptureHandler) -- only used here, androidApp-only.
     implementation(libs.play.services.location)
+    implementation(libs.litertlm.android)
+    implementation(libs.kotlinx.serialization.json)
     // EncryptedSharedPreferences for AndroidOfflineStore / AndroidDashboardCache /
     // PendingCaptureStore / OwnerScope. `shared` also depends on this but only as
     // `implementation`, which isn't exposed transitively -- declared again here for

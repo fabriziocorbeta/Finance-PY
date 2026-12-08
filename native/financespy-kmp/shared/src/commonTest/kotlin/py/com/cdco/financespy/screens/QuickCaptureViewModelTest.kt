@@ -8,6 +8,7 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import py.com.cdco.financespy.ai.LocalAiAnalyzer
 import py.com.cdco.financespy.api.FinancePyApi
 import py.com.cdco.financespy.api.dto.AccountDto
 import py.com.cdco.financespy.api.dto.AccountRefDto
@@ -320,5 +321,57 @@ class QuickCaptureViewModelTest {
         // Deselect first item (235,000), leaving only Café Cortado (15,000)
         quickVm.toggleLineItem(0)
         assertEquals("15000", quickVm.state.value.amountText)
+    }
+
+    @Test
+    fun localAiAnalyzerIsUsedWhenAvailableAndFallsBackToServerOnError() = runTest {
+        val api = QuickCaptureFakeApi()
+        var shouldThrow = false
+        val fakeLocalAi = object : LocalAiAnalyzer {
+            override fun isAvailable(): Boolean = true
+            override suspend fun analyzeInvoice(
+                imageBytes: ByteArray,
+                contentType: String,
+                accounts: List<AccountDto>,
+                categories: List<CategoryDto>,
+                merchants: List<MerchantDto>
+            ): InvoiceAnalysisResponseDto {
+                if (shouldThrow) throw RuntimeException("NPU busy")
+                return InvoiceAnalysisResponseDto(
+                    invoice = AnalyzedInvoicePayloadDto(merchant = "Oveja Negra Local", amount = 25000.0, currency = "PYG"),
+                    suggestion = TransactionSuggestionDto(
+                        name = "Oveja Negra Local",
+                        amount = 25000.0,
+                        amount_cents = 25_000L,
+                        currency = "PYG",
+                        date = "2026-12-08",
+                        nature = "expense"
+                    )
+                )
+            }
+
+            override suspend fun parseTransactionsText(
+                text: String,
+                defaultCurrency: String,
+                accounts: List<AccountDto>,
+                categories: List<CategoryDto>,
+                merchants: List<MerchantDto>
+            ): ParsedTextTransactionsResponseDto = api.parseTransactionsText(text)
+        }
+
+        val quickVm = QuickCaptureViewModel(this, api, localAiAnalyzer = fakeLocalAi)
+        advanceUntilIdle()
+
+        quickVm.startInvoiceAnalysis(byteArrayOf(1, 2), "factura.jpg", "image/jpeg")
+        advanceUntilIdle()
+        assertEquals("Oveja Negra Local", quickVm.state.value.name)
+        assertEquals("IA Local (LiteRT)", quickVm.state.value.analysisSourceLabel)
+
+        // When local inference fails, falls back to server API transparently
+        shouldThrow = true
+        quickVm.startInvoiceAnalysis(byteArrayOf(1, 2), "factura.jpg", "image/jpeg")
+        advanceUntilIdle()
+        assertEquals("Petrobras España", quickVm.state.value.name)
+        assertEquals("IA Servidor", quickVm.state.value.analysisSourceLabel)
     }
 }

@@ -43,6 +43,7 @@ lifecycle = "2.8.0"
 play-services-location = "21.3.0"
 play-services-maps = "19.0.0"
 maps-compose = "6.2.1"
+litertlm = "0.18.1"
 
 [libraries]
 androidx-appcompat = { module = "androidx.appcompat:appcompat", version.ref = "appcompat" }
@@ -67,6 +68,7 @@ lifecycle-process = { module = "androidx.lifecycle:lifecycle-process", version.r
 play-services-location = { module = "com.google.android.gms:play-services-location", version.ref = "play-services-location" }
 play-services-maps = { module = "com.google.android.gms:play-services-maps", version.ref = "play-services-maps" }
 maps-compose = { module = "com.google.maps.android:maps-compose", version.ref = "maps-compose" }
+litertlm-android = { module = "com.google.ai.edge.litertlm:litertlm-android", version.ref = "litertlm" }
 
 [plugins]
 kotlinMultiplatform = { id = "org.jetbrains.kotlin.multiplatform", version.ref = "kotlin" }
