@@ -34,6 +34,10 @@
 		A10000000000000000000002 /* LocationCaptureManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000002 /* LocationCaptureManager.swift */; };
 		A10000000000000000000003 /* WidgetDataStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000003 /* WidgetDataStore.swift */; };
 		A10000000000000000000004 /* InvoicePhotoComponents.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000004 /* InvoicePhotoComponents.swift */; };
+		A10000000000000000000011 /* LocalAiPreferences.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000011 /* LocalAiPreferences.swift */; };
+		A10000000000000000000012 /* LocalAiResponseParser.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000012 /* LocalAiResponseParser.swift */; };
+		A10000000000000000000013 /* LocalLiteRtAiEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000013 /* LocalLiteRtAiEngine.swift */; };
+		A10000000000000000000014 /* QuickCaptureSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000014 /* QuickCaptureSheet.swift */; };
 		300000000000000000000006 /* FinancePyApi.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000006 /* FinancePyApi.swift */; };
 		300000000000000000000007 /* AccountEntity.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000007 /* AccountEntity.swift */; };
 		300000000000000000000008 /* EntryEntity.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000008 /* EntryEntity.swift */; };
@@ -137,6 +141,10 @@
 		B10000000000000000000002 /* LocationCaptureManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocationCaptureManager.swift; sourceTree = "<group>"; };
 		B10000000000000000000003 /* WidgetDataStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetDataStore.swift; sourceTree = "<group>"; };
 		B10000000000000000000004 /* InvoicePhotoComponents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Components/InvoicePhotoComponents.swift; sourceTree = "<group>"; };
+		B10000000000000000000011 /* LocalAiPreferences.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalAiPreferences.swift; sourceTree = "<group>"; };
+		B10000000000000000000012 /* LocalAiResponseParser.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalAiResponseParser.swift; sourceTree = "<group>"; };
+		B10000000000000000000013 /* LocalLiteRtAiEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalLiteRtAiEngine.swift; sourceTree = "<group>"; };
+		B10000000000000000000014 /* QuickCaptureSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Components/QuickCaptureSheet.swift; sourceTree = "<group>"; };
 		200000000000000000000006 /* FinancePyApi.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FinancePyApi.swift; sourceTree = "<group>"; };
 		200000000000000000000007 /* AccountEntity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountEntity.swift; sourceTree = "<group>"; };
 		200000000000000000000008 /* EntryEntity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EntryEntity.swift; sourceTree = "<group>"; };
@@ -273,11 +281,22 @@
 				400000000000000000000003 /* Persistence */,
 				400000000000000000000004 /* Sync */,
 				400000000000000000000005 /* Screens */,
+				400000000000000000000011 /* AI */,
 				BB2BDA175DC315FA1C6C5DA9 /* Utils */,
 				20000000000000000000000E /* Info.plist */,
 				B9E7BAA80FDBBF95F945CF06 /* InfoPlist.strings */,
 			);
 			path = FinancePY;
+			sourceTree = "<group>";
+		};
+		400000000000000000000011 /* AI */ = {
+			isa = PBXGroup;
+			children = (
+				B10000000000000000000011 /* LocalAiPreferences.swift */,
+				B10000000000000000000012 /* LocalAiResponseParser.swift */,
+				B10000000000000000000013 /* LocalLiteRtAiEngine.swift */,
+			);
+			path = AI;
 			sourceTree = "<group>";
 		};
 		BB2BDA175DC315FA1C6C5DA9 /* Utils */ = {
@@ -368,6 +387,7 @@
 				800000000000000000000016 /* TransactionFormView.swift */,
 				55FC2A9DBF8473F032A10DBF /* TransactionLocationMapView.swift */,
 				B10000000000000000000004 /* InvoicePhotoComponents.swift */,
+				B10000000000000000000014 /* QuickCaptureSheet.swift */,
 				60000000000000000000B3,
 				60000000000000000000B4,
 				60000000000000000000B5,
@@ -646,6 +666,10 @@
 				800000000000000000000005 /* DebtsListView.swift in Sources */,
 				800000000000000000000006 /* TransactionFormView.swift in Sources */,
 				FCAD69D370B6ADF2B739478C /* TransactionLocationMapView.swift in Sources */,
+				A10000000000000000000011 /* LocalAiPreferences.swift in Sources */,
+				A10000000000000000000012 /* LocalAiResponseParser.swift in Sources */,
+				A10000000000000000000013 /* LocalLiteRtAiEngine.swift in Sources */,
+				A10000000000000000000014 /* QuickCaptureSheet.swift in Sources */,
 				50000000000000000000B1,
 				50000000000000000000B2,
 				50000000000000000000B3,

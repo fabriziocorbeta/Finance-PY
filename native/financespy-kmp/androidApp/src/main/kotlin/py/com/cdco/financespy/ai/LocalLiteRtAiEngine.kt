@@ -93,6 +93,22 @@ class LocalLiteRtAiEngine(
         }
 
         val obj = parseJsonObject(rawOutput)
+        buildInvoiceResponse(obj, accounts, categories, merchants)
+    }
+
+    internal fun buildInvoiceResponse(
+        rawOutput: String,
+        accounts: List<AccountDto>,
+        categories: List<CategoryDto>,
+        merchants: List<MerchantDto>
+    ): InvoiceAnalysisResponseDto = buildInvoiceResponse(parseJsonObject(rawOutput), accounts, categories, merchants)
+
+    internal fun buildInvoiceResponse(
+        obj: JsonObject,
+        accounts: List<AccountDto>,
+        categories: List<CategoryDto>,
+        merchants: List<MerchantDto>
+    ): InvoiceAnalysisResponseDto {
         val currency = normalizeCurrency(obj.string("currency"), defaultCurrency = "PYG")
         val rawAmount = obj.amount("amount", currency) ?: obj.amount("total", currency)
         val merchantName = obj.string("commercial_name")
@@ -124,7 +140,7 @@ class LocalLiteRtAiEngine(
             taxId?.let { "RUC $it" }
         ).joinToString(" · ").ifBlank { null }
 
-        InvoiceAnalysisResponseDto(
+        return InvoiceAnalysisResponseDto(
             invoice = AnalyzedInvoicePayloadDto(
                 merchant = merchantName,
                 legal_name = obj.string("legal_name"),
@@ -187,6 +203,24 @@ class LocalLiteRtAiEngine(
         }
 
         val obj = parseJsonObject(rawOutput)
+        buildTextResponse(obj, defaultCurrency, accounts, categories, merchants)
+    }
+
+    internal fun buildTextResponse(
+        rawOutput: String,
+        defaultCurrency: String,
+        accounts: List<AccountDto>,
+        categories: List<CategoryDto>,
+        merchants: List<MerchantDto>
+    ): ParsedTextTransactionsResponseDto = buildTextResponse(parseJsonObject(rawOutput), defaultCurrency, accounts, categories, merchants)
+
+    internal fun buildTextResponse(
+        obj: JsonObject,
+        defaultCurrency: String,
+        accounts: List<AccountDto>,
+        categories: List<CategoryDto>,
+        merchants: List<MerchantDto>
+    ): ParsedTextTransactionsResponseDto {
         val rawItems = (obj["items"] as? JsonArray) ?: JsonArray(emptyList())
         val suggestions = rawItems.mapNotNull { elem ->
             val itemObj = elem as? JsonObject ?: return@mapNotNull null
@@ -227,7 +261,7 @@ class LocalLiteRtAiEngine(
             )
         }
 
-        ParsedTextTransactionsResponseDto(items = suggestions, count = suggestions.size)
+        return ParsedTextTransactionsResponseDto(items = suggestions, count = suggestions.size)
     }
 
     private fun getOrInitEngine(modelPath: String, backendMode: String): Engine {
@@ -396,7 +430,11 @@ class LocalLiteRtAiEngine(
             }?.let { return it }
         }
         if (paymentMethod == "card") {
-            accounts.firstOrNull { it.account_type.equals("CreditCard", ignoreCase = true) }?.let { return it }
+            accounts.firstOrNull {
+                it.account_type.equals("credit_card", ignoreCase = true) ||
+                    it.account_type.equals("CreditCard", ignoreCase = true) ||
+                    it.name.contains("tarjeta", ignoreCase = true)
+            }?.let { return it }
         }
         return accounts.firstOrNull { it.currency.equals(currency, ignoreCase = true) } ?: accounts.first()
     }
@@ -407,15 +445,30 @@ class LocalLiteRtAiEngine(
         return elem.content.trim().takeIf { it.isNotBlank() && !it.equals("null", ignoreCase = true) }
     }
 
-    private fun JsonObject.amount(key: String, currency: String): Double? {
+    internal fun JsonObject.amount(key: String, currency: String): Double? {
         val elem = this[key] as? JsonPrimitive ?: return null
         val content = elem.content.trim()
         if (content.isBlank() || content.equals("null", ignoreCase = true)) return null
-        if (currency == "PYG") {
+        if (currency.equals("PYG", ignoreCase = true)) {
+            // Avoid turning JSON floats like "25000.0" or "25000.00" into 250000 / 2500000.
+            if (Regex("^-?\\d+[.,]\\d{1,2}$").matches(content)) {
+                return content.replace(",", ".").toDoubleOrNull()
+            }
             val digits = content.replace(Regex("[^0-9]"), "")
             return digits.toDoubleOrNull()
         }
-        return content.replace(",", ".").replace(Regex("[^0-9.]"), "").toDoubleOrNull()
+        val cleaned = content.replace(Regex("[^0-9.,-]"), "")
+        return when {
+            cleaned.contains(".") && cleaned.contains(",") -> {
+                if (cleaned.lastIndexOf(',') > cleaned.lastIndexOf('.')) {
+                    cleaned.replace(".", "").replace(",", ".").toDoubleOrNull()
+                } else {
+                    cleaned.replace(",", "").toDoubleOrNull()
+                }
+            }
+            cleaned.contains(",") -> cleaned.replace(",", ".").toDoubleOrNull()
+            else -> cleaned.toDoubleOrNull()
+        }
     }
 
     private fun normalizeCurrency(raw: String?, defaultCurrency: String): String {

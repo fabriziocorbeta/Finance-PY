@@ -1,5 +1,6 @@
 import SwiftUI
 import LocalAuthentication
+import UniformTypeIdentifiers
 
 struct SettingsView: View {
     // Clears the local SwiftData cache and flips the app back to LoginView --
@@ -23,6 +24,8 @@ struct SettingsView: View {
     @State private var appLockUnavailableMessage: String? = nil
     @ObservedObject private var locationManager = LocationCaptureManager.shared
     @ObservedObject private var outbox = OfflineOutbox.shared
+    @ObservedObject private var localAiPrefs = LocalAiPreferences.shared
+    @State private var showModelImporter = false
 
     private var appLockEnabledBinding: Binding<Bool> {
         Binding(
@@ -144,6 +147,65 @@ struct SettingsView: View {
                             }
                         }
 
+                        Section(
+                            header: Text("IA Local (LiteRT / Gemma 4)"),
+                            footer: Text("Seleccioná un modelo Gemma 4 (.litertlm / .task). Si la IA local falla o no está activa, se usará la IA del servidor automáticamente.")
+                        ) {
+                            Toggle("Usar IA local en el teléfono", isOn: Binding(
+                                get: { localAiPrefs.state.enabled },
+                                set: { localAiPrefs.setEnabled($0) }
+                            ))
+                            .disabled(localAiPrefs.state.modelPath == nil || localAiPrefs.state.isImporting)
+
+                            if let modelName = localAiPrefs.state.modelName {
+                                let mb = max(1, localAiPrefs.state.modelSizeBytes / (1024 * 1024))
+                                LabeledContent("Modelo cargado", value: "\(modelName) (\(mb) MB)")
+                            } else {
+                                LabeledContent("Modelo", value: "Ninguno seleccionado")
+                            }
+
+                            Picker("Aceleración", selection: Binding(
+                                get: { localAiPrefs.state.backendMode },
+                                set: { localAiPrefs.setBackendMode($0) }
+                            )) {
+                                ForEach(LocalAiBackendMode.allCases) { mode in
+                                    Text(mode.rawValue).tag(mode)
+                                }
+                            }
+                            .pickerStyle(.segmented)
+
+                            Button {
+                                showModelImporter = true
+                            } label: {
+                                if localAiPrefs.state.isImporting {
+                                    HStack {
+                                        ProgressView()
+                                        Text("Copiando modelo...")
+                                    }
+                                } else {
+                                    Label(
+                                        localAiPrefs.state.modelPath == nil ? "Seleccionar .litertlm / .task" : "Cambiar modelo",
+                                        systemImage: "doc.badge.plus"
+                                    )
+                                }
+                            }
+                            .disabled(localAiPrefs.state.isImporting)
+
+                            if localAiPrefs.state.modelPath != nil {
+                                Button(role: .destructive) {
+                                    localAiPrefs.clearModel()
+                                } label: {
+                                    Label("Quitar modelo local", systemImage: "trash")
+                                }
+                            }
+
+                            if let status = localAiPrefs.state.statusMessage {
+                                Text(status)
+                                    .font(.caption)
+                                    .foregroundColor(.secondary)
+                            }
+                        }
+
                         if let usage = usage {
                             Section(header: Text("Uso y API")) {
                                 ProfileRow(label: "Método de autenticación", value: usage.authenticationMethod ?? "N/A")
@@ -173,6 +235,17 @@ struct SettingsView: View {
             .navigationBarTitleDisplayMode(.inline)
             .task {
                 await loadSettings()
+            }
+            .fileImporter(
+                isPresented: $showModelImporter,
+                allowedContentTypes: [.data],
+                allowsMultipleSelection: false
+            ) { result in
+                if case .success(let urls) = result, let first = urls.first {
+                    Task {
+                        await localAiPrefs.importModel(from: first)
+                    }
+                }
             }
             .alert("¿Cerrar sesión?", isPresented: $showLogoutAlert) {
                 Button("Cancelar", role: .cancel) { }

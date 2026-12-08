@@ -138,9 +138,38 @@ struct CategoryRefDto: Codable {
     let icon: String
 }
 
+struct MerchantCatalogItemDto: Codable, Identifiable, Hashable {
+    let id: String
+    let description: String
+    let unitPrice: Double?
+    let unitOfMeasure: String?
+    let currency: String?
+    let usageCount: Int?
+}
+
 struct MerchantRefDto: Codable {
     let id: String
     let name: String
+    let taxId: String?
+    let commercialName: String?
+    let legalName: String?
+    let catalogItems: [MerchantCatalogItemDto]?
+
+    init(
+        id: String,
+        name: String,
+        taxId: String? = nil,
+        commercialName: String? = nil,
+        legalName: String? = nil,
+        catalogItems: [MerchantCatalogItemDto]? = nil
+    ) {
+        self.id = id
+        self.name = name
+        self.taxId = taxId
+        self.commercialName = commercialName
+        self.legalName = legalName
+        self.catalogItems = catalogItems
+    }
 }
 
 // MARK: - API Service
