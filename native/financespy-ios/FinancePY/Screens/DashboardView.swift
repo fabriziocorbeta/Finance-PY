@@ -11,6 +11,9 @@ struct DashboardView: View {
     @Query(sort: \EntryEntity.date, order: .reverse)
     private var entries: [EntryEntity]
 
+    @State private var quickCaptureMode: QuickCaptureMode? = nil
+    @State private var showManualForm = false
+
     private var recentEntries: [EntryEntity] {
         Array(entries.prefix(20))
     }
@@ -172,6 +175,28 @@ struct DashboardView: View {
             }
             .navigationTitle("Inicio")
             .toolbar {
+                ToolbarItem(placement: .navigationBarLeading) {
+                    Menu {
+                        Button {
+                            quickCaptureMode = .invoice
+                        } label: {
+                            Label("Escanear factura con IA", systemImage: "camera.viewfinder")
+                        }
+                        Button {
+                            quickCaptureMode = .text
+                        } label: {
+                            Label("Carga rápida por texto", systemImage: "text.bubble")
+                        }
+                        Button {
+                            showManualForm = true
+                        } label: {
+                            Label("Nuevo movimiento manual", systemImage: "square.and.pencil")
+                        }
+                    } label: {
+                        Image(systemName: "plus.circle.fill")
+                            .font(.title3)
+                    }
+                }
                 ToolbarItem(placement: .navigationBarTrailing) {
                     if syncEngine.isSyncing {
                         ProgressView()
@@ -188,6 +213,12 @@ struct DashboardView: View {
                 if accounts.isEmpty || syncEngine.balanceSheet == nil {
                     _ = await syncEngine.syncAll()
                 }
+            }
+            .sheet(item: $quickCaptureMode) { mode in
+                QuickCaptureSheet(syncEngine: syncEngine, mode: mode)
+            }
+            .sheet(isPresented: $showManualForm) {
+                TransactionFormView()
             }
         }
     }

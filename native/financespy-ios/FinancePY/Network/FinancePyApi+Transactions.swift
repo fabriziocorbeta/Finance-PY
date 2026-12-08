@@ -212,4 +212,103 @@ extension FinancePyApi {
     func downloadTransactionInvoicePhoto(transactionId: String) async throws -> Data {
         try await ApiClient.shared.downloadData(path: "/api/v1/transactions/\(transactionId)/invoice_photo")
     }
+
+    func analyzeInvoice(
+        imageData: Data,
+        fileName: String = "invoice.jpg",
+        mimeType: String = "image/jpeg"
+    ) async throws -> InvoiceAnalysisResponseDto {
+        try await ApiClient.shared.uploadMultipart(
+            path: "/api/v1/transactions/analyze_invoice",
+            fields: [:],
+            fileField: "file",
+            fileData: imageData,
+            fileName: fileName,
+            mimeType: mimeType
+        )
+    }
+
+    func parseTransactionsText(text: String) async throws -> ParsedTextTransactionsResponseDto {
+        let body = ParseTransactionsTextRequest(text: text)
+        return try await ApiClient.shared.request(
+            method: "POST",
+            path: "/api/v1/transactions/parse_text",
+            body: body
+        )
+    }
+}
+
+// MARK: - AI Quick Capture DTOs
+
+struct ParseTransactionsTextRequest: Codable {
+    let text: String
+}
+
+struct SuggestedAccountDto: Codable {
+    let id: String
+    let name: String
+    let accountType: String?
+    let currency: String?
+}
+
+struct SuggestedCategoryDto: Codable {
+    let id: String
+    let name: String
+    let color: String?
+    let icon: String?
+}
+
+struct SuggestedMerchantDto: Codable {
+    let id: String
+    let name: String
+}
+
+struct SuggestedLineItemDto: Codable, Identifiable, Hashable {
+    var id: String { "\(description)-\(unitPrice ?? 0)-\(total ?? 0)" }
+    let description: String
+    let quantity: Double?
+    let unitPrice: Double?
+    let unitOfMeasure: String?
+    let total: Double?
+    let currency: String?
+}
+
+struct AnalyzedInvoicePayloadDto: Codable {
+    let merchant: String?
+    let legalName: String?
+    let commercialName: String?
+    let date: String?
+    let amount: Double?
+    let currency: String?
+    let invoiceNumber: String?
+    let taxId: String?
+    let paymentMethod: String?
+    let direction: String?
+    let summary: String?
+}
+
+struct TransactionSuggestionDto: Codable, Identifiable {
+    var id: String { "\(name)-\(amount ?? 0)-\(date ?? "")" }
+    let name: String
+    let amount: Double?
+    let amountCents: Int64?
+    let currency: String?
+    let date: String?
+    let nature: String?
+    let notes: String?
+    let paymentMethod: String?
+    let suggestedAccount: SuggestedAccountDto?
+    let suggestedCategory: SuggestedCategoryDto?
+    let suggestedMerchant: SuggestedMerchantDto?
+    let lineItems: [SuggestedLineItemDto]?
+}
+
+struct InvoiceAnalysisResponseDto: Codable {
+    let invoice: AnalyzedInvoicePayloadDto
+    let suggestion: TransactionSuggestionDto
+}
+
+struct ParsedTextTransactionsResponseDto: Codable {
+    let items: [TransactionSuggestionDto]
+    let count: Int
 }
