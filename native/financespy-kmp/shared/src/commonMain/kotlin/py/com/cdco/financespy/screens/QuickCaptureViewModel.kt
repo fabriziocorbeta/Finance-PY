@@ -9,8 +9,10 @@ import py.com.cdco.financespy.api.FinancePyApi
 import py.com.cdco.financespy.api.dto.AccountDto
 import py.com.cdco.financespy.api.dto.CategoryDto
 import py.com.cdco.financespy.api.dto.CreateTransactionBody
+import py.com.cdco.financespy.api.dto.MerchantDto
 import py.com.cdco.financespy.api.dto.QuickCaptureDraft
 import py.com.cdco.financespy.api.dto.SuggestedFuelLogDto
+import py.com.cdco.financespy.api.dto.SuggestedLineItemDto
 import py.com.cdco.financespy.api.dto.TransactionFuelLogLineRequestDto
 import py.com.cdco.financespy.api.dto.TransactionFuelLogRequestDto
 import py.com.cdco.financespy.api.dto.TransactionSuggestionDto
@@ -36,6 +38,12 @@ data class EditableQuickTextItem(
     val notes: String?
 )
 
+data class SelectableInvoiceLineItem(
+    val index: Int,
+    val item: SuggestedLineItemDto,
+    val selected: Boolean = true
+)
+
 data class QuickCaptureUiState(
     val mode: QuickCaptureMode = QuickCaptureMode.INVOICE,
     val isAnalyzing: Boolean = false,
@@ -44,6 +52,7 @@ data class QuickCaptureUiState(
     val error: String? = null,
     val accounts: List<AccountDto> = emptyList(),
     val categories: List<CategoryDto> = emptyList(),
+    val merchants: List<MerchantDto> = emptyList(),
 
     // Invoice mode fields
     val invoiceBytes: ByteArray? = null,
@@ -57,6 +66,8 @@ data class QuickCaptureUiState(
     val selectedAccountId: String? = null,
     val selectedCategoryId: String? = null,
     val selectedMerchantId: String? = null,
+    val selectedMerchantName: String? = null,
+    val lineItems: List<SelectableInvoiceLineItem> = emptyList(),
     val notes: String = "",
     val taxId: String? = null,
     val invoiceNumber: String? = null,
@@ -105,6 +116,12 @@ class QuickCaptureViewModel(
                 api.fetchCategories()
             } ?: runCatching { api.fetchCategories() }.getOrDefault(emptyList())
             _state.value = _state.value.copy(categories = categories)
+        }
+        scope.launch {
+            val merchants = outbox?.cachedList("merchants", MerchantDto.serializer()) {
+                api.fetchMerchants()
+            } ?: runCatching { api.fetchMerchants() }.getOrDefault(emptyList())
+            _state.value = _state.value.copy(merchants = merchants)
         }
     }
 
@@ -164,6 +181,9 @@ class QuickCaptureViewModel(
             ?: current.accounts.firstOrNull()?.id
 
         val formattedAmount = formatEditableAmount(suggestion.amount, suggestion.currency)
+        val selectableItems = suggestion.line_items.mapIndexed { idx, li ->
+            SelectableInvoiceLineItem(index = idx, item = li, selected = true)
+        }
 
         _state.value = current.copy(
             isAnalyzing = false,
@@ -177,11 +197,20 @@ class QuickCaptureViewModel(
             selectedAccountId = resolvedAccountId,
             selectedCategoryId = suggestion.suggested_category?.id,
             selectedMerchantId = suggestion.suggested_merchant?.id,
+            selectedMerchantName = suggestion.suggested_merchant?.name,
+            lineItems = selectableItems,
             notes = suggestion.notes.orEmpty(),
             taxId = taxId,
             invoiceNumber = invoiceNumber,
             suggestedFuelLog = suggestion.suggested_fuel_log
         )
+
+        // Refresh merchants list in background so the newly learned business is immediately selectable
+        scope.launch {
+            runCatching { api.fetchMerchants() }.onSuccess { fresh ->
+                _state.value = _state.value.copy(merchants = fresh)
+            }
+        }
     }
 
     fun openTextMode(prefill: String = "") {
@@ -286,6 +315,26 @@ class QuickCaptureViewModel(
     fun updateNature(value: String) { _state.value = _state.value.copy(nature = value) }
     fun updateSelectedAccountId(value: String?) { _state.value = _state.value.copy(selectedAccountId = value) }
     fun updateSelectedCategoryId(value: String?) { _state.value = _state.value.copy(selectedCategoryId = value) }
+    fun updateSelectedMerchantId(value: String?) {
+        val name = _state.value.merchants.firstOrNull { it.id == value }?.name
+        _state.value = _state.value.copy(selectedMerchantId = value, selectedMerchantName = name)
+    }
+
+    fun toggleLineItem(index: Int) {
+        val current = _state.value
+        val updated = current.lineItems.map { entry ->
+            if (entry.index == index) entry.copy(selected = !entry.selected) else entry
+        }
+        val selectedSum = updated.filter { it.selected }.sumOf { entry ->
+            entry.item.total ?: ((entry.item.unit_price ?: 0.0) * entry.item.quantity)
+        }
+        val newAmount = if (selectedSum > 0.0) {
+            formatEditableAmount(selectedSum, current.currency)
+        } else {
+            current.amountText
+        }
+        _state.value = current.copy(lineItems = updated, amountText = newAmount)
+    }
 
     fun buildFormDraft(): QuickCaptureDraft {
         val s = _state.value
@@ -299,6 +348,7 @@ class QuickCaptureViewModel(
             merchantId = s.selectedMerchantId,
             notes = s.notes,
             suggestedFuelLog = s.suggestedFuelLog,
+            lineItems = s.lineItems.filter { it.selected }.map { it.item },
             invoicePhotoBytes = s.invoiceBytes,
             invoicePhotoName = s.invoiceFileName,
             invoicePhotoContentType = s.invoiceContentType

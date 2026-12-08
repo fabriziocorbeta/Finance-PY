@@ -642,13 +642,31 @@ RSpec.configure do |config|
               name: { type: :string }
             }
           },
+          MerchantCatalogItem: {
+            type: :object,
+            required: %w[id name unit_of_measure currency],
+            properties: {
+              id: { type: :string, format: :uuid },
+              name: { type: :string },
+              unit_price: { type: :number, nullable: true },
+              unit_of_measure: { type: :string },
+              currency: { type: :string }
+            }
+          },
           MerchantDetail: {
             type: :object,
             required: %w[id name type created_at updated_at],
             properties: {
               id: { type: :string, format: :uuid },
               name: { type: :string },
+              commercial_name: { type: :string, nullable: true },
+              legal_name: { type: :string, nullable: true },
+              tax_id: { type: :string, nullable: true },
               type: { type: :string, enum: %w[FamilyMerchant ProviderMerchant] },
+              catalog_items: {
+                type: :array,
+                items: { '$ref' => '#/components/schemas/MerchantCatalogItem' }
+              },
               created_at: { type: :string, format: :'date-time' },
               updated_at: { type: :string, format: :'date-time' }
             }
@@ -998,6 +1016,20 @@ RSpec.configure do |config|
                         cost: { type: :number }
                       }
                     }
+                  }
+                }
+              },
+              line_items: {
+                type: :array,
+                items: {
+                  type: :object,
+                  properties: {
+                    description: { type: :string },
+                    quantity: { type: :number },
+                    unit_price: { type: :number, nullable: true },
+                    unit_of_measure: { type: :string },
+                    total: { type: :number, nullable: true },
+                    currency: { type: :string }
                   }
                 }
               }

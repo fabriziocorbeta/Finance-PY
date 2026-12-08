@@ -77,11 +77,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import py.com.cdco.financespy.api.dto.AccountDto
 import py.com.cdco.financespy.api.dto.CategoryDto
+import py.com.cdco.financespy.api.dto.MerchantDto
 import py.com.cdco.financespy.api.dto.QuickCaptureDraft
 import py.com.cdco.financespy.screens.EditableQuickTextItem
 import py.com.cdco.financespy.screens.QuickCaptureMode
 import py.com.cdco.financespy.screens.QuickCaptureUiState
 import py.com.cdco.financespy.screens.QuickCaptureViewModel
+import py.com.cdco.financespy.screens.SelectableInvoiceLineItem
 import py.com.cdco.financespy.theme.FinancePyColors
 import py.com.cdco.financespy.theme.LocalUiVariant
 import py.com.cdco.financespy.theme.UiVariant
@@ -331,6 +333,8 @@ fun QuickCaptureBottomSheet(
                     onUpdateDate = viewModel::updateDate,
                     onSelectAccount = viewModel::updateSelectedAccountId,
                     onSelectCategory = viewModel::updateSelectedCategoryId,
+                    onSelectMerchant = viewModel::updateSelectedMerchantId,
+                    onToggleLineItem = viewModel::toggleLineItem,
                     onRetry = viewModel::retryInvoiceAnalysis,
                     onSave = {
                         viewModel.saveInvoice(
@@ -386,6 +390,8 @@ private fun InvoiceQuickCaptureContent(
     onUpdateDate: (String) -> Unit,
     onSelectAccount: (String?) -> Unit,
     onSelectCategory: (String?) -> Unit,
+    onSelectMerchant: (String?) -> Unit,
+    onToggleLineItem: (Int) -> Unit,
     onRetry: () -> Unit,
     onSave: () -> Unit,
     onEditDetails: () -> Unit
@@ -557,11 +563,14 @@ private fun InvoiceQuickCaptureContent(
         return
     }
 
-    if (!state.taxId.isNullOrBlank() || !state.invoiceNumber.isNullOrBlank() || state.suggestedFuelLog != null) {
+    if (!state.taxId.isNullOrBlank() || !state.invoiceNumber.isNullOrBlank() || state.suggestedFuelLog != null || !state.selectedMerchantName.isNullOrBlank()) {
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
+            state.selectedMerchantName?.takeIf { it.isNotBlank() }?.let { merch ->
+                MetadataBadge(text = "Negocio: $merch", accent = EmeraldAiAccent)
+            }
             state.taxId?.takeIf { it.isNotBlank() }?.let { ruc ->
                 MetadataBadge(text = "RUC $ruc", accent = PurpleCameraAccent)
             }
@@ -572,6 +581,32 @@ private fun InvoiceQuickCaptureContent(
                 val totalLiters = fl.lines.sumOf { it.liters }
                 val label = if (totalLiters > 0.0) "Combustible · $totalLiters L" else "Combustible detectado"
                 MetadataBadge(text = label, accent = EmeraldAiAccent, icon = Icons.Default.DirectionsCar)
+            }
+        }
+    }
+
+    if (state.merchants.isNotEmpty()) {
+        QuickMerchantSelector(
+            merchants = state.merchants,
+            selectedId = state.selectedMerchantId,
+            fallbackName = state.selectedMerchantName,
+            onSelect = onSelectMerchant
+        )
+    }
+
+    if (state.lineItems.isNotEmpty()) {
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(
+                text = "Ítems detectados (tocá para incluir/excluir)",
+                style = MaterialTheme.typography.labelSmall,
+                color = FinancePyColors.textSecondary()
+            )
+            state.lineItems.forEach { entry ->
+                SelectableLineItemRow(
+                    entry = entry,
+                    currency = state.currency,
+                    onClick = { onToggleLineItem(entry.index) }
+                )
             }
         }
     }
@@ -1057,5 +1092,125 @@ private fun QuickCategorySelector(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun QuickMerchantSelector(
+    merchants: List<MerchantDto>,
+    selectedId: String?,
+    fallbackName: String?,
+    onSelect: (String?) -> Unit
+) {
+    var expanded by remember { mutableStateOf(false) }
+    val selected = merchants.firstOrNull { it.id == selectedId }
+
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(
+            text = "Negocio / Comerciante",
+            style = MaterialTheme.typography.labelSmall,
+            color = FinancePyColors.textSecondary()
+        )
+        Box {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(8.dp))
+                    .border(1.dp, FinancePyColors.borderSecondary(), RoundedCornerShape(8.dp))
+                    .clickable { expanded = true }
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = selected?.name ?: fallbackName ?: "Seleccionar negocio",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = FinancePyColors.textPrimary(),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Icon(
+                    imageVector = Icons.Default.ArrowDropDown,
+                    contentDescription = null,
+                    tint = FinancePyColors.textSecondary()
+                )
+            }
+            DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                DropdownMenuItem(
+                    text = { Text("(ninguno)") },
+                    onClick = {
+                        expanded = false
+                        onSelect(null)
+                    }
+                )
+                merchants.forEach { merch ->
+                    DropdownMenuItem(
+                        text = {
+                            val label = merch.tax_id?.takeIf { it.isNotBlank() }?.let { "${merch.name} · RUC $it" } ?: merch.name
+                            Text(label)
+                        },
+                        onClick = {
+                            expanded = false
+                            onSelect(merch.id)
+                        }
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SelectableLineItemRow(
+    entry: SelectableInvoiceLineItem,
+    currency: String,
+    onClick: () -> Unit
+) {
+    val lineTotal = entry.item.total ?: ((entry.item.unit_price ?: 0.0) * entry.item.quantity)
+    val unitPrice = entry.item.unit_price ?: lineTotal
+    val bgColor = if (entry.selected) {
+        EmeraldAiAccent.copy(alpha = 0.13f)
+    } else {
+        FinancePyColors.container()
+    }
+    val borderColor = if (entry.selected) {
+        EmeraldAiAccent.copy(alpha = 0.45f)
+    } else {
+        FinancePyColors.borderSecondary()
+    }
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(10.dp))
+            .background(bgColor)
+            .border(1.dp, borderColor, RoundedCornerShape(10.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = entry.item.description,
+                style = MaterialTheme.typography.bodySmall.copy(
+                    fontWeight = if (entry.selected) FontWeight.SemiBold else FontWeight.Normal
+                ),
+                color = FinancePyColors.textPrimary(),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            val qtyStr = if (entry.item.quantity % 1.0 == 0.0) entry.item.quantity.toInt().toString() else entry.item.quantity.toString()
+            Text(
+                text = "$qtyStr × ${formatMoney(unitPrice, currency)}",
+                style = MaterialTheme.typography.labelSmall,
+                color = FinancePyColors.textSecondary()
+            )
+        }
+        Text(
+            text = formatMoney(lineTotal, currency),
+            style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold),
+            color = if (entry.selected) EmeraldAiAccent else FinancePyColors.textSecondary()
+        )
     }
 }

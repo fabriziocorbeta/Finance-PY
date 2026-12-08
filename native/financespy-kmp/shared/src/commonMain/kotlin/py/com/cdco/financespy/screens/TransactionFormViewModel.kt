@@ -10,6 +10,7 @@ import py.com.cdco.financespy.api.dto.CategoryDto
 import py.com.cdco.financespy.api.dto.CreateTransactionBody
 import py.com.cdco.financespy.api.dto.FleetVehicleDto
 import py.com.cdco.financespy.api.dto.InvoicePhotoDto
+import py.com.cdco.financespy.api.dto.MerchantCatalogItemDto
 import py.com.cdco.financespy.api.dto.MerchantDto
 import py.com.cdco.financespy.api.dto.QuickCaptureDraft
 import py.com.cdco.financespy.api.dto.TagDto
@@ -68,7 +69,8 @@ data class TransactionFormState(
     val hasNewInvoicePhoto: Boolean = false,
     val removeExistingInvoicePhoto: Boolean = false,
     val transfer: TransferInfoDto? = null,
-    val accountName: String = ""
+    val accountName: String = "",
+    val selectedItemQuantities: Map<String, Int> = emptyMap()
 )
 
 class TransactionFormViewModel(
@@ -102,8 +104,14 @@ class TransactionFormViewModel(
             _state.value = _state.value.copy(categories = categories)
         }
         scope.launch {
-            val merchants = outbox?.cachedList("merchants", MerchantDto.serializer()) { api.fetchMerchants() } ?: runCatching { api.fetchMerchants() }.getOrDefault(emptyList())
-            _state.value = _state.value.copy(merchants = merchants)
+            val cachedMerchants = outbox?.cachedList("merchants", MerchantDto.serializer()) { api.fetchMerchants() }
+            if (cachedMerchants != null) {
+                _state.value = _state.value.copy(merchants = cachedMerchants)
+            }
+            // Also refresh live merchants so newly learned invoice merchants & catalog_items appear right away
+            runCatching { api.fetchMerchants() }.onSuccess { fresh ->
+                _state.value = _state.value.copy(merchants = fresh)
+            }
         }
         scope.launch {
             val tags = outbox?.cachedList("tags", TagDto.serializer()) { api.fetchTags() } ?: runCatching { api.fetchTags() }.getOrDefault(emptyList())
@@ -218,7 +226,75 @@ class TransactionFormViewModel(
             fuelLogVehicleId = current.fuelLogVehicleId ?: current.fleetVehicles.firstOrNull()?.id
         )
     }
-    fun updateMerchantId(value: String?) { _state.value = _state.value.copy(merchantId = value) }
+    fun updateMerchantId(value: String?) {
+        val merchant = _state.value.merchants.firstOrNull { it.id == value }
+        val current = _state.value
+        val updatedName = if (current.name.isBlank() && merchant != null) merchant.name else current.name
+        _state.value = current.copy(
+            merchantId = value,
+            name = updatedName,
+            selectedItemQuantities = emptyMap()
+        )
+    }
+
+    fun toggleCatalogItem(item: MerchantCatalogItemDto) {
+        val current = _state.value
+        val updated = current.selectedItemQuantities.toMutableMap()
+        val currentQty = updated[item.id] ?: 0
+        if (currentQty > 0) {
+            updated.remove(item.id)
+        } else {
+            updated[item.id] = 1
+        }
+        applyCatalogSelection(updated)
+    }
+
+    fun adjustCatalogItemQuantity(item: MerchantCatalogItemDto, delta: Int) {
+        val current = _state.value
+        val updated = current.selectedItemQuantities.toMutableMap()
+        val nextQty = (updated[item.id] ?: 0) + delta
+        if (nextQty <= 0) {
+            updated.remove(item.id)
+        } else {
+            updated[item.id] = nextQty
+        }
+        applyCatalogSelection(updated)
+    }
+
+    private fun applyCatalogSelection(quantities: Map<String, Int>) {
+        val current = _state.value
+        val merchant = current.merchants.firstOrNull { it.id == current.merchantId }
+        val catalogById = merchant?.catalog_items?.associateBy { it.id }.orEmpty()
+
+        var sum = 0.0
+        var currency = "PYG"
+        val itemNames = mutableListOf<String>()
+        quantities.forEach { (itemId, qty) ->
+            val ci = catalogById[itemId] ?: return@forEach
+            val price = ci.unit_price ?: 0.0
+            sum += price * qty
+            currency = ci.currency
+            itemNames += if (qty > 1) "${qty}x ${ci.name}" else ci.name
+        }
+
+        val newAmountText = if (sum > 0.0) {
+            QuickCaptureViewModel.formatEditableAmount(sum, currency)
+        } else {
+            current.amountText
+        }
+
+        val newName = if (itemNames.isNotEmpty() && (current.name.isBlank() || current.name == merchant?.name)) {
+            "${merchant?.name ?: ""} · ${itemNames.joinToString(", ")}".trimStart(' ', '·')
+        } else {
+            current.name
+        }
+
+        _state.value = current.copy(
+            selectedItemQuantities = quantities,
+            amountText = newAmountText,
+            name = newName
+        )
+    }
 
     fun setCapturedLocation(latitude: Double, longitude: Double) {
         _state.value = _state.value.copy(

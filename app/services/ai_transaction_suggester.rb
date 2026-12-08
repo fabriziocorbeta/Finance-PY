@@ -16,16 +16,21 @@ class AiTransactionSuggester
     amount = data[:amount]&.to_f
     date = data[:date].presence || Date.current.strftime("%Y-%m-%d")
 
-    merchant_record = find_merchant(
+    merchant_record = find_or_upsert_merchant(
       tax_id: data[:tax_id],
-      names: [ data[:commercial_name], data[:merchant], data[:legal_name] ]
+      names: [ data[:commercial_name], data[:merchant], data[:legal_name] ],
+      legal_name: data[:legal_name],
+      commercial_name: data[:commercial_name]
     )
+
+    normalized_items = normalize_line_items(data[:line_items], currency)
+    upsert_catalog_items(merchant_record, normalized_items, currency: currency, date: date) if merchant_record
 
     fuel_suggestion = build_fuel_suggestion(data[:line_items])
     category_record = resolve_category(
       explicit_name: nil,
       merchant_label: merchant_label,
-      summary_text: [ data[:summary], Array(data[:line_items]).map { |li| li[:description] || li["description"] }.join(" ") ].compact.join(" "),
+      summary_text: [ data[:summary], normalized_items.map { |li| li[:description] }.join(" ") ].compact.join(" "),
       merchant_record: merchant_record,
       amount: amount,
       currency: currency,
@@ -49,7 +54,8 @@ class AiTransactionSuggester
       suggested_account: serialize_account(account_record),
       suggested_category: serialize_category(category_record),
       suggested_merchant: serialize_merchant(merchant_record),
-      suggested_fuel_log: fuel_suggestion
+      suggested_fuel_log: fuel_suggestion,
+      line_items: normalized_items
     }
   end
 
@@ -139,6 +145,96 @@ class AiTransactionSuggester
       pool.find { |a| a.id == recent_account_id } ||
         (user&.default_account_id && candidates.find { |a| a.id == user.default_account_id }) ||
         pool.first
+    end
+
+    def find_or_upsert_merchant(tax_id:, names:, legal_name: nil, commercial_name: nil)
+      clean_tax = tax_id.to_s.strip.presence
+      clean_legal = legal_name.to_s.strip.presence
+      clean_commercial = commercial_name.to_s.strip.presence
+      fallback_name = Array(names).compact.map { |n| n.to_s.strip }.reject(&:blank?).first
+      display_name = clean_commercial || fallback_name || clean_legal
+
+      existing = find_merchant(tax_id: clean_tax, names: names)
+      if existing
+        updates = {}
+        updates[:commercial_name] = clean_commercial if existing.respond_to?(:commercial_name) && existing.commercial_name.blank? && clean_commercial.present?
+        updates[:legal_name] = clean_legal if existing.respond_to?(:legal_name) && existing.legal_name.blank? && clean_legal.present?
+        updates[:tax_id] = clean_tax if existing.respond_to?(:tax_id) && existing.tax_id.blank? && clean_tax.present?
+        existing.update(updates) if updates.any? && existing.type == "FamilyMerchant"
+        return existing
+      end
+
+      return nil if display_name.blank? && clean_tax.blank?
+
+      merchant = family.merchants.build(name: display_name || clean_tax)
+      merchant.commercial_name = clean_commercial if merchant.respond_to?(:commercial_name=) && clean_commercial.present?
+      merchant.legal_name = clean_legal if merchant.respond_to?(:legal_name=) && clean_legal.present?
+      merchant.tax_id = clean_tax if merchant.respond_to?(:tax_id=) && clean_tax.present?
+      merchant.save!
+      @family_merchants = nil
+      merchant
+    rescue ActiveRecord::RecordInvalid, ActiveRecord::RecordNotUnique => e
+      Rails.logger.warn("AiTransactionSuggester merchant upsert skipped: #{e.message}")
+      find_merchant(tax_id: clean_tax, names: names)
+    end
+
+    def normalize_line_items(raw_items, currency)
+      Array(raw_items).filter_map do |raw_line|
+        line = raw_line.is_a?(Hash) ? raw_line.with_indifferent_access : nil
+        next unless line
+
+        desc = line[:description].to_s.strip
+        next if desc.blank?
+
+        qty = line[:quantity].to_f
+        qty = 1.0 if qty <= 0
+        total = line[:total].present? ? line[:total].to_f : nil
+        unit_price = line[:unit_price].present? ? line[:unit_price].to_f : nil
+        unit_price = (total / qty).round(currency == "PYG" ? 0 : 2) if (unit_price.nil? || unit_price <= 0) && total&.positive?
+        total = (unit_price * qty).round(currency == "PYG" ? 0 : 2) if (total.nil? || total <= 0) && unit_price&.positive?
+
+        {
+          description: desc,
+          quantity: qty,
+          unit_price: unit_price,
+          unit_of_measure: line[:unit_of_measure].presence || infer_unit_of_measure(desc),
+          total: total,
+          currency: currency
+        }
+      end
+    end
+
+    def upsert_catalog_items(merchant, normalized_items, currency:, date:)
+      return if normalized_items.empty?
+
+      effective_date = begin
+        Date.parse(date.to_s)
+      rescue ArgumentError, TypeError
+        Date.current
+      end
+
+      normalized_items.each do |item|
+        unit_price = item[:unit_price].to_d rescue 0.to_d
+        next if item[:description].blank? || unit_price <= 0
+
+        ci = family.merchant_catalog_items.find_or_initialize_by(
+          merchant: merchant,
+          commercial_item_name: item[:description]
+        )
+        ci.unit_of_measure = item[:unit_of_measure].presence || "unit"
+        ci.reference_unit_price = unit_price
+        ci.currency = currency
+        ci.effective_from = effective_date
+        ci.active = true
+        ci.save!
+      end
+    rescue ActiveRecord::RecordInvalid, ActiveRecord::RecordNotUnique => e
+      Rails.logger.warn("AiTransactionSuggester catalog item upsert skipped: #{e.message}")
+    end
+
+    def infer_unit_of_measure(description)
+      upper = ActiveSupport::Inflector.transliterate(description.to_s).upcase
+      FUEL_LINE_KEYWORDS.any? { |kw| upper.include?(kw) } ? "liter" : "unit"
     end
 
     def find_merchant(tax_id:, names:)
