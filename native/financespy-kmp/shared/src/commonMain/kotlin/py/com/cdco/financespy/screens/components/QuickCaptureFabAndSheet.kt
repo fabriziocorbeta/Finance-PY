@@ -563,11 +563,14 @@ private fun InvoiceQuickCaptureContent(
         return
     }
 
-    if (!state.taxId.isNullOrBlank() || !state.invoiceNumber.isNullOrBlank() || state.suggestedFuelLog != null || !state.selectedMerchantName.isNullOrBlank()) {
+    if (!state.taxId.isNullOrBlank() || !state.invoiceNumber.isNullOrBlank() || state.suggestedFuelLog != null || !state.selectedMerchantName.isNullOrBlank() || !state.analysisSourceLabel.isNullOrBlank()) {
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
+            state.analysisSourceLabel?.takeIf { it.isNotBlank() }?.let { src ->
+                MetadataBadge(text = src, accent = BlueFileAccent, icon = Icons.Default.SmartToy)
+            }
             state.selectedMerchantName?.takeIf { it.isNotBlank() }?.let { merch ->
                 MetadataBadge(text = "Negocio: $merch", accent = EmeraldAiAccent)
             }

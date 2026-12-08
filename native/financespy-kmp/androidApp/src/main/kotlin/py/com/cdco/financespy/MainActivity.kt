@@ -108,6 +108,9 @@ class MainActivity : FragmentActivity() {
     private val screenCaptureBlockEnabled = mutableStateOf(true)
     private val walletLocationPreferences by lazy { WalletLocationPreferences(applicationContext) }
     private val walletLocationCaptureEnabled = mutableStateOf(false)
+    private val localAiPreferences by lazy { py.com.cdco.financespy.ai.LocalAiPreferences(applicationContext) }
+    private val localAiEngine by lazy { py.com.cdco.financespy.ai.LocalLiteRtAiEngine(applicationContext, localAiPreferences) }
+    private val localAiModelState = mutableStateOf(py.com.cdco.financespy.ai.LocalAiModelState())
     private val uiVariantPreferences by lazy { AndroidUiVariantPreferences(applicationContext) }
     private val uiVariant = mutableStateOf(UiVariant.DEFAULT)
     private val isOffline = mutableStateOf(false)
@@ -142,6 +145,9 @@ class MainActivity : FragmentActivity() {
     }
     private val invoiceCameraLauncher = registerForActivityResult(ActivityResultContracts.TakePicture()) { success ->
         handleInvoiceCameraCaptured(success)
+    }
+    private val localAiModelPickerLauncher = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        uri?.let { handleLocalAiModelPicked(it) }
     }
 
     // User turning the Settings toggle on is the trigger for the runtime
@@ -449,6 +455,7 @@ class MainActivity : FragmentActivity() {
         }
         biometricLockEnabled.value = securityPreferences.isBiometricLockEnabled()
         walletLocationCaptureEnabled.value = walletLocationPreferences.isLocationCaptureEnabled()
+        localAiModelState.value = localAiPreferences.toModelState()
         // Covers users who opted in before ACCESS_BACKGROUND_LOCATION existed
         // in this app: the toggle is already on and foreground location
         // already granted, so nothing else will ever prompt them for the
@@ -740,7 +747,27 @@ class MainActivity : FragmentActivity() {
                 deepLinkRoute = pendingDeepLinkRoute.value,
                 onDeepLinkConsumed = { pendingDeepLinkRoute.value = null },
                 quickActionTrigger = pendingQuickActionTrigger.value,
-                onQuickActionConsumed = { pendingQuickActionTrigger.value = null }
+                onQuickActionConsumed = { pendingQuickActionTrigger.value = null },
+                localAiAnalyzer = localAiEngine,
+                localAiModelState = localAiModelState.value,
+                onToggleLocalAi = { enabled ->
+                    localAiPreferences.setEnabled(enabled)
+                    localAiModelState.value = localAiPreferences.toModelState()
+                },
+                onPickLocalAiModel = {
+                    localAiModelPickerLauncher.launch(arrayOf("*/*"))
+                },
+                onClearLocalAiModel = {
+                    lifecycleScope.launch {
+                        localAiEngine.close()
+                        localAiPreferences.clearModel()
+                        localAiModelState.value = localAiPreferences.toModelState(statusMessage = "Modelo local eliminado")
+                    }
+                },
+                onSelectLocalAiBackend = { mode ->
+                    localAiPreferences.setBackendMode(mode)
+                    localAiModelState.value = localAiPreferences.toModelState()
+                }
                 )
             }
         }
@@ -1232,7 +1259,62 @@ class MainActivity : FragmentActivity() {
         runCatching { cm.registerDefaultNetworkCallback(cb) }
     }
 
+    private fun handleLocalAiModelPicked(uri: Uri) {
+        lifecycleScope.launch(Dispatchers.IO) {
+            withContext(Dispatchers.Main) {
+                localAiModelState.value = localAiPreferences.toModelState(isImporting = true, statusMessage = null)
+            }
+            try {
+                val fileName = contentResolver.query(uri, null, null, null, null)?.use { cursor ->
+                    val nameIndex = cursor.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)
+                    if (cursor.moveToFirst() && nameIndex >= 0) cursor.getString(nameIndex) else null
+                } ?: uri.lastPathSegment ?: "gemma-4.litertlm"
+
+                val lower = fileName.lowercase()
+                if (!lower.endsWith(".litertlm") && !lower.endsWith(".task") && !lower.endsWith(".bin")) {
+                    withContext(Dispatchers.Main) {
+                        localAiModelState.value = localAiPreferences.toModelState(
+                            isImporting = false,
+                            statusMessage = "Seleccioná un archivo .litertlm o .task válido"
+                        )
+                    }
+                    return@launch
+                }
+
+                val modelsDir = java.io.File(filesDir, "local_ai").apply { mkdirs() }
+                // Remove previous model copies before writing the new one
+                modelsDir.listFiles()?.forEach { it.delete() }
+                val destFile = java.io.File(modelsDir, fileName.replace(Regex("[^a-zA-Z0-9._-]"), "_"))
+
+                contentResolver.openInputStream(uri)?.use { input ->
+                    destFile.outputStream().use { output ->
+                        input.copyTo(output, bufferSize = 64 * 1024)
+                    }
+                } ?: throw IllegalStateException("No se pudo leer el archivo seleccionado")
+
+                localAiEngine.close()
+                localAiPreferences.saveImportedModel(destFile.absolutePath, fileName, destFile.length())
+
+                withContext(Dispatchers.Main) {
+                    localAiModelState.value = localAiPreferences.toModelState(
+                        isImporting = false,
+                        statusMessage = "Modelo $fileName cargado y activado"
+                    )
+                }
+            } catch (e: Exception) {
+                Log.e("FinancePYLocalAI", "Error importing local LiteRT model", e)
+                withContext(Dispatchers.Main) {
+                    localAiModelState.value = localAiPreferences.toModelState(
+                        isImporting = false,
+                        statusMessage = "Error al importar modelo: ${e.message ?: "desconocido"}"
+                    )
+                }
+            }
+        }
+    }
+
     override fun onDestroy() {
+        lifecycleScope.launch { runCatching { localAiEngine.close() } }
         networkCallback?.let { cb ->
             runCatching {
                 getSystemService(android.net.ConnectivityManager::class.java)?.unregisterNetworkCallback(cb)

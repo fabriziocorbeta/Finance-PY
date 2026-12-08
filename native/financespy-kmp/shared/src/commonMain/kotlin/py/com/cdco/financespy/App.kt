@@ -27,6 +27,8 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import py.com.cdco.financespy.ai.LocalAiAnalyzer
+import py.com.cdco.financespy.ai.LocalAiModelState
 import py.com.cdco.financespy.api.FinancePyApi
 import py.com.cdco.financespy.navigation.NavItem
 import py.com.cdco.financespy.navigation.NavItems
@@ -186,7 +188,13 @@ fun App(
     deepLinkRoute: String? = null,
     onDeepLinkConsumed: (() -> Unit)? = null,
     quickActionTrigger: String? = null,
-    onQuickActionConsumed: (() -> Unit)? = null
+    onQuickActionConsumed: (() -> Unit)? = null,
+    localAiAnalyzer: LocalAiAnalyzer? = null,
+    localAiModelState: LocalAiModelState = LocalAiModelState(),
+    onToggleLocalAi: ((Boolean) -> Unit)? = null,
+    onPickLocalAiModel: (() -> Unit)? = null,
+    onClearLocalAiModel: (() -> Unit)? = null,
+    onSelectLocalAiBackend: ((String) -> Unit)? = null
 ) {
     var localUiVariant by remember(uiVariantPreferences) {
         mutableStateOf(uiVariantPreferences?.getUiVariant() ?: uiVariant)
@@ -243,7 +251,7 @@ fun App(
                 var pendingQuickDraft by remember { mutableStateOf<QuickCaptureDraft?>(null) }
                 var quickCapturedLat by remember { mutableStateOf<Double?>(null) }
                 var quickCapturedLng by remember { mutableStateOf<Double?>(null) }
-                val quickCaptureVm = remember { QuickCaptureViewModel(appScope, api, outbox) }
+                val quickCaptureVm = remember(localAiAnalyzer) { QuickCaptureViewModel(appScope, api, outbox, localAiAnalyzer) }
 
                 fun triggerCameraQuickScan() {
                     val cameraLauncher = onTakeInvoicePhoto
@@ -426,7 +434,12 @@ fun App(
                                 onNavigateToUpayImport = { navController.navigate(Routes.UPAY_IMPORT) },
                                 onNavigateToPdfStatementImport = { navController.navigate(Routes.PDF_STATEMENT_IMPORT) },
                                 uiVariant = activeUiVariant,
-                                onSelectUiVariant = handleSelectUiVariant
+                                onSelectUiVariant = handleSelectUiVariant,
+                                localAiModelState = localAiModelState,
+                                onToggleLocalAi = onToggleLocalAi,
+                                onPickLocalAiModel = onPickLocalAiModel,
+                                onClearLocalAiModel = onClearLocalAiModel,
+                                onSelectLocalAiBackend = onSelectLocalAiBackend
                             )
                         }
                         composable(Routes.UPAY_IMPORT) {

@@ -48,6 +48,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.RadioButtonDefaults
+import py.com.cdco.financespy.ai.LocalAiModelState
 import py.com.cdco.financespy.api.dto.FamilyExportDto
 import py.com.cdco.financespy.theme.FinancePyColors
 import py.com.cdco.financespy.theme.UiVariant
@@ -76,7 +77,12 @@ fun SettingsScreen(
     onNavigateToUpayImport: (() -> Unit)? = null,
     onNavigateToPdfStatementImport: (() -> Unit)? = null,
     uiVariant: UiVariant = UiVariant.DEFAULT,
-    onSelectUiVariant: ((UiVariant) -> Unit)? = null
+    onSelectUiVariant: ((UiVariant) -> Unit)? = null,
+    localAiModelState: LocalAiModelState = LocalAiModelState(),
+    onToggleLocalAi: ((Boolean) -> Unit)? = null,
+    onPickLocalAiModel: (() -> Unit)? = null,
+    onClearLocalAiModel: (() -> Unit)? = null,
+    onSelectLocalAiBackend: ((String) -> Unit)? = null
 ) {
     val state by viewModel.uiState.collectAsState()
     val pendingOutboxCount by viewModel.pendingOutboxCount.collectAsState()
@@ -589,6 +595,108 @@ fun SettingsScreen(
                                             color = FinancePyColors.textSecondary()
                                         )
                                     }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                if (localAiModelState.isSupported && onPickLocalAiModel != null) {
+                    item {
+                        Text(
+                            text = "IA Local (LiteRT / Gemma 4)",
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                            color = FinancePyColors.textPrimary()
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+                        AppCard {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(16.dp),
+                                verticalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = "Usar IA local en el dispositivo",
+                                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                                        color = FinancePyColors.textPrimary(),
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    Switch(
+                                        checked = localAiModelState.isEnabled,
+                                        enabled = localAiModelState.modelName != null && !localAiModelState.isImportingModel,
+                                        onCheckedChange = { enabled -> onToggleLocalAi?.invoke(enabled) },
+                                        colors = SwitchDefaults.colors(
+                                            checkedThumbColor = FinancePyColors.surface(),
+                                            checkedTrackColor = FinancePyColors.buttonBgPrimary(),
+                                            uncheckedThumbColor = FinancePyColors.surface(),
+                                            uncheckedTrackColor = FinancePyColors.borderSecondary()
+                                        )
+                                    )
+                                }
+
+                                Text(
+                                    text = if (localAiModelState.modelName != null) {
+                                        val mb = localAiModelState.modelSizeBytes / (1024L * 1024L)
+                                        "Modelo activo: ${localAiModelState.modelName} ($mb MB). Procesa fotos y texto rápido directo en tu teléfono (con respaldo automático al servidor si falla)."
+                                    } else {
+                                        "Seleccioná un archivo .litertlm o .task (ej. Gemma 4 E4B IT) para analizar facturas y texto rápido directo en tu celular, incluso sin internet."
+                                    },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = FinancePyColors.textSecondary()
+                                )
+
+                                if (localAiModelState.isImportingModel) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                    ) {
+                                        CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                                        Text(
+                                            text = "Copiando modelo al almacenamiento interno...",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = FinancePyColors.textSecondary()
+                                        )
+                                    }
+                                }
+
+                                localAiModelState.statusMessage?.let { msg ->
+                                    Text(
+                                        text = msg,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = FinancePyColors.buttonBgPrimary()
+                                    )
+                                }
+
+                                if (localAiModelState.modelName != null && onSelectLocalAiBackend != null) {
+                                    AppSegmentedControl(
+                                        options = listOf("GPU" to "GPU (Rápido)", "CPU" to "CPU (Compatible)"),
+                                        selected = localAiModelState.backendMode,
+                                        onSelect = onSelectLocalAiBackend,
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
+                                }
+
+                                AppButton(
+                                    text = if (localAiModelState.modelName != null) "Cambiar archivo .litertlm / .task" else "Seleccionar modelo (.litertlm / .task)",
+                                    onClick = onPickLocalAiModel,
+                                    enabled = !localAiModelState.isImportingModel,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+
+                                if (localAiModelState.modelName != null && onClearLocalAiModel != null) {
+                                    AppButton(
+                                        text = "Eliminar modelo local",
+                                        variant = ButtonVariant.Secondary,
+                                        onClick = onClearLocalAiModel,
+                                        enabled = !localAiModelState.isImportingModel,
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
                                 }
                             }
                         }

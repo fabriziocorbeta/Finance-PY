@@ -5,6 +5,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import py.com.cdco.financespy.ai.LocalAiAnalyzer
 import py.com.cdco.financespy.api.FinancePyApi
 import py.com.cdco.financespy.api.dto.AccountDto
 import py.com.cdco.financespy.api.dto.CategoryDto
@@ -72,6 +73,7 @@ data class QuickCaptureUiState(
     val taxId: String? = null,
     val invoiceNumber: String? = null,
     val suggestedFuelLog: SuggestedFuelLogDto? = null,
+    val analysisSourceLabel: String? = null,
 
     // Text mode fields
     val rawTextInput: String = "",
@@ -81,7 +83,8 @@ data class QuickCaptureUiState(
 class QuickCaptureViewModel(
     private val scope: CoroutineScope,
     private val api: FinancePyApi,
-    private val outbox: OfflineOutbox? = null
+    private val outbox: OfflineOutbox? = null,
+    private val localAiAnalyzer: LocalAiAnalyzer? = null
 ) {
     private val _state = MutableStateFlow(QuickCaptureUiState())
     val state: StateFlow<QuickCaptureUiState> = _state.asStateFlow()
@@ -143,19 +146,56 @@ class QuickCaptureViewModel(
             notes = "",
             taxId = null,
             invoiceNumber = null,
-            suggestedFuelLog = null
+            suggestedFuelLog = null,
+            analysisSourceLabel = null
         )
 
         scope.launch {
+            val isImage = !contentType.contains("pdf", ignoreCase = true) &&
+                !fileName.endsWith(".pdf", ignoreCase = true)
+            val useLocal = isImage && localAiAnalyzer?.isAvailable() == true
+
+            val localResult = if (useLocal) {
+                runCatching {
+                    val s = _state.value
+                    localAiAnalyzer!!.analyzeInvoice(
+                        imageBytes = bytes,
+                        contentType = contentType,
+                        accounts = s.accounts,
+                        categories = s.categories,
+                        merchants = s.merchants
+                    )
+                }
+            } else {
+                null
+            }
+
+            if (localResult != null && localResult.isSuccess) {
+                val res = localResult.getOrThrow()
+                applyInvoiceAnalysis(
+                    taxId = res.invoice.tax_id,
+                    invoiceNumber = res.invoice.invoice_number,
+                    suggestion = res.suggestion,
+                    sourceLabel = "IA Local (LiteRT)"
+                )
+                return@launch
+            }
+
             runCatching {
                 api.analyzeInvoicePhoto(bytes, fileName, contentType)
             }.onSuccess { res ->
-                applyInvoiceAnalysis(res.invoice.tax_id, res.invoice.invoice_number, res.suggestion)
+                applyInvoiceAnalysis(
+                    taxId = res.invoice.tax_id,
+                    invoiceNumber = res.invoice.invoice_number,
+                    suggestion = res.suggestion,
+                    sourceLabel = "IA Servidor"
+                )
             }.onFailure { e ->
+                val localErr = localResult?.exceptionOrNull()?.message
                 _state.value = _state.value.copy(
                     isAnalyzing = false,
                     analysisCompleted = false,
-                    error = e.message ?: "No se pudo analizar la factura con IA"
+                    error = e.message ?: localErr ?: "No se pudo analizar la factura con IA"
                 )
             }
         }
@@ -172,7 +212,8 @@ class QuickCaptureViewModel(
     private fun applyInvoiceAnalysis(
         taxId: String?,
         invoiceNumber: String?,
-        suggestion: TransactionSuggestionDto
+        suggestion: TransactionSuggestionDto,
+        sourceLabel: String? = null
     ) {
         val current = _state.value
         val resolvedAccountId = suggestion.suggested_account?.id
@@ -202,7 +243,8 @@ class QuickCaptureViewModel(
             notes = suggestion.notes.orEmpty(),
             taxId = taxId,
             invoiceNumber = invoiceNumber,
-            suggestedFuelLog = suggestion.suggested_fuel_log
+            suggestedFuelLog = suggestion.suggested_fuel_log,
+            analysisSourceLabel = sourceLabel
         )
 
         // Refresh merchants list in background so the newly learned business is immediately selectable
@@ -239,9 +281,30 @@ class QuickCaptureViewModel(
 
         scope.launch {
             _state.value = _state.value.copy(isAnalyzing = true, error = null)
-            runCatching {
-                api.parseTransactionsText(text)
-            }.onSuccess { response ->
+            val useLocal = localAiAnalyzer?.isAvailable() == true
+            val localResult = if (useLocal) {
+                runCatching {
+                    val s = _state.value
+                    val defaultCurrency = s.accounts.firstOrNull { it.id == s.selectedAccountId }?.currency ?: "PYG"
+                    localAiAnalyzer!!.parseTransactionsText(
+                        text = text,
+                        defaultCurrency = defaultCurrency,
+                        accounts = s.accounts,
+                        categories = s.categories,
+                        merchants = s.merchants
+                    )
+                }
+            } else {
+                null
+            }
+
+            val finalResult = if (localResult != null && localResult.isSuccess && localResult.getOrNull()?.items?.isNotEmpty() == true) {
+                localResult
+            } else {
+                runCatching { api.parseTransactionsText(text) }
+            }
+
+            finalResult.onSuccess { response ->
                 if (response.items.isEmpty()) {
                     _state.value = _state.value.copy(
                         isAnalyzing = false,
