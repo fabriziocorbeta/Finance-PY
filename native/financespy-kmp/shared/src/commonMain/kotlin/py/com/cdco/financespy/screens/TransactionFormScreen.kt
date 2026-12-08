@@ -64,6 +64,7 @@ import androidx.compose.ui.window.DialogProperties
 import py.com.cdco.financespy.api.dto.AccountDto
 import py.com.cdco.financespy.api.dto.CategoryDto
 import py.com.cdco.financespy.api.dto.FleetVehicleDto
+import py.com.cdco.financespy.api.dto.MerchantCatalogItemDto
 import py.com.cdco.financespy.api.dto.MerchantDto
 import py.com.cdco.financespy.api.dto.TagDto
 import py.com.cdco.financespy.screens.components.TransactionLocationMap
@@ -74,6 +75,7 @@ import py.com.cdco.financespy.theme.components.AppTextField
 import py.com.cdco.financespy.theme.components.InvoicePhotoSectionCard
 import py.com.cdco.financespy.theme.components.ZoomableInvoicePhotoDialog
 import py.com.cdco.financespy.utils.decodeByteArrayToImageBitmap
+import py.com.cdco.financespy.utils.formatMoney
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -226,6 +228,18 @@ fun TransactionFormScreen(
                     selectedId = state.merchantId,
                     onSelect = viewModel::updateMerchantId
                 )
+
+                val selectedMerchant = state.merchants.firstOrNull { it.id == state.merchantId }
+                val catalogItems = selectedMerchant?.catalog_items.orEmpty()
+                if (catalogItems.isNotEmpty()) {
+                    MerchantCatalogItemsCard(
+                        merchantName = selectedMerchant?.name ?: "",
+                        items = catalogItems,
+                        selectedQuantities = state.selectedItemQuantities,
+                        onToggleItem = viewModel::toggleCatalogItem,
+                        onAdjustQuantity = viewModel::adjustCatalogItemQuantity
+                    )
+                }
 
                 if (state.tags.isNotEmpty()) {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -521,13 +535,96 @@ private fun MerchantDropdown(
                     }
                 )
                 merchants.forEach { merchant ->
+                    val label = merchant.tax_id?.takeIf { it.isNotBlank() }?.let { "${merchant.name} · RUC $it" } ?: merchant.name
                     DropdownMenuItem(
-                        text = { Text(merchant.name) },
+                        text = { Text(label) },
                         onClick = {
                             expanded = false
                             onSelect(merchant.id)
                         }
                     )
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun MerchantCatalogItemsCard(
+    merchantName: String,
+    items: List<MerchantCatalogItemDto>,
+    selectedQuantities: Map<String, Int>,
+    onToggleItem: (MerchantCatalogItemDto) -> Unit,
+    onAdjustQuantity: (MerchantCatalogItemDto, Int) -> Unit
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(12.dp),
+        colors = CardDefaults.cardColors(containerColor = FinancePyColors.container())
+    ) {
+        Column(
+            modifier = Modifier.padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Text(
+                text = "Ítems y precios de $merchantName (tocá para seleccionar)",
+                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                color = FinancePyColors.textSecondary()
+            )
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                items.forEach { item ->
+                    val qty = selectedQuantities[item.id] ?: 0
+                    val priceText = item.unit_price?.let { formatMoney(it, item.currency) } ?: "s/p"
+                    val label = if (qty > 0) "${qty}× ${item.name} ($priceText)" else "${item.name} · $priceText"
+                    FilterChip(
+                        selected = qty > 0,
+                        onClick = { onToggleItem(item) },
+                        label = { Text(label) },
+                        colors = FilterChipDefaults.filterChipColors(
+                            containerColor = FinancePyColors.surface(),
+                            labelColor = FinancePyColors.textPrimary(),
+                            selectedContainerColor = FinancePyColors.buttonBgPrimary(),
+                            selectedLabelColor = FinancePyColors.surface()
+                        )
+                    )
+                }
+            }
+            if (selectedQuantities.isNotEmpty()) {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    items.filter { (selectedQuantities[it.id] ?: 0) > 0 }.forEach { item ->
+                        val qty = selectedQuantities[item.id] ?: 1
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = item.name,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = FinancePyColors.textPrimary(),
+                                modifier = Modifier.weight(1f)
+                            )
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                OutlinedButton(
+                                    onClick = { onAdjustQuantity(item, -1) },
+                                    modifier = Modifier.height(30.dp)
+                                ) { Text("-") }
+                                Text(
+                                    text = " $qty ",
+                                    style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold),
+                                    color = FinancePyColors.textPrimary()
+                                )
+                                OutlinedButton(
+                                    onClick = { onAdjustQuantity(item, 1) },
+                                    modifier = Modifier.height(30.dp)
+                                ) { Text("+") }
+                            }
+                        }
+                    }
                 }
             }
         }

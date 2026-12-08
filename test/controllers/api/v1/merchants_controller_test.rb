@@ -47,6 +47,8 @@ class Api::V1::MerchantsControllerTest < ActionDispatch::IntegrationTest
     merchant = merchants.first
     assert merchant.key?("id")
     assert merchant.key?("name")
+    assert merchant.key?("catalog_items")
+    assert_kind_of Array, merchant["catalog_items"]
     assert merchant.key?("created_at")
     assert merchant.key?("updated_at")
   end

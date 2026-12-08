@@ -35,6 +35,7 @@ module Api
         @merchants = Merchant
           .where(id: family_merchant_ids)
           .or(Merchant.where(id: provider_merchant_ids, type: "ProviderMerchant"))
+          .includes(:merchant_catalog_items)
           .distinct
           .alphabetically
 
@@ -78,10 +79,27 @@ module Api
         # @param merchant [Merchant] The merchant to serialize
         # @return [Hash] JSON-serializable hash
         def merchant_json(merchant)
+          catalog_items = merchant.merchant_catalog_items
+            .select { |ci| ci.active? && (ci.family_id.nil? || ci.family_id == current_family.id) }
+            .sort_by { |ci| ci.commercial_item_name.to_s.downcase }
+            .map do |ci|
+              {
+                id: ci.id,
+                name: ci.commercial_item_name,
+                unit_price: ci.reference_unit_price&.to_f,
+                unit_of_measure: ci.unit_of_measure,
+                currency: ci.currency
+              }
+            end
+
           {
             id: merchant.id,
             name: merchant.name,
+            commercial_name: merchant.try(:commercial_name),
+            legal_name: merchant.try(:legal_name),
+            tax_id: merchant.try(:tax_id),
             type: merchant.type,
+            catalog_items: catalog_items,
             created_at: merchant.created_at,
             updated_at: merchant.updated_at
           }

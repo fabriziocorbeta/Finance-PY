@@ -15,11 +15,15 @@ import py.com.cdco.financespy.api.dto.AnalyzedInvoicePayloadDto
 import py.com.cdco.financespy.api.dto.CategoryDto
 import py.com.cdco.financespy.api.dto.CreateTransactionBody
 import py.com.cdco.financespy.api.dto.InvoiceAnalysisResponseDto
+import py.com.cdco.financespy.api.dto.MerchantCatalogItemDto
+import py.com.cdco.financespy.api.dto.MerchantDto
 import py.com.cdco.financespy.api.dto.ParsedTextTransactionsResponseDto
 import py.com.cdco.financespy.api.dto.SuggestedAccountDto
 import py.com.cdco.financespy.api.dto.SuggestedCategoryDto
 import py.com.cdco.financespy.api.dto.SuggestedFuelLineDto
 import py.com.cdco.financespy.api.dto.SuggestedFuelLogDto
+import py.com.cdco.financespy.api.dto.SuggestedLineItemDto
+import py.com.cdco.financespy.api.dto.SuggestedMerchantDto
 import py.com.cdco.financespy.api.dto.TransactionDetailDto
 import py.com.cdco.financespy.api.dto.TransactionSuggestionDto
 import kotlin.test.AfterTest
@@ -65,6 +69,31 @@ private class QuickCaptureFakeApi : FinancePyApi(HttpClient()) {
         CategoryDto(id = "cat-fuel", name = "Combustible", color = "#3B82F6", icon = "fuel")
     )
 
+    override suspend fun fetchMerchants(): List<MerchantDto> = listOf(
+        MerchantDto(
+            id = "mer-petro",
+            name = "Petrobras España",
+            tax_id = "80099911-2",
+            type = "FamilyMerchant",
+            catalog_items = listOf(
+                MerchantCatalogItemDto(
+                    id = "ci-1",
+                    name = "Nafta Podium",
+                    unit_price = 10_000.0,
+                    unit_of_measure = "liter",
+                    currency = "PYG"
+                ),
+                MerchantCatalogItemDto(
+                    id = "ci-2",
+                    name = "Café Cortado",
+                    unit_price = 15_000.0,
+                    unit_of_measure = "unit",
+                    currency = "PYG"
+                )
+            )
+        )
+    )
+
     override suspend fun analyzeInvoicePhoto(
         fileBytes: ByteArray,
         fileName: String,
@@ -89,10 +118,15 @@ private class QuickCaptureFakeApi : FinancePyApi(HttpClient()) {
                 notes = "Factura 001-001-0098765 · RUC 80099911-2",
                 suggested_account = SuggestedAccountDto(id = "acc-itau", name = "Banco ITAU", currency = "PYG"),
                 suggested_category = SuggestedCategoryDto(id = "cat-fuel", name = "Combustible", color = "#3B82F6"),
+                suggested_merchant = SuggestedMerchantDto(id = "mer-petro", name = "Petrobras España"),
                 suggested_fuel_log = SuggestedFuelLogDto(
                     fleet_vehicle_id = "veh-1",
                     vehicle_plate = "ABC123",
                     lines = listOf(SuggestedFuelLineDto(fuel_type = "nafta", brand = "Podium", liters = 28.5, cost = 250000.0))
+                ),
+                line_items = listOf(
+                    SuggestedLineItemDto(description = "Nafta Podium", quantity = 25.0, unit_price = 9_400.0, total = 235_000.0),
+                    SuggestedLineItemDto(description = "Café Cortado", quantity = 1.0, unit_price = 15_000.0, total = 15_000.0)
                 )
             )
         )
@@ -259,8 +293,32 @@ class QuickCaptureViewModelTest {
         assertEquals("Petrobras España", formState.name)
         assertEquals("250000", formState.amountText)
         assertEquals("cat-fuel", formState.categoryId)
+        assertEquals("mer-petro", formState.merchantId)
         assertTrue(formState.isFuelLogEnabled)
         assertTrue(formState.hasNewInvoicePhoto)
         assertEquals("factura.jpg", formState.invoicePhotoName)
+
+        // Manual item price selection on TransactionFormViewModel
+        val coffeeItem = formState.merchants.first().catalog_items.last()
+        formVm.toggleCatalogItem(coffeeItem)
+        advanceUntilIdle()
+        assertEquals("15000", formVm.state.value.amountText)
+    }
+
+    @Test
+    fun togglingInvoiceLineItemsRecalculatesAmount() = runTest {
+        val api = QuickCaptureFakeApi()
+        val quickVm = QuickCaptureViewModel(this, api)
+        advanceUntilIdle()
+
+        quickVm.startInvoiceAnalysis(byteArrayOf(1, 2), "factura.jpg", "image/jpeg")
+        advanceUntilIdle()
+
+        assertEquals(2, quickVm.state.value.lineItems.size)
+        assertEquals("250000", quickVm.state.value.amountText)
+
+        // Deselect first item (235,000), leaving only Café Cortado (15,000)
+        quickVm.toggleLineItem(0)
+        assertEquals("15000", quickVm.state.value.amountText)
     }
 }

@@ -40,6 +40,16 @@ data class SuggestedFuelLogDto(
 )
 
 @Serializable
+data class SuggestedLineItemDto(
+    val description: String,
+    val quantity: Double = 1.0,
+    val unit_price: Double? = null,
+    val unit_of_measure: String? = null,
+    val total: Double? = null,
+    val currency: String = "PYG"
+)
+
+@Serializable
 data class TransactionSuggestionDto(
     val name: String,
     val amount: Double? = null,
@@ -52,7 +62,8 @@ data class TransactionSuggestionDto(
     val suggested_account: SuggestedAccountDto? = null,
     val suggested_category: SuggestedCategoryDto? = null,
     val suggested_merchant: SuggestedMerchantDto? = null,
-    val suggested_fuel_log: SuggestedFuelLogDto? = null
+    val suggested_fuel_log: SuggestedFuelLogDto? = null,
+    val line_items: List<SuggestedLineItemDto> = emptyList()
 )
 
 @Serializable
@@ -101,6 +112,7 @@ data class QuickCaptureDraft(
     val merchantId: String? = null,
     val notes: String = "",
     val suggestedFuelLog: SuggestedFuelLogDto? = null,
+    val lineItems: List<SuggestedLineItemDto> = emptyList(),
     val invoicePhotoBytes: ByteArray? = null,
     val invoicePhotoName: String? = null,
     val invoicePhotoContentType: String? = null

@@ -681,6 +681,9 @@ end
     assert_equal merchant.id, body.dig("suggestion", "suggested_merchant", "id")
     assert_equal groceries_cat.id, body.dig("suggestion", "suggested_category", "id")
     assert_not_nil body.dig("suggestion", "suggested_account", "id")
+    assert_equal 1, body.dig("suggestion", "line_items")&.size
+    assert_equal 185_000.0, body.dig("suggestion", "line_items", 0, "unit_price")
+    assert merchant.merchant_catalog_items.exists?(commercial_item_name: "Compra varia", reference_unit_price: 185_000)
   end
 
   test "analyze_invoice enforces auth, write scope, and file validation" do
