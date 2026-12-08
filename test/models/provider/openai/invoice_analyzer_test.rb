@@ -111,4 +111,42 @@ class Provider::Openai::InvoiceAnalyzerTest < ActiveSupport::TestCase
       analyzer.analyze
     end
   end
+
+  test "recovers top-level invoice fields when line_items JSON is truncated" do
+    truncated_json = <<~JSON
+      <think>Reasoning about the receipt...</think>
+      ```json
+      {
+        "merchant": "Biggie Express",
+        "legal_name": "Biggie S.A.",
+        "commercial_name": "Biggie Express",
+        "date": "2026-12-06",
+        "amount": 25000,
+        "currency": "PYG",
+        "invoice_number": "001-012-0006562",
+        "tax_id": "80079390-0",
+        "line_items": [
+          { "description": "Agua mineral", "quantity": 1, "unit_price": 5000, "total": 5000 },
+          { "description": "Empanada de carne
+    JSON
+
+    client = FakeClient.new(truncated_json)
+    analyzer = Provider::Openai::InvoiceAnalyzer.new(
+      client: client,
+      content: "fake-jpeg-bytes",
+      content_type: "image/jpeg",
+      model: Provider::Openai::VISION_MODEL
+    )
+
+    result = analyzer.analyze
+
+    assert_equal "Biggie Express", result[:merchant]
+    assert_equal "2026-12-06", result[:date]
+    assert_equal 25000.0, result[:amount]
+    assert_equal "PYG", result[:currency]
+    assert_equal "80079390-0", result[:tax_id]
+    assert_equal "001-012-0006562", result[:invoice_number]
+    assert_equal "low", client.last_parameters[:reasoning_effort]
+    assert_equal 8192, client.last_parameters[:max_tokens]
+  end
 end

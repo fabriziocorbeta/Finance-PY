@@ -322,6 +322,13 @@ class Api::V1::TransactionsController < Api::V1::BaseController
     end
 
     invoice_data = response.data
+    if invoice_data[:amount].nil? && invoice_data[:merchant].blank? && invoice_data[:commercial_name].blank? && invoice_data[:legal_name].blank?
+      return render json: {
+        error: "analysis_failed",
+        message: "No se pudieron extraer los datos de la factura. Probá sacar la foto más de cerca o reintentá."
+      }, status: :unprocessable_entity
+    end
+
     suggestion = AiTransactionSuggester.new(
       family: current_family,
       user: current_resource_owner
