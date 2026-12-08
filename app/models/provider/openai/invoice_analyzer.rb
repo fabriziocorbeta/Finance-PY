@@ -28,15 +28,22 @@ class Provider::Openai::InvoiceAnalyzer
   private
 
     def request_analysis
-      client.chat(parameters: {
+      params = {
         model: model,
         temperature: 0,
         messages: [
           { role: "system", content: instructions },
           { role: "user", content: build_user_content }
         ],
-        max_tokens: 4096
-      })
+        max_tokens: 8192
+      }
+      params[:reasoning_effort] = "low" if reasoning_model?
+
+      client.chat(parameters: params)
+    end
+
+    def reasoning_model?
+      model.to_s.match?(/nemotron|reasoning|\bo[134]\b|gpt-5/i)
     end
 
     def build_user_content
@@ -176,14 +183,37 @@ class Provider::Openai::InvoiceAnalyzer
     def parse_json(content)
       return {} if content.blank?
 
-      cleaned = content.to_s.gsub(%r{^```json\s*}i, "").gsub(/```\s*$/, "").strip
+      cleaned = content.to_s
+        .gsub(%r{<think>.*?</think>}mi, "")
+        .gsub(%r{^```json\s*}i, "")
+        .gsub(/```\s*$/, "")
+        .strip
+
       parsed = JSON.parse(cleaned)
       return {} unless parsed.is_a?(Hash)
 
       parsed.transform_keys { |k| k.to_s.sub(/\A[^a-zA-Z0-9]+/, "") }
     rescue JSON::ParserError => e
-      Rails.logger.error("InvoiceAnalyzer JSON parse error: #{e.message}")
-      {}
+      Rails.logger.warn("InvoiceAnalyzer JSON parse error, attempting partial recovery: #{e.message}")
+      recover_truncated_json(cleaned)
+    end
+
+    def recover_truncated_json(text)
+      return {} if text.blank?
+
+      recovered = {}
+      %w[merchant legal_name commercial_name date currency invoice_number tax_id payment_method direction summary].each do |key|
+        if (m = text.match(/"#{key}"\s*:\s*"((?:\\.|[^"\\])*)"/))
+          recovered[key] = m[1].gsub('\\"', '"')
+        end
+      end
+
+      if (m = text.match(/"amount"\s*:\s*(-?\d+(?:[.,]\d+)?|"(?:\\.|[^"\\])*")/))
+        raw_val = m[1]
+        recovered["amount"] = raw_val.start_with?('"') ? raw_val.delete_prefix('"').delete_suffix('"') : raw_val.to_f
+      end
+
+      recovered
     end
 
     def parse_date(date_str)
@@ -223,7 +253,7 @@ class Provider::Openai::InvoiceAnalyzer
         - "amount" is the FINAL TOTAL paid/billed (not a subtotal).
         - "currency" is the 3-letter ISO code (e.g. "PYG", "USD"). Default to "PYG" for Paraguayan Guarani (Gs./₲).
         - "tax_id" is the vendor's tax ID / RUC if printed (null if absent).
-        - "line_items" lists the individual items/services on the invoice (empty array if not itemized). Include plain integers without dots for PYG unit_price and total (e.g. 4.990 -> 4990).
+        - "line_items" lists up to 10 main items/services on the invoice (empty array if not itemized or if there are too many small items). Include plain integers without dots for PYG unit_price and total (e.g. 4.990 -> 4990).
         - "direction" is "expense" for purchases/bills paid by the user, or "income" for invoices issued to receive payment.
         - #{AMOUNT_FORMAT_RULE}
         - Use null for any field that cannot be determined from the document.
