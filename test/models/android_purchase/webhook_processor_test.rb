@@ -694,5 +694,4 @@ class AndroidPurchase::WebhookProcessorTest < ActiveSupport::TestCase
     entry = process_income(merchant: "Pagos", item: "Banco GNB Cuenta Nro.***  -001", timestamp: "2026-12-11T15:58:08-03:00")
     assert_nil entry.transaction.category_id
   end
-
 end
