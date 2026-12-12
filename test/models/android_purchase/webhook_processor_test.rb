@@ -656,4 +656,43 @@ class AndroidPurchase::WebhookProcessorTest < ActiveSupport::TestCase
     assert_not_nil outflow_entry.transaction.transfer_as_outflow
     assert_equal outflow_entry.transaction.transfer_as_outflow, inflow_entry.transaction.transfer_as_inflow
   end
+
+  def process_income(merchant:, item:, timestamp:)
+    AndroidPurchase::WebhookProcessor.new(
+      { account_id: @account.id, amount: "300000", merchant: merchant, item: item,
+        timestamp: timestamp, raw_text: "x", nature: "income" },
+      family: @family
+    ).process
+    @account.entries.order(created_at: :desc).first
+  end
+
+  test "categorizes an income whose concept is RELOJ as Venta de Mercaderías" do
+    category = @family.categories.create!(name: "Venta de Mercaderías", color: "#10b981", lucide_icon: "shopping-bag")
+
+    entry = process_income(merchant: "Transferencia ITAU - Reloj", item: "Banco Continental", timestamp: "2026-12-11T10:00:00-03:00")
+
+    assert_equal category, entry.transaction.category
+  end
+
+  test "categorizes a GNB income with concept Pagos as Salario" do
+    category = @family.categories.create!(name: "Salario", color: "#10b981", lucide_icon: "banknote")
+
+    entry = process_income(merchant: "Pagos", item: "Banco GNB Cuenta Nro.***  -001", timestamp: "2026-12-11T15:58:08-03:00")
+
+    assert_equal category, entry.transaction.category
+  end
+
+  test "does not apply income concept categories to expenses or when the category is missing" do
+    @family.categories.create!(name: "Venta de Mercaderías", color: "#10b981", lucide_icon: "shopping-bag")
+    AndroidPurchase::WebhookProcessor.new(
+      { account_id: @account.id, amount: "300000", merchant: "Relojeria Centro Reloj", item: "x",
+        timestamp: "2026-12-11T10:00:00-03:00", raw_text: "x" },
+      family: @family
+    ).process
+    assert_nil @account.entries.order(created_at: :desc).first.transaction.category_id
+
+    entry = process_income(merchant: "Pagos", item: "Banco GNB Cuenta Nro.***  -001", timestamp: "2026-12-11T15:58:08-03:00")
+    assert_nil entry.transaction.category_id
+  end
+
 end
