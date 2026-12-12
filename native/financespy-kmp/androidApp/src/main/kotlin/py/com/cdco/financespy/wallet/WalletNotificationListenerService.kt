@@ -1,10 +1,36 @@
 package py.com.cdco.financespy.wallet
 
+import android.content.ComponentName
 import android.os.Bundle
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
+import android.util.Log
 
 class WalletNotificationListenerService : NotificationListenerService() {
+    private companion object {
+        const val TAG = "WalletDebug"
+    }
+
+    // Heartbeat: el OS puede desconectar este listener (reboot, batería,
+    // revocación de permiso) sin otro rastro. Queda en logcat (tag
+    // WalletDebug) y se pide re-bindear; al reconectar se vacía la cola de
+    // capturas pendientes sin esperar a que se abra la app.
+    override fun onListenerConnected() {
+        super.onListenerConnected()
+        Log.i(TAG, "listener_connected")
+        WalletCaptureHandler.retryPending(applicationContext)
+    }
+
+    override fun onListenerDisconnected() {
+        super.onListenerDisconnected()
+        Log.w(TAG, "listener_disconnected -> requestRebind")
+        try {
+            requestRebind(ComponentName(this, WalletNotificationListenerService::class.java))
+        } catch (e: Exception) {
+            Log.e(TAG, "requestRebind failed", e)
+        }
+    }
+
     override fun onNotificationPosted(sbn: StatusBarNotification) {
         if (sbn.packageName !in BankNotificationExtractors.watchedPackages) return
 

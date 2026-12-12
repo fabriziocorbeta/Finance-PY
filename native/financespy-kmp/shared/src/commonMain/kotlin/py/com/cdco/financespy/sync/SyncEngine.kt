@@ -46,7 +46,11 @@ class SyncEngine(
     private val goalDao: GoalDao? = null,
     private val receivableDao: ReceivableDao? = null,
     private val offlineStore: OfflineStore? = null,
-    private val currentDateProvider: () -> String
+    private val currentDateProvider: () -> String,
+    // Each sync runs inside runCatching (see syncAll) so one failing endpoint
+    // doesn't cancel the rest -- but that also made failures invisible. This
+    // hook lets the platform log them (e.g. android.util.Log); default no-op.
+    private val onSyncFailure: (name: String, error: Throwable) -> Unit = { _, _ -> }
 ) {
     private val cache = OfflineCache(offlineStore)
     // The 5 syncs hit independent endpoints and write to independent tables
@@ -69,9 +73,17 @@ class SyncEngine(
         val receivables = async { runCatching { syncReceivables() } }
         val supplementary = async { runCatching { syncSupplementaryCaches() } }
 
-        val failures = listOf(accounts, transactions, rules, goals, receivables)
-            .map { it.await() }
-            .mapNotNull { it.exceptionOrNull() }
+        val failures = listOf(
+            "accounts" to accounts,
+            "transactions" to transactions,
+            "rules" to rules,
+            "goals" to goals,
+            "receivables" to receivables
+        ).mapNotNull { (name, deferred) ->
+            deferred.await().exceptionOrNull()?.also { error ->
+                runCatching { onSyncFailure(name, error) }
+            }
+        }
         supplementary.await()
 
         if (failures.isEmpty()) {
@@ -86,8 +98,15 @@ class SyncEngine(
     private suspend fun syncAccounts() {
         val remote = api.fetchAllAccounts()
         accountDao.upsertAll(remote.map { it.toEntity() })
-        accountDao.deleteAllExcept(remote.map { it.id })
-        cache.putList(OfflineCacheKeys.ACCOUNTS_LIST, AccountDto.serializer(), remote)
+        // An empty remote list is never trusted as "the user has no accounts":
+        // deleteAllExcept(emptyList()) wipes the whole table, and Wallet/SMS
+        // capture (AccountMapping) depends on these rows to resolve a card to
+        // an account. Seen live 2026-12: local accounts = 0 while 172 entries
+        // referenced 15 accounts, so every capture was queued unresolved.
+        if (remote.isNotEmpty()) {
+            accountDao.deleteAllExcept(remote.map { it.id })
+            cache.putList(OfflineCacheKeys.ACCOUNTS_LIST, AccountDto.serializer(), remote)
+        }
     }
 
     private suspend fun syncTransactions() {
