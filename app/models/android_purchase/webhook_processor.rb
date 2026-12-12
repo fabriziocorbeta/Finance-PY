@@ -10,6 +10,22 @@ class AndroidPurchase::WebhookProcessor
   # so it is at least as common here as the private brands already listed.
   FUEL_MERCHANT_KEYWORDS = %w[PETROBRAS COPETROL PUMA ENERGY BARCOS PETROPAR].freeze
 
+  # Concept-based categorization for INCOME captured from bank notifications.
+  # The bank only gives a free-text "concepto" (the extractors put it in
+  # `merchant`), so these are matched on it, never on the amount. Each rule
+  # only picks a category the family ALREADY has -- it never creates one --
+  # and runs before the family's own Rules (Settings > Rules), which can still
+  # override it.
+  #   - GNB credits with concept "Pagos" are the fortnightly salary
+  #     ("Quincena" in Oct/Sep 2026, Gs. 930.000) -> Salario.
+  #   - A concept mentioning RELOJ is a merchandise sale -> Venta de Mercaderías
+  #     (confirmed by the owner 2026-12-12 for the Continental transfer
+  #     "Transferencia ITAU - Reloj", Gs. 300.000).
+  INCOME_CONCEPT_CATEGORY_RULES = [
+    { category: "Venta de Mercaderías", match: ->(merchant, _item) { merchant.match?(/\breloj(es)?\b/i) } },
+    { category: "Salario", match: ->(merchant, item) { merchant.strip.match?(/\Apagos\z/i) && item.match?(/gnb/i) } }
+  ].freeze
+
   def initialize(params, family: nil, user: nil)
     @account_id = params[:account_id].to_s
     @amount = params[:amount]
@@ -54,7 +70,7 @@ class AndroidPurchase::WebhookProcessor
       currency: account.currency,
       persist: false
     )
-    transaction.category ||= fuel_category_for(account.family)
+    transaction.category ||= fuel_category_for(account.family) || income_concept_category_for(account.family)
 
     entry = Entry.new(
       account: account,
@@ -185,6 +201,13 @@ class AndroidPurchase::WebhookProcessor
           category.color = "#f59e0b"
           category.lucide_icon = "fuel"
         end
+      end
+
+      def income_concept_category_for(family)
+        return nil unless @nature == "income"
+
+        rule = INCOME_CONCEPT_CATEGORY_RULES.find { |candidate| candidate[:match].call(@merchant, @item) }
+        rule && family.categories.find_by(name: rule[:category])
       end
 
       def fuel_merchant?

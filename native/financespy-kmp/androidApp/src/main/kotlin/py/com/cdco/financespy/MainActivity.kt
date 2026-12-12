@@ -308,7 +308,8 @@ class MainActivity : FragmentActivity() {
             goalDao = database.goalDao(),
             receivableDao = database.receivableDao(),
             offlineStore = offlineStore,
-            currentDateProvider = { currentIsoDate() }
+            currentDateProvider = { currentIsoDate() },
+            onSyncFailure = { name, error -> Log.e("FinancePYSync", "sync '$name' failed", error) }
         )
     }
     private val outbox by lazy {

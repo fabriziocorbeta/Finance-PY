@@ -62,6 +62,7 @@ object WalletCaptureHandler {
         val capturedAt = Instant.now().toString()
         val store = PendingCaptureStore(context)
         val tokenStorage = AndroidTokenStorage(context)
+        val cachedToken = runBlocking { tokenStorage.accessToken() }
         val device = "${Build.MANUFACTURER} ${Build.MODEL}".trim()
 
         // Step 1: Resolve accounts and persist every purchase to disk immediately
@@ -70,7 +71,8 @@ object WalletCaptureHandler {
             val accountId = AccountMapping.accountIdFor(
                 context,
                 purchase.cardText,
-                preferDepository = purchase.preferDepository
+                preferDepository = purchase.preferDepository,
+                token = cachedToken
             )
             val capture = PendingCapture(
                 id = UUID.randomUUID().toString(),
@@ -152,6 +154,7 @@ object WalletCaptureHandler {
                 }
 
                 val tokenStorage = AndroidTokenStorage(context)
+                val cachedToken = runBlocking { tokenStorage.accessToken() }
                 var applied = 0
 
                 pending.forEach { capture ->
@@ -163,7 +166,8 @@ object WalletCaptureHandler {
                         ?: AccountMapping.accountIdFor(
                             context,
                             capture.item,
-                            preferDepository = capture.preferDepository
+                            preferDepository = capture.preferDepository,
+                            token = cachedToken
                         )
                         ?: run {
                             Log.w(TAG, "Retry skipped (unrecognized card '${capture.item}'): ${capture.merchant}")
