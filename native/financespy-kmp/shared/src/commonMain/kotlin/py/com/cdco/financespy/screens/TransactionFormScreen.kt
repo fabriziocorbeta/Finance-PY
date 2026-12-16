@@ -85,7 +85,8 @@ fun TransactionFormScreen(
     onCancel: () -> Unit,
     onPickInvoicePhoto: ((onPicked: (ByteArray, String, String) -> Unit) -> Unit)? = null,
     onTakeInvoicePhoto: ((onPicked: (ByteArray, String, String) -> Unit) -> Unit)? = null,
-    onRequestCurrentLocation: ((onLocation: (Double, Double) -> Unit) -> Unit)? = null
+    onRequestCurrentLocation: ((onLocation: (Double, Double) -> Unit) -> Unit)? = null,
+    onPickInvoiceFromGallery: ((onPicked: (ByteArray, String, String) -> Unit) -> Unit)? = null
 ) {
     val state by viewModel.state.collectAsState()
     var showPhotoPreviewDialog by remember { mutableStateOf(false) }
@@ -362,7 +363,14 @@ fun TransactionFormScreen(
                             }
                         },
                         onRemove = { viewModel.clearInvoicePhoto() },
-                        onPreviewClick = { if (decodedBitmap != null) showPhotoPreviewDialog = true }
+                        onPreviewClick = { if (decodedBitmap != null) showPhotoPreviewDialog = true },
+                        onPickGallery = onPickInvoiceFromGallery?.let { launcher ->
+                            {
+                                launcher { bytes, name, mime ->
+                                    viewModel.selectInvoicePhoto(bytes, name, mime)
+                                }
+                            }
+                        }
                     )
 
                     if (state.invoicePhotoBytes != null && !viewModel.isEditMode) {

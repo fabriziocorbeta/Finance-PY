@@ -31,7 +31,8 @@ fun SaleDetailScreen(
     onDeleted: () -> Unit,
     onBack: () -> Unit,
     onPickInvoicePhoto: ((onPicked: (ByteArray, String, String) -> Unit) -> Unit)? = null,
-    onTakeInvoicePhoto: ((onPicked: (ByteArray, String, String) -> Unit) -> Unit)? = null
+    onTakeInvoicePhoto: ((onPicked: (ByteArray, String, String) -> Unit) -> Unit)? = null,
+    onPickInvoiceFromGallery: ((onPicked: (ByteArray, String, String) -> Unit) -> Unit)? = null
 ) {
     val saleState by viewModel.sale.collectAsState()
     val isLoading by viewModel.isLoading.collectAsState()
@@ -275,7 +276,14 @@ fun SaleDetailScreen(
                             }
                         },
                         onRemove = { showDeletePhotoDialog = true },
-                        onPreviewClick = { if (decodedBitmap != null) showPhotoPreviewDialog = true }
+                        onPreviewClick = { if (decodedBitmap != null) showPhotoPreviewDialog = true },
+                        onPickGallery = onPickInvoiceFromGallery?.let { launcher ->
+                            {
+                                launcher { bytes, name, mime ->
+                                    viewModel.uploadInvoicePhoto(bytes, name, mime)
+                                }
+                            }
+                        }
                     )
 
                     Spacer(modifier = Modifier.height(8.dp))

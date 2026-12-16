@@ -38,6 +38,7 @@ import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DirectionsCar
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.material.icons.filled.SmartToy
 import androidx.compose.material.icons.filled.UploadFile
@@ -96,6 +97,7 @@ import py.com.cdco.financespy.utils.decodeByteArrayToImageBitmap
 import py.com.cdco.financespy.utils.formatMoney
 
 private val PurpleCameraAccent = Color(0xFF8B5CF6)
+private val TealGalleryAccent = Color(0xFF0EA5E9)
 private val EmeraldAiAccent = Color(0xFF10B981)
 private val BlueFileAccent = Color(0xFF3B82F6)
 
@@ -106,7 +108,8 @@ fun BoxScope.QuickCaptureFloatingMenu(
     onTakePhotoClick: () -> Unit,
     onPickFileClick: () -> Unit,
     onQuickTextClick: () -> Unit,
-    onManualClick: () -> Unit
+    onManualClick: () -> Unit,
+    onPickGalleryClick: (() -> Unit)? = null
 ) {
     val variant = LocalUiVariant.current
     val isDark = isSystemInDarkTheme()
@@ -159,11 +162,23 @@ fun BoxScope.QuickCaptureFloatingMenu(
                         onTakePhotoClick()
                     }
                 )
+                if (onPickGalleryClick != null) {
+                    SpeedDialMenuItem(
+                        icon = Icons.Default.PhotoLibrary,
+                        accentColor = TealGalleryAccent,
+                        title = "Elegir de galería",
+                        subtitle = "Seleccionar foto de la galería",
+                        onClick = {
+                            onExpandedChange(false)
+                            onPickGalleryClick()
+                        }
+                    )
+                }
                 SpeedDialMenuItem(
                     icon = Icons.Default.UploadFile,
                     accentColor = BlueFileAccent,
                     title = "Subir factura o PDF",
-                    subtitle = "Imagen de galería o comprobante digital",
+                    subtitle = "Archivo o comprobante digital PDF",
                     onClick = {
                         onExpandedChange(false)
                         onPickFileClick()

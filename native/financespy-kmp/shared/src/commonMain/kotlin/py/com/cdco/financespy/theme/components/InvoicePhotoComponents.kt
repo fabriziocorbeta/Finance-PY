@@ -13,6 +13,7 @@ import androidx.compose.material.icons.filled.AttachFile
 import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.material.icons.filled.ZoomIn
 import androidx.compose.material3.*
@@ -176,7 +177,8 @@ fun InvoicePhotoSectionCard(
     onTakePhoto: (() -> Unit)?,
     onPickFile: (() -> Unit)?,
     onRemove: () -> Unit,
-    onPreviewClick: () -> Unit
+    onPreviewClick: () -> Unit,
+    onPickGallery: (() -> Unit)? = null
 ) {
     val isPdf = (contentType?.contains("pdf", ignoreCase = true) == true) ||
         (fileName?.endsWith(".pdf", ignoreCase = true) == true)
@@ -316,10 +318,42 @@ fun InvoicePhotoSectionCard(
                         Spacer(modifier = Modifier.width(6.dp))
                         Text("Nueva foto", maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
+                    if (onPickGallery != null) {
+                        OutlinedButton(
+                            onClick = { onPickGallery.invoke() },
+                            modifier = Modifier.weight(1f),
+                            enabled = !isProcessing
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.PhotoLibrary,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Galería", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    } else {
+                        OutlinedButton(
+                            onClick = { onPickFile?.invoke() },
+                            modifier = Modifier.weight(1f),
+                            enabled = !isProcessing && onPickFile != null
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.AttachFile,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Cambiar", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                }
+
+                if (onPickGallery != null && onPickFile != null) {
                     OutlinedButton(
-                        onClick = { onPickFile?.invoke() },
-                        modifier = Modifier.weight(1f),
-                        enabled = !isProcessing && onPickFile != null
+                        onClick = { onPickFile.invoke() },
+                        modifier = Modifier.fillMaxWidth(),
+                        enabled = !isProcessing
                     ) {
                         Icon(
                             imageVector = Icons.Default.AttachFile,
@@ -327,7 +361,7 @@ fun InvoicePhotoSectionCard(
                             modifier = Modifier.size(16.dp)
                         )
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Cambiar", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text("Cambiar archivo o PDF", maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
 
@@ -367,10 +401,41 @@ fun InvoicePhotoSectionCard(
                         Spacer(modifier = Modifier.width(6.dp))
                         Text("Tomar foto")
                     }
+                    if (onPickGallery != null) {
+                        OutlinedButton(
+                            onClick = { onPickGallery.invoke() },
+                            modifier = Modifier.weight(1f),
+                            enabled = !isProcessing
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.PhotoLibrary,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Galería")
+                        }
+                    } else {
+                        OutlinedButton(
+                            onClick = { onPickFile?.invoke() },
+                            modifier = Modifier.weight(1f),
+                            enabled = !isProcessing && onPickFile != null
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.AttachFile,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Archivo")
+                        }
+                    }
+                }
+                if (onPickGallery != null && onPickFile != null) {
                     OutlinedButton(
-                        onClick = { onPickFile?.invoke() },
-                        modifier = Modifier.weight(1f),
-                        enabled = !isProcessing && onPickFile != null
+                        onClick = { onPickFile.invoke() },
+                        modifier = Modifier.fillMaxWidth(),
+                        enabled = !isProcessing
                     ) {
                         Icon(
                             imageVector = Icons.Default.AttachFile,
@@ -378,7 +443,7 @@ fun InvoicePhotoSectionCard(
                             modifier = Modifier.size(18.dp)
                         )
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Archivo")
+                        Text("Subir archivo o PDF")
                     }
                 }
             }

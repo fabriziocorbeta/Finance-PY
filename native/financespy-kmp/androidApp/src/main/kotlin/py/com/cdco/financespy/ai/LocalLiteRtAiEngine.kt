@@ -56,26 +56,31 @@ class LocalLiteRtAiEngine(
             ?: throw IllegalStateException("No hay ningún modelo LiteRT seleccionado")
         val backendMode = preferences.getBackendMode()
 
-        val rawOutput = engineMutex.withLock {
-            val engine = getOrInitEngine(modelPath, backendMode)
-            val convConfig = ConversationConfig(
-                systemInstruction = Contents.of(buildInvoiceSystemPrompt(categories)),
-                samplerConfig = SamplerConfig(topK = 20, topP = 0.95, temperature = 0.0),
-                maxOutputToken = 1024,
-                thinkingConfig = ThinkingConfig(enableThinking = false)
-            )
-            engine.createConversation(convConfig).use { conversation ->
-                val message = conversation.sendMessage(
-                    Contents.of(
-                        Content.ImageBytes(imageBytes),
-                        Content.Text("Extract this receipt/invoice as valid JSON only.")
-                    )
+        try {
+            val rawOutput = engineMutex.withLock {
+                val engine = getOrInitEngine(modelPath, backendMode)
+                val convConfig = ConversationConfig(
+                    systemInstruction = Contents.of(buildInvoiceSystemPrompt(categories)),
+                    samplerConfig = SamplerConfig(topK = 20, topP = 0.95, temperature = 0.0),
+                    maxOutputToken = 1024,
+                    thinkingConfig = ThinkingConfig(enableThinking = false)
                 )
-                extractTextFromMessage(message)
+                engine.createConversation(convConfig).use { conversation ->
+                    val message = conversation.sendMessage(
+                        Contents.of(
+                            Content.ImageBytes(imageBytes),
+                            Content.Text("Extract this receipt/invoice as valid JSON only.")
+                        )
+                    )
+                    extractTextFromMessage(message)
+                }
             }
-        }
 
-        LocalAiResponseParser.buildInvoiceResponse(rawOutput, accounts, categories, merchants)
+            LocalAiResponseParser.buildInvoiceResponse(rawOutput, accounts, categories, merchants)
+        } catch (e: Throwable) {
+            Log.w("LocalLiteRtAiEngine", "Local invoice analysis failed", e)
+            throw e
+        }
     }
 
     override suspend fun parseTransactionsText(
@@ -89,21 +94,26 @@ class LocalLiteRtAiEngine(
             ?: throw IllegalStateException("No hay ningún modelo LiteRT seleccionado")
         val backendMode = preferences.getBackendMode()
 
-        val rawOutput = engineMutex.withLock {
-            val engine = getOrInitEngine(modelPath, backendMode)
-            val convConfig = ConversationConfig(
-                systemInstruction = Contents.of(buildTextSystemPrompt(defaultCurrency, categories)),
-                samplerConfig = SamplerConfig(topK = 20, topP = 0.95, temperature = 0.0),
-                maxOutputToken = 1024,
-                thinkingConfig = ThinkingConfig(enableThinking = false)
-            )
-            engine.createConversation(convConfig).use { conversation ->
-                val message = conversation.sendMessage("Extract movements JSON for:\n$text")
-                extractTextFromMessage(message)
+        try {
+            val rawOutput = engineMutex.withLock {
+                val engine = getOrInitEngine(modelPath, backendMode)
+                val convConfig = ConversationConfig(
+                    systemInstruction = Contents.of(buildTextSystemPrompt(defaultCurrency, categories)),
+                    samplerConfig = SamplerConfig(topK = 20, topP = 0.95, temperature = 0.0),
+                    maxOutputToken = 1024,
+                    thinkingConfig = ThinkingConfig(enableThinking = false)
+                )
+                engine.createConversation(convConfig).use { conversation ->
+                    val message = conversation.sendMessage("Extract movements JSON for:\n$text")
+                    extractTextFromMessage(message)
+                }
             }
-        }
 
-        LocalAiResponseParser.buildTextResponse(rawOutput, defaultCurrency, accounts, categories, merchants)
+            LocalAiResponseParser.buildTextResponse(rawOutput, defaultCurrency, accounts, categories, merchants)
+        } catch (e: Throwable) {
+            Log.w("LocalLiteRtAiEngine", "Local text analysis failed", e)
+            throw e
+        }
     }
 
     private fun getOrInitEngine(modelPath: String, backendMode: String): Engine {

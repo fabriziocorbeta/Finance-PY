@@ -21,6 +21,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.fragment.app.FragmentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.mutableStateOf
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
@@ -135,12 +136,21 @@ class MainActivity : FragmentActivity() {
         uri?.let { handleUpayCsvPicked(it) }
     }
     private var pdfFilePickedCallback: ((ByteArray, String) -> Unit)? = null
-    private val pdfFilePickerLauncher = registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
-        uri?.let { handlePdfFilePicked(it) }
+    private var pdfFilePickErrorCallback: ((String) -> Unit)? = null
+    private val pdfFilePickerLauncher = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            handlePdfFilePicked(uri)
+        } else {
+            pdfFilePickedCallback = null
+            pdfFilePickErrorCallback = null
+        }
     }
     private var invoicePhotoPickedCallback: ((ByteArray, String, String) -> Unit)? = null
     private var pendingCameraPhotoFile: java.io.File? = null
     private val invoicePhotoPickerLauncher = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        uri?.let { handleInvoicePhotoPicked(it) } ?: run { invoicePhotoPickedCallback = null }
+    }
+    private val invoiceGalleryPickerLauncher = registerForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         uri?.let { handleInvoicePhotoPicked(it) } ?: run { invoicePhotoPickedCallback = null }
     }
     private val invoiceCameraLauncher = registerForActivityResult(ActivityResultContracts.TakePicture()) { success ->
@@ -728,9 +738,10 @@ class MainActivity : FragmentActivity() {
                 pdfStatementImportViewModelFactory = {
                     PdfStatementImportViewModel(scope = lifecycleScope, api = api, accountDao = database.accountDao())
                 },
-                onPickPdfFile = { onPicked -> pickPdfFile(onPicked) },
+                onPickPdfFile = { onPicked, onError -> pickPdfFile(onPicked, onError) },
                 onPickInvoicePhoto = { onPicked -> pickInvoicePhoto(onPicked) },
                 onTakeInvoicePhoto = { onPicked -> takeInvoicePhoto(onPicked) },
+                onPickInvoiceFromGallery = { onPicked -> pickInvoiceFromGallery(onPicked) },
                 onRequestCurrentLocation = { onLocation -> requestCurrentLocation(onLocation) },
                 chatsListViewModelFactory = { py.com.cdco.financespy.screens.ChatsListViewModel(scope = lifecycleScope, api = api, store = offlineStore) },
                 chatViewModelFactory = { chatId -> py.com.cdco.financespy.screens.ChatViewModel(scope = lifecycleScope, api = api, chatId = chatId, store = offlineStore) },
@@ -1079,13 +1090,15 @@ class MainActivity : FragmentActivity() {
         }
     }
 
-    private fun pickPdfFile(onPicked: (ByteArray, String) -> Unit) {
+    private fun pickPdfFile(onPicked: (ByteArray, String) -> Unit, onError: (String) -> Unit = {}) {
         pdfFilePickedCallback = onPicked
-        pdfFilePickerLauncher.launch("application/pdf")
+        pdfFilePickErrorCallback = onError
+        pdfFilePickerLauncher.launch(arrayOf("application/pdf"))
     }
 
     private fun handlePdfFilePicked(uri: Uri) {
         val callback = pdfFilePickedCallback ?: return
+        val errorCallback = pdfFilePickErrorCallback
         lifecycleScope.launch(Dispatchers.IO) {
             try {
                 val fileName = contentResolver.query(uri, null, null, null, null)?.use { cursor ->
@@ -1096,13 +1109,21 @@ class MainActivity : FragmentActivity() {
                 val bytes = contentResolver.openInputStream(uri)?.use { it.readBytes() }
                     ?: throw IllegalStateException("No se pudo leer el archivo seleccionado")
 
+                if (bytes.isEmpty()) {
+                    throw IllegalStateException("El archivo PDF seleccionado está vacío")
+                }
+
                 withContext(Dispatchers.Main) {
                     callback(bytes, fileName)
                 }
             } catch (e: Exception) {
                 Log.e("FinancePYPdfImport", "Error reading picked PDF", e)
+                withContext(Dispatchers.Main) {
+                    errorCallback?.invoke(e.message ?: "No se pudo leer el PDF seleccionado")
+                }
             } finally {
                 pdfFilePickedCallback = null
+                pdfFilePickErrorCallback = null
             }
         }
     }
@@ -1110,6 +1131,13 @@ class MainActivity : FragmentActivity() {
     private fun pickInvoicePhoto(onPicked: (ByteArray, String, String) -> Unit) {
         invoicePhotoPickedCallback = onPicked
         invoicePhotoPickerLauncher.launch(arrayOf("image/*", "application/pdf"))
+    }
+
+    private fun pickInvoiceFromGallery(onPicked: (ByteArray, String, String) -> Unit) {
+        invoicePhotoPickedCallback = onPicked
+        invoiceGalleryPickerLauncher.launch(
+            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+        )
     }
 
     private fun takeInvoicePhoto(onPicked: (ByteArray, String, String) -> Unit) {
@@ -1134,23 +1162,42 @@ class MainActivity : FragmentActivity() {
     private fun handleInvoicePhotoPicked(uri: Uri) {
         val callback = invoicePhotoPickedCallback ?: return
         lifecycleScope.launch(Dispatchers.IO) {
+            var tempImageFile: java.io.File? = null
             try {
-                val mimeType = contentResolver.getType(uri) ?: "image/jpeg"
-                val defaultExt = if (mimeType == "application/pdf") "pdf" else "jpg"
-                val fileName = contentResolver.query(uri, null, null, null, null)?.use { cursor ->
+                val rawFileName = contentResolver.query(uri, null, null, null, null)?.use { cursor ->
                     val nameIndex = cursor.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)
                     if (cursor.moveToFirst() && nameIndex >= 0) cursor.getString(nameIndex) else null
-                } ?: uri.lastPathSegment ?: "factura.$defaultExt"
+                } ?: uri.lastPathSegment
+                val detectedMime = contentResolver.getType(uri)
+                    ?: if (rawFileName?.endsWith(".pdf", ignoreCase = true) == true) "application/pdf" else "image/jpeg"
+                val isPdf = detectedMime.equals("application/pdf", ignoreCase = true) ||
+                    rawFileName?.endsWith(".pdf", ignoreCase = true) == true
 
-                val bytes = contentResolver.openInputStream(uri)?.use { it.readBytes() }
-                    ?: throw IllegalStateException("No se pudo leer el archivo seleccionado")
+                if (isPdf) {
+                    val fileName = rawFileName ?: "factura.pdf"
+                    val bytes = contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                        ?: throw IllegalStateException("No se pudo leer el archivo seleccionado")
+                    withContext(Dispatchers.Main) {
+                        callback(bytes, fileName, "application/pdf")
+                    }
+                } else {
+                    tempImageFile = java.io.File.createTempFile("factura_pick_", ".tmp", cacheDir)
+                    contentResolver.openInputStream(uri)?.use { input ->
+                        tempImageFile.outputStream().use { output -> input.copyTo(output) }
+                    } ?: throw IllegalStateException("No se pudo leer la imagen seleccionada")
 
-                withContext(Dispatchers.Main) {
-                    callback(bytes, fileName, mimeType)
+                    val bytes = compressInvoiceImage(tempImageFile)
+                    val baseName = rawFileName?.substringBeforeLast('.')?.takeIf { it.isNotBlank() }
+                        ?: "factura_${System.currentTimeMillis()}"
+                    val fileName = "$baseName.jpg"
+                    withContext(Dispatchers.Main) {
+                        callback(bytes, fileName, "image/jpeg")
+                    }
                 }
             } catch (e: Exception) {
                 Log.e("FinancePYInvoicePhoto", "Error reading picked invoice photo", e)
             } finally {
+                tempImageFile?.delete()
                 invoicePhotoPickedCallback = null
             }
         }
@@ -1167,53 +1214,7 @@ class MainActivity : FragmentActivity() {
         }
         lifecycleScope.launch(Dispatchers.IO) {
             try {
-                val maxDimension = 2048
-                val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
-                android.graphics.BitmapFactory.decodeFile(photoFile.absolutePath, bounds)
-                var sampleSize = 1
-                val rawMax = maxOf(bounds.outWidth, bounds.outHeight)
-                if (rawMax > maxDimension) {
-                    while (rawMax / sampleSize > maxDimension * 2) {
-                        sampleSize *= 2
-                    }
-                }
-                val decodeOpts = android.graphics.BitmapFactory.Options().apply { inSampleSize = sampleSize }
-                val sampled = android.graphics.BitmapFactory.decodeFile(photoFile.absolutePath, decodeOpts)
-                    ?: throw IllegalStateException("No se pudo decodificar la foto capturada")
-
-                val orientation = try {
-                    android.media.ExifInterface(photoFile.absolutePath).getAttributeInt(
-                        android.media.ExifInterface.TAG_ORIENTATION,
-                        android.media.ExifInterface.ORIENTATION_NORMAL
-                    )
-                } catch (_: Exception) {
-                    android.media.ExifInterface.ORIENTATION_NORMAL
-                }
-                val rotationDegrees = when (orientation) {
-                    android.media.ExifInterface.ORIENTATION_ROTATE_90 -> 90f
-                    android.media.ExifInterface.ORIENTATION_ROTATE_180 -> 180f
-                    android.media.ExifInterface.ORIENTATION_ROTATE_270 -> 270f
-                    else -> 0f
-                }
-
-                val currentMax = maxOf(sampled.width, sampled.height)
-                val scale = if (currentMax > maxDimension) maxDimension.toFloat() / currentMax.toFloat() else 1f
-                val finalBitmap = if (scale < 1f || rotationDegrees != 0f) {
-                    val matrix = android.graphics.Matrix().apply {
-                        if (scale < 1f) postScale(scale, scale)
-                        if (rotationDegrees != 0f) postRotate(rotationDegrees)
-                    }
-                    android.graphics.Bitmap.createBitmap(sampled, 0, 0, sampled.width, sampled.height, matrix, true).also {
-                        if (it !== sampled) sampled.recycle()
-                    }
-                } else {
-                    sampled
-                }
-
-                val out = java.io.ByteArrayOutputStream()
-                finalBitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, 90, out)
-                finalBitmap.recycle()
-                val bytes = out.toByteArray()
+                val bytes = compressInvoiceImage(photoFile)
                 val fileName = "factura_${System.currentTimeMillis()}.jpg"
                 withContext(Dispatchers.Main) {
                     callback(bytes, fileName, "image/jpeg")
@@ -1224,6 +1225,57 @@ class MainActivity : FragmentActivity() {
                 photoFile.delete()
                 invoicePhotoPickedCallback = null
             }
+        }
+    }
+
+    private fun compressInvoiceImage(imageFile: java.io.File): ByteArray {
+        val maxDimension = 2048
+        val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        android.graphics.BitmapFactory.decodeFile(imageFile.absolutePath, bounds)
+        var sampleSize = 1
+        val rawMax = maxOf(bounds.outWidth, bounds.outHeight)
+        if (rawMax > maxDimension) {
+            while (rawMax / sampleSize > maxDimension * 2) {
+                sampleSize *= 2
+            }
+        }
+        val decodeOpts = android.graphics.BitmapFactory.Options().apply { inSampleSize = sampleSize }
+        val sampled = android.graphics.BitmapFactory.decodeFile(imageFile.absolutePath, decodeOpts)
+            ?: throw IllegalStateException("No se pudo decodificar la imagen seleccionada")
+
+        val orientation = try {
+            android.media.ExifInterface(imageFile.absolutePath).getAttributeInt(
+                android.media.ExifInterface.TAG_ORIENTATION,
+                android.media.ExifInterface.ORIENTATION_NORMAL
+            )
+        } catch (_: Exception) {
+            android.media.ExifInterface.ORIENTATION_NORMAL
+        }
+        val rotationDegrees = when (orientation) {
+            android.media.ExifInterface.ORIENTATION_ROTATE_90 -> 90f
+            android.media.ExifInterface.ORIENTATION_ROTATE_180 -> 180f
+            android.media.ExifInterface.ORIENTATION_ROTATE_270 -> 270f
+            else -> 0f
+        }
+
+        val currentMax = maxOf(sampled.width, sampled.height)
+        val scale = if (currentMax > maxDimension) maxDimension.toFloat() / currentMax.toFloat() else 1f
+        val finalBitmap = if (scale < 1f || rotationDegrees != 0f) {
+            val matrix = android.graphics.Matrix().apply {
+                if (scale < 1f) postScale(scale, scale)
+                if (rotationDegrees != 0f) postRotate(rotationDegrees)
+            }
+            android.graphics.Bitmap.createBitmap(sampled, 0, 0, sampled.width, sampled.height, matrix, true).also {
+                if (it !== sampled) sampled.recycle()
+            }
+        } else {
+            sampled
+        }
+
+        return java.io.ByteArrayOutputStream().use { out ->
+            finalBitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, 90, out)
+            finalBitmap.recycle()
+            out.toByteArray()
         }
     }
 

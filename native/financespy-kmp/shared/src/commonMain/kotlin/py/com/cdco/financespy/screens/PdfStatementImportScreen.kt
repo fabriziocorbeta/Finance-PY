@@ -19,7 +19,7 @@ import py.com.cdco.financespy.utils.formatMoney
 @Composable
 fun PdfStatementImportScreen(
     viewModel: PdfStatementImportViewModel,
-    onPickPdfFile: (onPicked: (ByteArray, String) -> Unit) -> Unit,
+    onPickPdfFile: (onPicked: (ByteArray, String) -> Unit, onError: (String) -> Unit) -> Unit,
     onBack: () -> Unit
 ) {
     val state by viewModel.state.collectAsState()
@@ -54,7 +54,7 @@ fun PdfStatementImportScreen(
 private fun PickStep(
     state: PdfStatementImportUiState,
     viewModel: PdfStatementImportViewModel,
-    onPickPdfFile: (onPicked: (ByteArray, String) -> Unit) -> Unit,
+    onPickPdfFile: (onPicked: (ByteArray, String) -> Unit, onError: (String) -> Unit) -> Unit,
     padding: PaddingValues
 ) {
     Column(
@@ -110,7 +110,12 @@ private fun PickStep(
         }
 
         OutlinedButton(
-            onClick = { onPickPdfFile { bytes, name -> viewModel.onFilePicked(bytes, name) } },
+            onClick = {
+                onPickPdfFile(
+                    { bytes, name -> viewModel.onFilePicked(bytes, name) },
+                    { error -> viewModel.onFilePickError(error) }
+                )
+            },
             modifier = Modifier.fillMaxWidth(),
             enabled = !state.isBusy
         ) {

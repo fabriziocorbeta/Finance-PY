@@ -30,7 +30,8 @@ fun PurchaseOrderFormScreen(
     onSaved: () -> Unit,
     onCancel: () -> Unit,
     onPickInvoicePhoto: ((onPicked: (ByteArray, String, String) -> Unit) -> Unit)? = null,
-    onTakeInvoicePhoto: ((onPicked: (ByteArray, String, String) -> Unit) -> Unit)? = null
+    onTakeInvoicePhoto: ((onPicked: (ByteArray, String, String) -> Unit) -> Unit)? = null,
+    onPickInvoiceFromGallery: ((onPicked: (ByteArray, String, String) -> Unit) -> Unit)? = null
 ) {
     val existingPo by viewModel.purchaseOrder.collectAsState()
     val availableProducts by viewModel.availableProducts.collectAsState()
@@ -415,7 +416,14 @@ fun PurchaseOrderFormScreen(
                         }
                     },
                     onRemove = { viewModel.onRemovePhoto() },
-                    onPreviewClick = { if (decodedBitmap != null) showPhotoPreviewDialog = true }
+                    onPreviewClick = { if (decodedBitmap != null) showPhotoPreviewDialog = true },
+                    onPickGallery = onPickInvoiceFromGallery?.let { launcher ->
+                        {
+                            launcher { bytes, name, mime ->
+                                viewModel.onPhotoSelected(bytes, name, mime)
+                            }
+                        }
+                    }
                 )
 
                 Spacer(modifier = Modifier.height(8.dp))

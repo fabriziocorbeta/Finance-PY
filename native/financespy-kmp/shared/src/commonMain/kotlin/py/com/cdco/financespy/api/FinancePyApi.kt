@@ -295,12 +295,13 @@ open class FinancePyApi(private val http: HttpClient) {
         fileName: String,
         contentType: String = "image/jpeg"
     ): TransactionDetailDto {
+        val safeName = sanitizeMultipartFileName(fileName, fallback = "factura.jpg")
         return http.submitFormWithBinaryData(
             url = "/api/v1/transactions/$transactionId/invoice_photo",
             formData = formData {
                 append("invoice_photo", fileBytes, Headers.build {
                     append(HttpHeaders.ContentType, contentType)
-                    append(HttpHeaders.ContentDisposition, "form-data; name=\"invoice_photo\"; filename=\"$fileName\"")
+                    append(HttpHeaders.ContentDisposition, "form-data; name=\"invoice_photo\"; filename=\"$safeName\"")
                 })
             }
         ).body()
@@ -315,12 +316,13 @@ open class FinancePyApi(private val http: HttpClient) {
         fileName: String,
         contentType: String = "image/jpeg"
     ): py.com.cdco.financespy.api.dto.InvoiceAnalysisResponseDto {
+        val safeName = sanitizeMultipartFileName(fileName, fallback = "factura.jpg")
         return http.submitFormWithBinaryData(
             url = "/api/v1/transactions/analyze_invoice",
             formData = formData {
                 append("invoice_photo", fileBytes, Headers.build {
                     append(HttpHeaders.ContentType, contentType)
-                    append(HttpHeaders.ContentDisposition, "form-data; name=\"invoice_photo\"; filename=\"$fileName\"")
+                    append(HttpHeaders.ContentDisposition, "form-data; name=\"invoice_photo\"; filename=\"$safeName\"")
                 })
             }
         ) {
@@ -584,6 +586,7 @@ open class FinancePyApi(private val http: HttpClient) {
     open suspend fun fetchFamilySettings(): FamilySettingsDto = http.get("/api/v1/family_settings").body()
 
     open suspend fun uploadUpayImport(accountId: String, fileBytes: ByteArray, fileName: String): UpayImportResultDto {
+        val safeName = sanitizeMultipartFileName(fileName, fallback = "upay.csv")
         val response: UpayImportResponseDto = http.submitFormWithBinaryData(
             url = "/api/v1/imports",
             formData = formData {
@@ -592,7 +595,7 @@ open class FinancePyApi(private val http: HttpClient) {
                 append("publish", "true")
                 append("file", fileBytes, Headers.build {
                     append(HttpHeaders.ContentType, "text/csv")
-                    append(HttpHeaders.ContentDisposition, "form-data; name=\"file\"; filename=\"$fileName\"")
+                    append(HttpHeaders.ContentDisposition, "form-data; name=\"file\"; filename=\"$safeName\"")
                 })
             }
         ).body()
@@ -611,6 +614,7 @@ open class FinancePyApi(private val http: HttpClient) {
     // #fetchPdfImportRows / #publishImport, called only after the user
     // reviews and confirms.
     open suspend fun uploadPdfStatement(accountId: String, fileBytes: ByteArray, fileName: String): PdfImportResultDto {
+        val safeName = sanitizeMultipartFileName(fileName, fallback = "extracto.pdf")
         val response: UpayImportResponseDto = http.submitFormWithBinaryData(
             url = "/api/v1/imports",
             formData = formData {
@@ -618,10 +622,15 @@ open class FinancePyApi(private val http: HttpClient) {
                 append("account_id", accountId)
                 append("file", fileBytes, Headers.build {
                     append(HttpHeaders.ContentType, "application/pdf")
-                    append(HttpHeaders.ContentDisposition, "form-data; name=\"file\"; filename=\"$fileName\"")
+                    append(HttpHeaders.ContentDisposition, "form-data; name=\"file\"; filename=\"$safeName\"")
                 })
             }
-        ).body()
+        ) {
+            timeout {
+                requestTimeoutMillis = 120_000
+                socketTimeoutMillis = 120_000
+            }
+        }.body()
         return response.data
     }
 
@@ -735,12 +744,13 @@ open class FinancePyApi(private val http: HttpClient) {
         fileName: String,
         contentType: String = "image/jpeg"
     ): SaleDto {
+        val safeName = sanitizeMultipartFileName(fileName, fallback = "factura.jpg")
         val response: SaleResponseDto = http.submitFormWithBinaryData(
             url = "/api/v1/sales/$saleId/invoice_photo",
             formData = formData {
                 append("invoice_photo", fileBytes, Headers.build {
                     append(HttpHeaders.ContentType, contentType)
-                    append(HttpHeaders.ContentDisposition, "form-data; name=\"invoice_photo\"; filename=\"$fileName\"")
+                    append(HttpHeaders.ContentDisposition, "form-data; name=\"invoice_photo\"; filename=\"$safeName\"")
                 })
             }
         ).body()
@@ -813,12 +823,13 @@ open class FinancePyApi(private val http: HttpClient) {
         fileName: String,
         contentType: String = "image/jpeg"
     ): PurchaseOrderDto {
+        val safeName = sanitizeMultipartFileName(fileName, fallback = "factura.jpg")
         val response: PurchaseOrderResponseDto = http.submitFormWithBinaryData(
             url = "/api/v1/purchase_orders/$poId/invoice_photo",
             formData = formData {
                 append("invoice_photo", fileBytes, Headers.build {
                     append(HttpHeaders.ContentType, contentType)
-                    append(HttpHeaders.ContentDisposition, "form-data; name=\"invoice_photo\"; filename=\"$fileName\"")
+                    append(HttpHeaders.ContentDisposition, "form-data; name=\"invoice_photo\"; filename=\"$safeName\"")
                 })
             }
         ).body()
@@ -1042,4 +1053,39 @@ open class FinancePyApi(private val http: HttpClient) {
             setBody(request)
         }
     }
+}
+
+/**
+ * Sanitizes a user-supplied filename for safe inclusion in an HTTP
+ * `Content-Disposition` header (OkHttp rejects non-ASCII, quotes, and control
+ * characters in header values).
+ */
+internal fun sanitizeMultipartFileName(fileName: String, fallback: String = "archivo.bin"): String {
+    val base = fileName.substringAfterLast('/').substringAfterLast('\\').trim()
+    if (base.isBlank()) return fallback
+    val transliterated = buildString(base.length) {
+        for (ch in base) {
+            append(
+                when (ch) {
+                    'á', 'à', 'ä', 'â', 'ã' -> 'a'
+                    'Á', 'À', 'Ä', 'Â', 'Ã' -> 'A'
+                    'é', 'è', 'ë', 'ê' -> 'e'
+                    'É', 'È', 'Ë', 'Ê' -> 'E'
+                    'í', 'ì', 'ï', 'î' -> 'i'
+                    'Í', 'Ì', 'Ï', 'Î' -> 'I'
+                    'ó', 'ò', 'ö', 'ô', 'õ' -> 'o'
+                    'Ó', 'Ò', 'Ö', 'Ô', 'Õ' -> 'O'
+                    'ú', 'ù', 'ü', 'û' -> 'u'
+                    'Ú', 'Ù', 'Ü', 'Û' -> 'U'
+                    'ñ' -> 'n'
+                    'Ñ' -> 'N'
+                    'ç' -> 'c'
+                    'Ç' -> 'C'
+                    in 'A'..'Z', in 'a'..'z', in '0'..'9', '.', '_', '-' -> ch
+                    else -> '_'
+                }
+            )
+        }
+    }.trim('_')
+    return if (transliterated.isBlank() || transliterated.all { it == '.' }) fallback else transliterated
 }

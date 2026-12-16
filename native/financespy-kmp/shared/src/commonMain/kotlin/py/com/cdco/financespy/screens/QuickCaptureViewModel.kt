@@ -19,6 +19,7 @@ import py.com.cdco.financespy.api.dto.TransactionFuelLogRequestDto
 import py.com.cdco.financespy.api.dto.TransactionSuggestionDto
 import py.com.cdco.financespy.sync.OfflineOutbox
 import py.com.cdco.financespy.sync.currentIsoDate
+import py.com.cdco.financespy.utils.describeForUser
 
 enum class QuickCaptureMode {
     INVOICE,
@@ -192,10 +193,11 @@ class QuickCaptureViewModel(
                 )
             }.onFailure { e ->
                 val localErr = localResult?.exceptionOrNull()?.message
+                val formatted = e.describeForUser()
                 _state.value = _state.value.copy(
                     isAnalyzing = false,
                     analysisCompleted = false,
-                    error = e.message ?: localErr ?: "No se pudo analizar la factura con IA"
+                    error = if (localErr != null) "$formatted\n(IA local: $localErr)" else formatted
                 )
             }
         }
@@ -348,7 +350,7 @@ class QuickCaptureViewModel(
             }.onFailure { e ->
                 _state.value = _state.value.copy(
                     isAnalyzing = false,
-                    error = e.message ?: "No se pudo procesar el texto con IA"
+                    error = e.describeForUser()
                 )
             }
         }
@@ -500,7 +502,7 @@ class QuickCaptureViewModel(
                 }
                 _state.value = _state.value.copy(
                     isSaving = false,
-                    error = e.message ?: "Error al guardar el gasto"
+                    error = e.describeForUser()
                 )
             }
         }
@@ -554,7 +556,7 @@ class QuickCaptureViewModel(
             if (firstError != null) {
                 _state.value = _state.value.copy(
                     isSaving = false,
-                    error = firstError?.message ?: "No se pudieron guardar todos los movimientos"
+                    error = firstError?.describeForUser() ?: "No se pudieron guardar todos los movimientos"
                 )
             } else {
                 _state.value = _state.value.copy(isSaving = false)
