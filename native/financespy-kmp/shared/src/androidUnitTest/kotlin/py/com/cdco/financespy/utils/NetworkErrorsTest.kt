@@ -31,6 +31,15 @@ class NetworkErrorsTest {
     }
 
     @Test
+    fun tunnelDisconnected530IsExplainedWithoutLeakingRawJson() {
+        val raw = "Server error(POST https://finance.cd-co.com.py/api/v1/transactions/analyze_invoice: 530 . " +
+            "Text: \"{\"title\":\"Error 1033: Cloudflare Tunnel error\",\"status\":530}\""
+        val msg = RuntimeException(raw).describeForUser()
+        assertTrue(msg.contains("desconectado o sin túnel (530)"), msg)
+        assertTrue(!msg.contains("cloudflare", ignoreCase = true), msg)
+    }
+
+    @Test
     fun timeoutsAndDnsAreExplainedAndNameTheException() {
         val timeout = ConnectTimeoutException("Connect timeout has expired").describeForUser()
         assertTrue(timeout.contains("Se agotó el tiempo"), timeout)

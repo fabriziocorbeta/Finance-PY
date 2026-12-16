@@ -179,9 +179,10 @@ fun App(
     onOpenNotificationSettings: (() -> Unit)? = null,
     onShareFile: ((ByteArray, String, String) -> Unit)? = null,
     onPickUpayCsv: ((onPicked: (ByteArray, String) -> Unit) -> Unit)? = null,
-    onPickPdfFile: ((onPicked: (ByteArray, String) -> Unit) -> Unit)? = null,
+    onPickPdfFile: ((onPicked: (ByteArray, String) -> Unit, onError: (String) -> Unit) -> Unit)? = null,
     onPickInvoicePhoto: ((onPicked: (ByteArray, String, String) -> Unit) -> Unit)? = null,
     onTakeInvoicePhoto: ((onPicked: (ByteArray, String, String) -> Unit) -> Unit)? = null,
+    onPickInvoiceFromGallery: ((onPicked: (ByteArray, String, String) -> Unit) -> Unit)? = null,
     onRequestCurrentLocation: ((onLocation: (Double, Double) -> Unit) -> Unit)? = null,
     chatsListViewModelFactory: () -> ChatsListViewModel = { TODO() },
     chatViewModelFactory: (String?) -> ChatViewModel = { _ -> TODO() },
@@ -280,6 +281,18 @@ fun App(
                     val fileLauncher = onPickInvoicePhoto
                     if (fileLauncher != null) {
                         fileLauncher { bytes, name, mime ->
+                            quickCaptureVm.startInvoiceAnalysis(bytes, name, mime)
+                            showQuickCaptureSheet = true
+                        }
+                    } else {
+                        navController.navigate(Routes.transactionFormCreate())
+                    }
+                }
+
+                fun triggerGalleryQuickScan() {
+                    val galleryLauncher = onPickInvoiceFromGallery ?: onPickInvoicePhoto
+                    if (galleryLauncher != null) {
+                        galleryLauncher { bytes, name, mime ->
                             quickCaptureVm.startInvoiceAnalysis(bytes, name, mime)
                             showQuickCaptureSheet = true
                         }
@@ -454,7 +467,7 @@ fun App(
                             val pdfImportVm = remember { pdfStatementImportViewModelFactory() }
                             PdfStatementImportScreen(
                                 viewModel = pdfImportVm,
-                                onPickPdfFile = { onPicked -> onPickPdfFile?.invoke(onPicked) },
+                                onPickPdfFile = { onPicked, onError -> onPickPdfFile?.invoke(onPicked, onError) },
                                 onBack = { navController.popBackStack() }
                             )
                         }
@@ -518,7 +531,8 @@ fun App(
                                 onCancel = { navController.popBackStack() },
                                 onPickInvoicePhoto = onPickInvoicePhoto,
                                 onTakeInvoicePhoto = onTakeInvoicePhoto,
-                                onRequestCurrentLocation = onRequestCurrentLocation
+                                onRequestCurrentLocation = onRequestCurrentLocation,
+                                onPickInvoiceFromGallery = onPickInvoiceFromGallery
                             )
                         }
                         composable(Routes.RULES) {
@@ -642,7 +656,8 @@ fun App(
                                 onDeleted = { navController.popBackStack(Routes.SALES, inclusive = false) },
                                 onBack = { navController.popBackStack() },
                                 onPickInvoicePhoto = onPickInvoicePhoto,
-                                onTakeInvoicePhoto = onTakeInvoicePhoto
+                                onTakeInvoicePhoto = onTakeInvoicePhoto,
+                                onPickInvoiceFromGallery = onPickInvoiceFromGallery
                             )
                         }
                         composable(Routes.SALE_FORM) { entry ->
@@ -652,7 +667,8 @@ fun App(
                                 onSaved = { navController.popBackStack() },
                                 onCancel = { navController.popBackStack() },
                                 onPickInvoicePhoto = onPickInvoicePhoto,
-                                onTakeInvoicePhoto = onTakeInvoicePhoto
+                                onTakeInvoicePhoto = onTakeInvoicePhoto,
+                                onPickInvoiceFromGallery = onPickInvoiceFromGallery
                             )
                         }
                         composable(Routes.PURCHASE_ORDERS) {
@@ -670,7 +686,8 @@ fun App(
                                 onDeleted = { navController.popBackStack(Routes.PURCHASE_ORDERS, inclusive = false) },
                                 onBack = { navController.popBackStack() },
                                 onPickInvoicePhoto = onPickInvoicePhoto,
-                                onTakeInvoicePhoto = onTakeInvoicePhoto
+                                onTakeInvoicePhoto = onTakeInvoicePhoto,
+                                onPickInvoiceFromGallery = onPickInvoiceFromGallery
                             )
                         }
                         composable(Routes.PURCHASE_ORDER_FORM) { entry ->
@@ -680,7 +697,8 @@ fun App(
                                 onSaved = { navController.popBackStack() },
                                 onCancel = { navController.popBackStack() },
                                 onPickInvoicePhoto = onPickInvoicePhoto,
-                                onTakeInvoicePhoto = onTakeInvoicePhoto
+                                onTakeInvoicePhoto = onTakeInvoicePhoto,
+                                onPickInvoiceFromGallery = onPickInvoiceFromGallery
                             )
                         }
                         composable(Routes.REPORTS) {
@@ -775,7 +793,8 @@ fun App(
                             onManualClick = {
                                 pendingQuickDraft = null
                                 navController.navigate(Routes.transactionFormCreate())
-                            }
+                            },
+                            onPickGalleryClick = { triggerGalleryQuickScan() }
                         )
                     }
 

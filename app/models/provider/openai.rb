@@ -49,9 +49,9 @@ class Provider::Openai < Provider
   # responses and cannot reliably extract a full transaction table -- it
   # returns transactions: [] on real statements even with a long timeout and
   # an explicit few-shot prompt (confirmed on a real AMEX/Itau statement).
-  # gpt-oss-20b was the fastest model confirmed to extract correctly on the
-  # same real statement (~21s/chunk vs nano's consistent empty result).
-  BANK_STATEMENT_MODEL = ENV.fetch("OPENAI_BANK_STATEMENT_MODEL", "openai/gpt-oss-20b")
+  # openai/gpt-oss-20b reached EOL on NVIDIA NIM (2026-11-18, HTTP 410 Gone);
+  # qwen/qwen4-35b-a3b was verified live with valid JSON-mode extraction.
+  BANK_STATEMENT_MODEL = ENV.fetch("OPENAI_BANK_STATEMENT_MODEL", "qwen/qwen4-35b-a3b")
 
   # Image inputs (photographed receipts) need a genuinely vision-capable model:
   # BANK_STATEMENT_MODEL (a text model) and the chat model both fail on images.

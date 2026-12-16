@@ -27,6 +27,8 @@ fun Throwable.describeForUser(): String {
         status == 429 -> "Demasiados intentos seguidos. Esperá un momento y reintentá."
         status in setOf(502, 503, 504) ->
             "No se pudo llegar al servidor ($status). Suele durar unos segundos: reintentá."
+        status == 530 ->
+            "El servidor está desconectado o sin túnel (530). Verificá que el servidor esté encendido y reintentá."
         status != null && status >= 500 -> "El servidor tuvo un problema ($status). Reintentá en un momento."
         nameBlob.contains("Timeout", ignoreCase = true) ->
             "Se agotó el tiempo esperando al servidor. La conexión está lenta o inestable."

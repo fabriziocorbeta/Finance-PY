@@ -11,25 +11,35 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import py.com.cdco.financespy.api.FinancePyApi
+import py.com.cdco.financespy.api.dto.AccountDto
 import py.com.cdco.financespy.api.dto.PdfImportResultDto
 import py.com.cdco.financespy.api.dto.PdfImportRowDto
 import py.com.cdco.financespy.api.dto.PdfImportRowFieldsDto
 import py.com.cdco.financespy.api.dto.UpayImportStatsDto
+import py.com.cdco.financespy.api.sanitizeMultipartFileName
 import py.com.cdco.financespy.db.AccountDao
 import py.com.cdco.financespy.db.AccountEntity
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 class PdfImportFakeApi : FinancePyApi(HttpClient()) {
     var shouldFailUpload = false
     var shouldFailConfirm = false
+    var completeWithZeroRows = false
     var pollCount = 0
     var publishedId: String? = null
+    var accountsToReturn: List<AccountDto> = emptyList()
+
+    override suspend fun fetchAllAccounts(): List<AccountDto> = accountsToReturn
 
     override suspend fun uploadPdfStatement(accountId: String, fileBytes: ByteArray, fileName: String): PdfImportResultDto {
         if (shouldFailUpload) throw Exception("Upload failed")
+        if (completeWithZeroRows) {
+            return PdfImportResultDto(id = "import_empty", status = "complete", type = "PdfImport", error = null, stats = UpayImportStatsDto(0, 0, 0))
+        }
         return PdfImportResultDto(id = "import_1", status = "importing", type = "pdf", error = null, stats = UpayImportStatsDto(0, 0, 0))
     }
 
@@ -55,11 +65,14 @@ class PdfImportFakeApi : FinancePyApi(HttpClient()) {
     }
 }
 
-class PdfFakeAccountDao : AccountDao {
-    override fun observeAll(): Flow<List<AccountEntity>> = flowOf(listOf(
+class PdfFakeAccountDao(
+    private val accounts: List<AccountEntity> = listOf(
         AccountEntity(id = "acc1", name = "Test Account", balanceCents = 0, cashBalanceCents = 0, currency = "USD", classification = "asset", accountType = "depository", subtype = "checking", status = "active", updatedAt = "2025-01-01")
-    ))
-    override suspend fun upsertAll(accounts: List<AccountEntity>) {}
+    )
+) : AccountDao {
+    var upserted: List<AccountEntity> = emptyList()
+    override fun observeAll(): Flow<List<AccountEntity>> = flowOf(accounts)
+    override suspend fun upsertAll(accounts: List<AccountEntity>) { upserted = accounts }
     override suspend fun deleteById(id: String) {}
     override suspend fun deleteAllExcept(ids: List<String>) {}
 }
@@ -76,8 +89,10 @@ class PdfStatementImportViewModelTest {
         Dispatchers.setMain(testDispatcher)
         fakeApi.shouldFailUpload = false
         fakeApi.shouldFailConfirm = false
+        fakeApi.completeWithZeroRows = false
         fakeApi.pollCount = 0
         fakeApi.publishedId = null
+        fakeApi.accountsToReturn = emptyList()
     }
 
     @AfterTest
@@ -94,6 +109,32 @@ class PdfStatementImportViewModelTest {
         assertEquals("acc1", state.selectedAccountId)
         assertEquals(1, state.availableAccounts.size)
         assertEquals(PdfImportStep.PICK, state.step)
+    }
+
+    @Test
+    fun testAccountFallbackWhenDaoEmpty() = runTest {
+        fakeApi.accountsToReturn = listOf(
+            AccountDto(
+                id = "remote_acc",
+                name = "Banco GNB",
+                balance_cents = 1000,
+                cash_balance_cents = 1000,
+                currency = "PYG",
+                classification = "asset",
+                account_type = "Depository",
+                status = "active",
+                updated_at = "2026-12-14"
+            )
+        )
+        val emptyDao = PdfFakeAccountDao(emptyList())
+        val viewModel = PdfStatementImportViewModel(this, fakeApi, emptyDao)
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        val state = viewModel.state.value
+        assertEquals("remote_acc", state.selectedAccountId)
+        assertEquals(1, state.availableAccounts.size)
+        assertEquals("Banco GNB", state.availableAccounts.first().name)
+        assertEquals(1, emptyDao.upserted.size)
     }
 
     @Test
@@ -125,7 +166,51 @@ class PdfStatementImportViewModelTest {
 
         val state = viewModel.state.value
         assertEquals(PdfImportStep.PICK, state.step)
-        assertEquals("Upload failed", state.error)
+        assertEquals("Upload failed (Exception)", state.error)
+    }
+
+    @Test
+    fun testCompleteWithZeroRowsShowsClearMessage() = runTest {
+        fakeApi.completeWithZeroRows = true
+        val viewModel = PdfStatementImportViewModel(this, fakeApi, fakeDao)
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        viewModel.onFilePicked(byteArrayOf(1, 2, 3), "extracto.pdf")
+        viewModel.upload()
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        val state = viewModel.state.value
+        assertEquals(PdfImportStep.PICK, state.step)
+        assertTrue(state.error?.contains("no se detectaron transacciones") == true)
+    }
+
+    @Test
+    fun testOnFilePickErrorSurfacesMessage() = runTest {
+        val viewModel = PdfStatementImportViewModel(this, fakeApi, fakeDao)
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        viewModel.onFilePickError("No se pudo leer el PDF")
+        assertEquals("No se pudo leer el PDF", viewModel.state.value.error)
+    }
+
+    @Test
+    fun testSanitizeMultipartFileName() {
+        assertEquals(
+            "Extracto_Prestamo_Nemby.pdf",
+            sanitizeMultipartFileName("Extracto Préstamo Ñemby.pdf", "extracto.pdf")
+        )
+        assertEquals(
+            "mi__factura___1_.jpg",
+            sanitizeMultipartFileName("dir/mi \"factura\" (1).jpg", "factura.jpg")
+        )
+        assertEquals(
+            "extracto.pdf",
+            sanitizeMultipartFileName("   ", "extracto.pdf")
+        )
+        assertEquals(
+            "extracto.pdf",
+            sanitizeMultipartFileName("...", "extracto.pdf")
+        )
     }
 
     @Test
