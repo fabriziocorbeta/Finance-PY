@@ -176,7 +176,8 @@ END) STORED,
     notes text,
     owner_id uuid,
     card_identifier character varying,
-    financial_scope character varying DEFAULT 'personal'::character varying NOT NULL
+    financial_scope character varying DEFAULT 'personal'::character varying NOT NULL,
+    linked_account_id uuid
 );
 
 ALTER TABLE ONLY public.accounts FORCE ROW LEVEL SECURITY;
@@ -1418,7 +1419,11 @@ CREATE TABLE public.loans (
     locked_attributes jsonb DEFAULT '{}'::jsonb,
     subtype character varying,
     family_id uuid,
-    amortization_method character varying DEFAULT 'french'::character varying NOT NULL
+    amortization_method character varying DEFAULT 'french'::character varying NOT NULL,
+    payment_due_day integer,
+    reminder_days_before integer DEFAULT 3 NOT NULL,
+    reminder_enabled boolean DEFAULT false NOT NULL,
+    last_reminder_sent_on date
 );
 
 ALTER TABLE ONLY public.loans FORCE ROW LEVEL SECURITY;
@@ -1479,6 +1484,47 @@ ALTER TABLE ONLY public.lunchflow_items FORCE ROW LEVEL SECURITY;
 
 
 --
+-- Name: merchant_aliases; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.merchant_aliases (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    family_id uuid,
+    merchant_id uuid NOT NULL,
+    default_category_id uuid,
+    default_catalog_item_id uuid,
+    pattern character varying NOT NULL,
+    normalized_pattern character varying NOT NULL,
+    match_type character varying DEFAULT 'contains'::character varying NOT NULL,
+    priority integer DEFAULT 100 NOT NULL,
+    active boolean DEFAULT true NOT NULL,
+    created_at timestamp(6) without time zone NOT NULL,
+    updated_at timestamp(6) without time zone NOT NULL
+);
+
+
+--
+-- Name: merchant_catalog_items; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.merchant_catalog_items (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    family_id uuid,
+    merchant_id uuid NOT NULL,
+    commercial_item_name character varying NOT NULL,
+    unit_of_measure character varying DEFAULT 'unit'::character varying NOT NULL,
+    reference_unit_price numeric(19,4),
+    price_tolerance_pct numeric(5,2) DEFAULT 5.0 NOT NULL,
+    currency character varying DEFAULT 'PYG'::character varying NOT NULL,
+    effective_from date,
+    active boolean DEFAULT true NOT NULL,
+    metadata jsonb DEFAULT '{}'::jsonb NOT NULL,
+    created_at timestamp(6) without time zone NOT NULL,
+    updated_at timestamp(6) without time zone NOT NULL
+);
+
+
+--
 -- Name: merchants; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -1493,7 +1539,11 @@ CREATE TABLE public.merchants (
     website_url character varying,
     type character varying NOT NULL,
     source character varying,
-    provider_merchant_id character varying
+    provider_merchant_id character varying,
+    legal_name character varying,
+    commercial_name character varying,
+    tax_id character varying,
+    metadata jsonb DEFAULT '{}'::jsonb NOT NULL
 );
 
 ALTER TABLE ONLY public.merchants FORCE ROW LEVEL SECURITY;
@@ -1928,6 +1978,24 @@ CREATE TABLE public.purchase_orders (
 );
 
 ALTER TABLE ONLY public.purchase_orders FORCE ROW LEVEL SECURITY;
+
+
+--
+-- Name: push_subscriptions; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.push_subscriptions (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    family_id uuid NOT NULL,
+    user_id uuid NOT NULL,
+    endpoint text NOT NULL,
+    p256dh character varying NOT NULL,
+    auth character varying NOT NULL,
+    user_agent character varying,
+    last_notified_at timestamp(6) without time zone,
+    created_at timestamp(6) without time zone NOT NULL,
+    updated_at timestamp(6) without time zone NOT NULL
+);
 
 
 --
@@ -2732,6 +2800,22 @@ ALTER SEQUENCE public.versions_id_seq OWNED BY public.versions.id;
 
 
 --
+-- Name: watchlist_items; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.watchlist_items (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    family_id uuid NOT NULL,
+    security_id uuid NOT NULL,
+    category character varying DEFAULT 'equity'::character varying NOT NULL,
+    "position" integer DEFAULT 0 NOT NULL,
+    pinned boolean DEFAULT false NOT NULL,
+    created_at timestamp(6) without time zone NOT NULL,
+    updated_at timestamp(6) without time zone NOT NULL
+);
+
+
+--
 -- Name: webauthn_credentials; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -3276,6 +3360,22 @@ ALTER TABLE ONLY public.lunchflow_items
 
 
 --
+-- Name: merchant_aliases merchant_aliases_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.merchant_aliases
+    ADD CONSTRAINT merchant_aliases_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: merchant_catalog_items merchant_catalog_items_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.merchant_catalog_items
+    ADD CONSTRAINT merchant_catalog_items_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: merchants merchants_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -3417,6 +3517,14 @@ ALTER TABLE ONLY public.purchase_order_items
 
 ALTER TABLE ONLY public.purchase_orders
     ADD CONSTRAINT purchase_orders_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: push_subscriptions push_subscriptions_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.push_subscriptions
+    ADD CONSTRAINT push_subscriptions_pkey PRIMARY KEY (id);
 
 
 --
@@ -3700,6 +3808,14 @@ ALTER TABLE ONLY public.versions
 
 
 --
+-- Name: watchlist_items watchlist_items_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.watchlist_items
+    ADD CONSTRAINT watchlist_items_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: webauthn_credentials webauthn_credentials_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -3712,6 +3828,20 @@ ALTER TABLE ONLY public.webauthn_credentials
 --
 
 CREATE UNIQUE INDEX idx_holdings_on_account_id_external_id_unique ON public.holdings USING btree (account_id, external_id) WHERE (external_id IS NOT NULL);
+
+
+--
+-- Name: idx_merchant_aliases_family_pattern_unique; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX idx_merchant_aliases_family_pattern_unique ON public.merchant_aliases USING btree (family_id, normalized_pattern, match_type) WHERE (family_id IS NOT NULL);
+
+
+--
+-- Name: idx_merchant_aliases_global_pattern_unique; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX idx_merchant_aliases_global_pattern_unique ON public.merchant_aliases USING btree (normalized_pattern, match_type) WHERE (family_id IS NULL);
 
 
 --
@@ -3908,6 +4038,13 @@ CREATE INDEX index_accounts_on_family_id_status_accountable_type ON public.accou
 --
 
 CREATE INDEX index_accounts_on_import_id ON public.accounts USING btree (import_id);
+
+
+--
+-- Name: index_accounts_on_linked_account_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_accounts_on_linked_account_id ON public.accounts USING btree (linked_account_id);
 
 
 --
@@ -4884,6 +5021,69 @@ CREATE INDEX index_lunchflow_items_on_status ON public.lunchflow_items USING btr
 
 
 --
+-- Name: index_merchant_aliases_on_active_and_priority; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_merchant_aliases_on_active_and_priority ON public.merchant_aliases USING btree (active, priority);
+
+
+--
+-- Name: index_merchant_aliases_on_default_catalog_item_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_merchant_aliases_on_default_catalog_item_id ON public.merchant_aliases USING btree (default_catalog_item_id);
+
+
+--
+-- Name: index_merchant_aliases_on_default_category_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_merchant_aliases_on_default_category_id ON public.merchant_aliases USING btree (default_category_id);
+
+
+--
+-- Name: index_merchant_aliases_on_family_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_merchant_aliases_on_family_id ON public.merchant_aliases USING btree (family_id);
+
+
+--
+-- Name: index_merchant_aliases_on_merchant_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_merchant_aliases_on_merchant_id ON public.merchant_aliases USING btree (merchant_id);
+
+
+--
+-- Name: index_merchant_catalog_items_on_family_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_merchant_catalog_items_on_family_id ON public.merchant_catalog_items USING btree (family_id);
+
+
+--
+-- Name: index_merchant_catalog_items_on_family_id_and_merchant_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_merchant_catalog_items_on_family_id_and_merchant_id ON public.merchant_catalog_items USING btree (family_id, merchant_id);
+
+
+--
+-- Name: index_merchant_catalog_items_on_merchant_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_merchant_catalog_items_on_merchant_id ON public.merchant_catalog_items USING btree (merchant_id);
+
+
+--
+-- Name: index_merchant_catalog_items_on_merchant_id_and_active; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_merchant_catalog_items_on_merchant_id_and_active ON public.merchant_catalog_items USING btree (merchant_id, active);
+
+
+--
 -- Name: index_merchants_on_family_id; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -4909,6 +5109,13 @@ CREATE UNIQUE INDEX index_merchants_on_provider_merchant_id_and_source ON public
 --
 
 CREATE UNIQUE INDEX index_merchants_on_source_and_name ON public.merchants USING btree (source, name) WHERE ((type)::text = 'ProviderMerchant'::text);
+
+
+--
+-- Name: index_merchants_on_tax_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_merchants_on_tax_id ON public.merchants USING btree (tax_id) WHERE (tax_id IS NOT NULL);
 
 
 --
@@ -5175,6 +5382,27 @@ CREATE INDEX index_purchase_orders_on_family_id ON public.purchase_orders USING 
 --
 
 CREATE UNIQUE INDEX index_purchase_orders_on_family_id_and_order_number ON public.purchase_orders USING btree (family_id, order_number);
+
+
+--
+-- Name: index_push_subscriptions_on_family_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_push_subscriptions_on_family_id ON public.push_subscriptions USING btree (family_id);
+
+
+--
+-- Name: index_push_subscriptions_on_user_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_push_subscriptions_on_user_id ON public.push_subscriptions USING btree (user_id);
+
+
+--
+-- Name: index_push_subscriptions_on_user_id_and_endpoint; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX index_push_subscriptions_on_user_id_and_endpoint ON public.push_subscriptions USING btree (user_id, endpoint);
 
 
 --
@@ -5815,6 +6043,34 @@ CREATE INDEX index_versions_on_item_type_and_item_id ON public.versions USING bt
 
 
 --
+-- Name: index_watchlist_items_on_family_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_watchlist_items_on_family_id ON public.watchlist_items USING btree (family_id);
+
+
+--
+-- Name: index_watchlist_items_on_family_id_and_position; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_watchlist_items_on_family_id_and_position ON public.watchlist_items USING btree (family_id, "position");
+
+
+--
+-- Name: index_watchlist_items_on_family_id_and_security_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX index_watchlist_items_on_family_id_and_security_id ON public.watchlist_items USING btree (family_id, security_id);
+
+
+--
+-- Name: index_watchlist_items_on_security_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_watchlist_items_on_security_id ON public.watchlist_items USING btree (security_id);
+
+
+--
 -- Name: index_webauthn_credentials_on_credential_id; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -5980,6 +6236,14 @@ ALTER TABLE ONLY public.simplefin_items
 
 
 --
+-- Name: merchant_aliases fk_rails_238c552c80; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.merchant_aliases
+    ADD CONSTRAINT fk_rails_238c552c80 FOREIGN KEY (default_category_id) REFERENCES public.categories(id);
+
+
+--
 -- Name: purchase_orders fk_rails_2541d4df93; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -6132,11 +6396,27 @@ ALTER TABLE ONLY public.transactions
 
 
 --
+-- Name: merchant_aliases fk_rails_3f2579c538; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.merchant_aliases
+    ADD CONSTRAINT fk_rails_3f2579c538 FOREIGN KEY (family_id) REFERENCES public.families(id);
+
+
+--
 -- Name: coinbase_accounts fk_rails_409097c9ea; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.coinbase_accounts
     ADD CONSTRAINT fk_rails_409097c9ea FOREIGN KEY (coinbase_item_id) REFERENCES public.coinbase_items(id);
+
+
+--
+-- Name: push_subscriptions fk_rails_43d43720fc; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.push_subscriptions
+    ADD CONSTRAINT fk_rails_43d43720fc FOREIGN KEY (user_id) REFERENCES public.users(id);
 
 
 --
@@ -6161,6 +6441,14 @@ ALTER TABLE ONLY public.enable_banking_accounts
 
 ALTER TABLE ONLY public.invitations
     ADD CONSTRAINT fk_rails_466d8d37e1 FOREIGN KEY (family_id) REFERENCES public.families(id);
+
+
+--
+-- Name: watchlist_items fk_rails_48d50e48eb; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.watchlist_items
+    ADD CONSTRAINT fk_rails_48d50e48eb FOREIGN KEY (family_id) REFERENCES public.families(id);
 
 
 --
@@ -6193,6 +6481,14 @@ ALTER TABLE ONLY public.fuel_logs
 
 ALTER TABLE ONLY public.goals
     ADD CONSTRAINT fk_rails_54e7bcb021 FOREIGN KEY (family_id) REFERENCES public.families(id) ON DELETE CASCADE;
+
+
+--
+-- Name: merchant_catalog_items fk_rails_5610c9d14b; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.merchant_catalog_items
+    ADD CONSTRAINT fk_rails_5610c9d14b FOREIGN KEY (family_id) REFERENCES public.families(id);
 
 
 --
@@ -6249,6 +6545,14 @@ ALTER TABLE ONLY public.holdings
 
 ALTER TABLE ONLY public.users
     ADD CONSTRAINT fk_rails_68e8c5de71 FOREIGN KEY (default_account_id) REFERENCES public.accounts(id) ON DELETE SET NULL;
+
+
+--
+-- Name: merchant_aliases fk_rails_6a8c877989; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.merchant_aliases
+    ADD CONSTRAINT fk_rails_6a8c877989 FOREIGN KEY (merchant_id) REFERENCES public.merchants(id);
 
 
 --
@@ -6452,11 +6756,27 @@ ALTER TABLE ONLY public.depositories
 
 
 --
+-- Name: watchlist_items fk_rails_986fbeea0d; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.watchlist_items
+    ADD CONSTRAINT fk_rails_986fbeea0d FOREIGN KEY (security_id) REFERENCES public.securities(id);
+
+
+--
 -- Name: active_storage_variant_records fk_rails_993965df05; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.active_storage_variant_records
     ADD CONSTRAINT fk_rails_993965df05 FOREIGN KEY (blob_id) REFERENCES public.active_storage_blobs(id);
+
+
+--
+-- Name: accounts fk_rails_99eb675700; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.accounts
+    ADD CONSTRAINT fk_rails_99eb675700 FOREIGN KEY (linked_account_id) REFERENCES public.accounts(id) ON DELETE SET NULL;
 
 
 --
@@ -6580,6 +6900,14 @@ ALTER TABLE ONLY public.cryptos
 
 
 --
+-- Name: push_subscriptions fk_rails_b1d7a40745; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.push_subscriptions
+    ADD CONSTRAINT fk_rails_b1d7a40745 FOREIGN KEY (family_id) REFERENCES public.families(id);
+
+
+--
 -- Name: oauth_access_grants fk_rails_b4b53e07b8; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -6625,6 +6953,14 @@ ALTER TABLE ONLY public.indexa_capital_items
 
 ALTER TABLE ONLY public.consents
     ADD CONSTRAINT fk_rails_be0741b9c1 FOREIGN KEY (user_id) REFERENCES public.users(id) ON DELETE CASCADE;
+
+
+--
+-- Name: merchant_aliases fk_rails_c060e989c2; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.merchant_aliases
+    ADD CONSTRAINT fk_rails_c060e989c2 FOREIGN KEY (default_catalog_item_id) REFERENCES public.merchant_catalog_items(id);
 
 
 --
@@ -6721,6 +7057,14 @@ ALTER TABLE ONLY public.fuel_logs
 
 ALTER TABLE ONLY public.subscriptions
     ADD CONSTRAINT fk_rails_d8acfbffc8 FOREIGN KEY (family_id) REFERENCES public.families(id);
+
+
+--
+-- Name: merchant_catalog_items fk_rails_d900c9c701; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.merchant_catalog_items
+    ADD CONSTRAINT fk_rails_d900c9c701 FOREIGN KEY (merchant_id) REFERENCES public.merchants(id);
 
 
 --
@@ -8333,8 +8677,13 @@ CREATE POLICY webauthn_credentials_family_isolation_policy ON public.webauthn_cr
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20261205120000'),
 ('20261203213000'),
 ('20261203210000'),
+('20261201000000'),
+('20261130000000'),
+('20261124010000'),
+('20261124000000'),
 ('20261019000000'),
 ('20261017000000'),
 ('20261016000000'),

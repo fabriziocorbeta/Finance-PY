@@ -14,7 +14,7 @@ module Dashboard
       render Dashboard::RecentExpensesComponent.new(
         family: Current.family,
         accounts: Current.finance_accounts,
-        limit: params.fetch(:limit, 5).to_i.clamp(1, 20)
+        limit: recent_expenses_limit
       )
     end
 
@@ -33,6 +33,11 @@ module Dashboard
     end
 
     private
+
+      def recent_expenses_limit
+        requested = params[:limit]&.to_i
+        (1..20).find { |n| n == requested } || 5
+      end
 
       def current_month_range
         Time.current.beginning_of_month..Time.current.end_of_month
