@@ -11,8 +11,7 @@ Lista de tareas pendientes para retomar en próximas sesiones o despliegues.
 
 ## CI / Base de Datos
 
-- [ ] **Sincronizar `db/schema.rb` con las 5 migraciones recientes**
-  - Actualmente `ci / test` falla en `bin/rails db:seed` por 5 migraciones no volcadas en `db/schema.rb` (`20261124000000`, `20261124010000`, `20261130000000`, `20261201000000`, `20261205120000`). Ejecutar `rails db:migrate` en entorno de desarrollo con PostgreSQL para actualizar `db/schema.rb` en un PR limpio.
+- [x] **Sincronizar `db/structure.sql` con las 5 migraciones recientes** — Regenerado y verificado contra PostgreSQL 17 (`20261124000000`, `20261124010000`, `20261130000000`, `20261201000000`, `20261205120000`; 93 políticas RLS activas) el `2026-12-20`.
 - [x] **Limpiar workspace local KMP** — Cambios locales de Android KMP (`native/financespy-kmp/`), skills y docs integrados vía PR a `main` el `2026-12-06`.
 
 ## Datos / Reconciliación (30/11/2026)
